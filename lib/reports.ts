@@ -2,6 +2,7 @@ import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { monthBounds, todayIso } from "@/lib/format";
+import { fetchAll } from "@/lib/fetch-all";
 
 export type ReportBundle = {
   sessionRole: string | null;
@@ -88,16 +89,16 @@ export async function loadReports(filters: { from?: string; to?: string; project
   const [projects, settings, attendance, reports, ledger, expenses, receipts, payments, summary, equipment, tasks, snags] = await Promise.all([
     supabase.from("projects").select("id, name, budget").order("name"),
     supabase.from("company_settings").select("currency").eq("id", 1).maybeSingle(),
-    supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount").gte("work_date", from).lte("work_date", to),
-    supabase.from("daily_reports").select("id, report_date, status, project_id").gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }),
-    supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date").gte("txn_date", from).lte("txn_date", to).limit(1000),
-    supabase.from("expenses").select("expense_date, category, total, project_id, description").gte("expense_date", from).lte("expense_date", to),
-    supabase.from("client_receipts").select("received_on, total, project_id").gte("received_on", from).lte("received_on", to),
-    supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at").gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`),
+    fetchAll(() => supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount", { count: "exact" }).gte("work_date", from).lte("work_date", to).order("id")),
+    fetchAll(() => supabase.from("daily_reports").select("id, report_date, status, project_id", { count: "exact" }).gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }).order("id")),
+    fetchAll(() => supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date", { count: "exact" }).gte("txn_date", from).lte("txn_date", to).order("id")),
+    fetchAll(() => supabase.from("expenses").select("expense_date, category, total, project_id, description", { count: "exact" }).gte("expense_date", from).lte("expense_date", to).order("id")),
+    fetchAll(() => supabase.from("client_receipts").select("received_on, total, project_id", { count: "exact" }).gte("received_on", from).lte("received_on", to).order("id")),
+    fetchAll(() => supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at", { count: "exact" }).gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).order("id")),
     supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, cash_in"),
     supabase.from("equipment_usage").select("duration, rental_cost, project_id, created_at, equipment_items(name)").gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).limit(500),
-    supabase.from("tasks").select("status, project_id"),
-    supabase.from("snags").select("status, project_id, target_date"),
+    fetchAll(() => supabase.from("tasks").select("status, project_id", { count: "exact" }).order("id")),
+    fetchAll(() => supabase.from("snags").select("status, project_id, target_date", { count: "exact" }).order("id")),
   ]);
 
   const projectRows = projects.data ?? [];

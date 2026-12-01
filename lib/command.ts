@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { loadStudioSession, type StudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
+import { fetchAll } from "@/lib/fetch-all";
 
 export type Pace = "On track" | "At risk" | "Delayed" | "Completed";
 
@@ -194,14 +195,14 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   ] = await Promise.all([
     supabase.from("project_members").select("can_edit, can_upload, can_view_costs"),
     supabase.from("projects").select("id, name, status, expected_completion, budget, clients(name)"),
-    supabase.from("tasks").select("id, project_id, title, status, deadline, completion_percent, updated_at"),
+    fetchAll(() => supabase.from("tasks").select("id, project_id, title, status, deadline, completion_percent, updated_at", { count: "exact" }).order("id")),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
     supabase.from("attendance").select("worker_id, project_id, status, headcount").eq("work_date", today),
     supabase.from("daily_reports").select("id, status").eq("report_date", today),
     supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false),
-    supabase.from("task_updates").select("status, created_at").eq("status", "completed"),
-    supabase.from("client_receipts").select("project_id, total"),
-    supabase.from("expenses").select("total"),
+    fetchAll(() => supabase.from("task_updates").select("status, created_at", { count: "exact" }).eq("status", "completed").order("id")),
+    fetchAll(() => supabase.from("client_receipts").select("project_id, total", { count: "exact" }).order("id")),
+    fetchAll(() => supabase.from("expenses").select("total", { count: "exact" }).order("id")),
     canViewMaterials
       ? supabase.from("material_stock").select("id, name, category, available_qty, minimum_qty, unit_cost, active")
       : Promise.resolve({ data: null, error: null }),

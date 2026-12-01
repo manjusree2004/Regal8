@@ -5,6 +5,7 @@ import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
+import { fetchAll } from "@/lib/fetch-all";
 
 export const dynamic = "force-dynamic";
 
@@ -85,11 +86,11 @@ export default async function ProjectsPage({
       .from("projects")
       .select("id, code, name, status, location, expected_completion, cover_path, building_config, clients(name)")
       .order("updated_at", { ascending: false }),
-    supabase!.from("tasks").select("project_id, status"),
-    supabase!.from("material_ledger").select("project_id").eq("kind", "issue"),
-    supabase!.from("project_members").select("project_id"),
-    supabase!.from("expenses").select("project_id, description"),
-    supabase!.from("client_receipts").select("project_id"),
+    fetchAll(() => supabase!.from("tasks").select("project_id, status", { count: "exact" }).order("id")),
+    fetchAll(() => supabase!.from("material_ledger").select("project_id", { count: "exact" }).eq("kind", "issue").order("id")),
+    fetchAll(() => supabase!.from("project_members").select("project_id", { count: "exact" }).order("id")),
+    fetchAll(() => supabase!.from("expenses").select("project_id, description", { count: "exact" }).order("id")),
+    fetchAll(() => supabase!.from("client_receipts").select("project_id", { count: "exact" }).order("id")),
   ]);
   const projectQuery = withBuilding.error?.message.includes("building_config")
     ? await supabase!

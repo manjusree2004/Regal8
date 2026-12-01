@@ -3,6 +3,9 @@ import { TaskStatusForm } from "@/components/task-status-form";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
+import { fetchAll } from "@/lib/fetch-all";
+import { countsAsDelayed, isOverdue } from "@/lib/overdue";
+import { studioToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +42,7 @@ export default async function TasksPage({
 
   const supabase = await createClient();
   const [taskResult, projectResult, profileResult] = await Promise.all([
-    supabase!.from("tasks").select("id, title, status, priority, deadline, project_id, assignee_id, projects(name)").order("deadline", { ascending: true, nullsFirst: false }),
+    fetchAll(() => supabase!.from("tasks").select("id, title, status, priority, deadline, project_id, assignee_id, projects(name)", { count: "exact" }).order("deadline", { ascending: true, nullsFirst: false }).order("id")),
     supabase!.from("projects").select("id, name, code").order("name"),
     supabase!.from("profiles").select("id, full_name").eq("active", true).order("full_name"),
   ]);
@@ -47,8 +50,11 @@ export default async function TasksPage({
   const names = new Map((profileResult.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
 
   const tasks = data ?? [];
+  const today = studioToday();
+  const matchesStatus = (task: { status: string; deadline: string | null }, id: string) =>
+    id === "delayed" ? countsAsDelayed(task, today) : task.status === id;
   const visible = tasks.filter((task) => {
-    if (selected !== "all" && task.status !== selected) return false;
+    if (selected !== "all" && !matchesStatus(task, selected)) return false;
     if (project && task.project_id !== project) return false;
     if (assignee && task.assignee_id !== assignee) return false;
     return true;
@@ -82,7 +88,7 @@ export default async function TasksPage({
       <div className="flex flex-wrap gap-2">
         {filters.map((item) => {
           const scoped = tasks.filter((task) => (!project || task.project_id === project) && (!assignee || task.assignee_id === assignee));
-          const count = item.id === "all" ? scoped.length : scoped.filter((task) => task.status === item.id).length;
+          const count = item.id === "all" ? scoped.length : scoped.filter((task) => matchesStatus(task, item.id)).length;
           return (
             <Link
               key={item.id}
@@ -138,6 +144,7 @@ export default async function TasksPage({
                     <Link href={`/projects/${task.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">{projectName || "Project"}</Link>
                     {" · "}
                     {statusLabel[task.status] ?? task.status}
+                    {isOverdue(task, today) ? <span className="text-[#8a4032]"> · Overdue</span> : null}
                     {` · ${task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
                     {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                   </p>
