@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmPaid, PaymentDecision, PaymentProofForm } from "@/components/payment-actions";
-import { money } from "@/lib/format";
+import { money, displayDate } from "@/lib/format";
 import { loadPayment, paymentStatusLabel } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -46,11 +46,11 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
         <Item label="Requested by" value={request.requester_name || "Saved member"} />
         <Item label="Sent to" value={request.recipient_name || "Saved member"} />
         <Item label="Category" value={request.expense_category || "Not set"} />
-        <Item label="Request date" value={request.request_on || request.created_at.slice(0, 10)} />
+        <Item label="Request date" value={displayDate(request.request_on || request.created_at)} />
         <Item label="Project" value={request.project_name || "Not linked to a project"} />
-        <Item label="Due" value={request.due_on || "No due date"} />
+        <Item label="Due" value={request.due_on ? displayDate(request.due_on) : "No due date"} />
         <Item label="Paid amount" value={request.paid_amount !== null ? money(request.paid_amount) : "Not recorded"} />
-        <Item label="Paid on" value={request.paid_on || "Not recorded"} />
+        <Item label="Paid on" value={request.paid_on ? displayDate(request.paid_on) : "Not recorded"} />
         <Item label="Method" value={request.payment_method || "Not recorded"} />
         <Item label="Reference" value={request.payment_reference || "Not recorded"} />
       </dl>

@@ -144,10 +144,16 @@ export function StudioShell({
     let cleanup = () => {};
     // The Supabase browser library is ~255 KB of JavaScript (67 KB over the network) and was
     // loaded before every page could run, only for this bell. Load it after the page is up.
-    void import("@/lib/supabase/browser").then(({ createBrowserSupabase }) => {
+    void import("@/lib/supabase/browser").then(async ({ createBrowserSupabase }) => {
     if (!active) return;
     const supabase = createBrowserSupabase();
     if (!supabase) return;
+    // Join the live channel as the signed-in person. Subscribing before the session had loaded
+    // joined anonymously, and row-level security (rightly) sends no private notices to an
+    // anonymous listener: the bell only updated after a reload. Measured 2026-12-02.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!active) return;
+    if (sessionData.session?.access_token) await supabase.realtime.setAuth(sessionData.session.access_token);
     let chain: Promise<void> = Promise.resolve();
 
     function load(announce: boolean) {
@@ -183,6 +189,7 @@ export function StudioShell({
     };
     navigator.serviceWorker?.addEventListener("message", onPush);
 
+    let fallback = 0;
     const channel = supabase
       .channel(`notices-${userId || "self"}`)
       .on(
@@ -192,11 +199,26 @@ export function StudioShell({
           load(true);
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        if (status !== "SUBSCRIBED" && status !== "CLOSED") console.warn("[bell] live channel", status);
+        if (status === "SUBSCRIBED") {
+          // Catch anything that arrived between the first read and the join.
+          load(true);
+          if (fallback) window.clearInterval(fallback);
+          fallback = 0;
+        } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !fallback) {
+          // Live updates unavailable: check once a minute instead of going silent.
+          fallback = window.setInterval(() => {
+            if (document.visibilityState === "visible") load(true);
+          }, 60000);
+        }
+      });
 
     cleanup = () => {
       document.removeEventListener("visibilitychange", onFocus);
       navigator.serviceWorker?.removeEventListener("message", onPush);
+      if (fallback) window.clearInterval(fallback);
       void supabase.removeChannel(channel);
     };
     });

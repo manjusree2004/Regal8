@@ -125,7 +125,7 @@ export default async function ProjectDetailPage({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Fact label="Next task" value={nextTask ? nextTask.title : "None dated"} />
-        <Fact label="Deadline" value={data.expected_completion ?? "Not set"} />
+        <Fact label="Deadline" value={data.expected_completion ? displayDate(data.expected_completion) : "Not set"} />
         <Fact label="Built-up area" value={"building_config" in data && data.building_config ? String(data.building_config) : "Not set"} />
       </div>
 

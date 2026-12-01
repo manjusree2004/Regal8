@@ -4,6 +4,7 @@ import { SnagCommentForm, SnagStatusForm, SnagUploadForm } from "@/components/sn
 import { snagStatusLabel } from "@/lib/snags";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -59,9 +60,9 @@ export default async function SnagDetailPage({ params }: { params: Promise<{ id:
         <Item label="Location" value={snag.data.location || "Not set"} />
         <Item label="Category" value={snag.data.category || "Not set"} />
         <Item label="Priority" value={snag.data.priority} />
-        <Item label="Reported" value={snag.data.reported_on} />
+        <Item label="Reported" value={displayDate(snag.data.reported_on)} />
         <Item label="Assigned" value={snag.data.assignee_id ? names.get(snag.data.assignee_id) || "Saved member" : "Unassigned"} />
-        <Item label="Target" value={snag.data.target_date || "Not set"} />
+        <Item label="Target" value={snag.data.target_date ? displayDate(snag.data.target_date) : "Not set"} />
         <Item label="Linked task" value={snag.data.task_id ? "Open in Tasks" : "No linked task"} />
       </dl>
       {snag.data.task_id ? <Link href={`/tasks/${snag.data.task_id}`} className="text-sm underline-offset-4 hover:underline">Open linked task</Link> : null}
