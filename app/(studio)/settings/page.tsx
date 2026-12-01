@@ -23,9 +23,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const section: SettingsSection = sections.includes(requested as (typeof sections)[number]) ? requested as (typeof sections)[number] : "list";
   const session = await loadStudioSession();
   const supabase = session.signedIn ? await createClient() : null;
-  const loaded = supabase
-    ? await supabase.from("company_settings").select("studio_name, currency, vat_rate, standard_hours, ot_multiplier, allow_self_approval, material_categories").eq("id", 1).maybeSingle()
-    : { data: null, error: null };
+  // Settings row and account details are independent: fetch them together.
+  const [loaded, accountResult] = supabase
+    ? await Promise.all([
+      supabase.from("company_settings").select("studio_name, currency, vat_rate, standard_hours, ot_multiplier, allow_self_approval, material_categories").eq("id", 1).maybeSingle(),
+      supabase.auth.getUser(),
+    ])
+    : [{ data: null, error: null }, null];
   const fallback = loaded.error && supabase
     ? await supabase.from("company_settings").select("studio_name, currency, vat_rate, standard_hours, ot_multiplier").eq("id", 1).maybeSingle()
     : null;
@@ -38,7 +42,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     allow_self_approval?: boolean;
     material_categories?: string[];
   } | null;
-  const account = supabase ? (await supabase.auth.getUser()).data.user : null;
+  const account = accountResult?.data.user ?? null;
   const accountEmail = account?.email ?? "";
   const emailVerified = Boolean(account?.email_confirmed_at);
   const error = loaded.data ? null : fallback?.error ?? loaded.error;

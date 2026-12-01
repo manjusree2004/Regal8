@@ -127,18 +127,21 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
   const supabase = await createClient();
   if (!supabase) return { ...empty, error: "Supabase is not connected." };
 
-  const { data: memberships } = await supabase.from("project_members").select("can_view_costs");
-  const money = session.role === "admin" || (memberships ?? []).some((row) => row.can_view_costs);
-  const allowed = materialAccess(session, money);
-
-  const [stock, ledger, projects, suppliers] = await Promise.all([
+  // One round trip instead of three: memberships, the lists and the settings do not depend on
+  // each other. Suppliers are fetched up front and dropped below if this person may not see them.
+  const [membershipsResult, stock, ledger, projects, suppliersResult, settings] = await Promise.all([
+    supabase.from("project_members").select("can_view_costs"),
     supabase.from("material_stock").select("id, code, name, category, unit, minimum_qty, storage_location, notes, specification, active, unit_cost, supplier_id, supplier_name, available_qty").order("name"),
     filters?.includeLedger
       ? supabase.from("material_ledger").select("id, material_item_id, project_id, kind, quantity, txn_date, reference, notes, material_name, material_code, unit, project_name, unit_cost, amount, supplier_name, actor_name").order("txn_date", { ascending: false }).limit(300)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("projects").select("id, name").order("name"),
-    allowed.suppliers ? supabase.from("suppliers").select("id, name").eq("active", true).order("name") : Promise.resolve({ data: [], error: null }),
+    supabase.from("suppliers").select("id, name").eq("active", true).order("name"),
+    supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle(),
   ]);
+  const money = session.role === "admin" || (membershipsResult.data ?? []).some((row) => row.can_view_costs);
+  const allowed = materialAccess(session, money);
+  const suppliers = allowed.suppliers ? suppliersResult : { data: [] as { id: string; name: string }[], error: null };
 
   const error = stock.error?.message ?? ledger.error?.message ?? projects.error?.message ?? suppliers.error?.message ?? null;
   let items = ((stock.data ?? []) as MaterialRow[]).map((row) => ({
@@ -147,7 +150,6 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
     available_qty: Number(row.available_qty ?? 0),
     unit_cost: num(row.unit_cost),
   }));
-  const settings = await supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle();
   const configured = Array.isArray(settings.data?.material_categories)
     ? settings.data.material_categories.map((category: string) => category.trim()).filter(Boolean)
     : [];

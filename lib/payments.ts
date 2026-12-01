@@ -84,15 +84,17 @@ export async function loadPayments(filters: {
     return query;
   }
 
-  let requests = await scoped(detailColumns);
-  if (requests.error && /title|expense_category|request_on|attachment_path/.test(requests.error.message)) {
-    requests = await scoped(baseColumns);
-  }
-  const [projects, contacts, settings] = await Promise.all([
+  // The request list and the lookups go out together (one round trip instead of two).
+  const [firstRequests, projects, contacts, settings] = await Promise.all([
+    scoped(detailColumns),
     supabase.from("projects").select("id, name").order("name"),
     supabase.rpc("payment_contacts"),
     supabase.from("company_settings").select("allow_self_approval").eq("id", 1).maybeSingle(),
   ]);
+  let requests = firstRequests;
+  if (requests.error && /title|expense_category|request_on|attachment_path/.test(requests.error.message)) {
+    requests = await scoped(baseColumns);
+  }
 
   if (requests.error) return { ...empty, error: requests.error.message };
   let rows = (requests.data ?? []) as unknown as PaymentRequest[];
