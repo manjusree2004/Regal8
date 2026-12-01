@@ -1,0 +1,446 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { saveProjectBooks } from "@/app/actions/records";
+import { OverviewBars } from "@/components/overview-bars";
+import { money, shortDate } from "@/lib/format";
+
+export type FinanceProject = {
+  id: string;
+  name: string;
+  budget: number | null;
+  received: number;
+  spent: number;
+  bookSpent: number | null;
+  bookReceived: number | null;
+  labour: number;
+  materials: number;
+  equipment: number;
+  other: number;
+};
+
+export type FinanceTransaction = {
+  id: string;
+  kind: "Expense" | "Receipt";
+  title: string;
+  detail: string;
+  date: string;
+  amount: number;
+};
+
+export type FinanceRequest = {
+  id: string;
+  label: string;
+  amount: string;
+  status: string;
+  href: string;
+};
+
+type Draft = { spent: string; received: string; savedSpent: string; savedReceived: string };
+
+function plain(value: number) {
+  return value.toFixed(2);
+}
+
+function opening(project: FinanceProject): Draft {
+  const spent = plain(project.bookSpent ?? project.spent);
+  const received = plain(project.bookReceived ?? project.received);
+  return { spent, received, savedSpent: spent, savedReceived: received };
+}
+
+function readAmount(value: string | undefined, fallback: number) {
+  if (value === undefined) return fallback;
+  if (value.trim() === "") return 0;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : fallback;
+}
+
+export function FinanceBoard({
+  projects,
+  transactions,
+  requests,
+  canEdit,
+}: {
+  projects: FinanceProject[];
+  transactions: FinanceTransaction[];
+  requests: FinanceRequest[];
+  canEdit: boolean;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(projects.map((project) => [project.id, opening(project)])));
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  const [focus, setFocus] = useState("all");
+  const rows = projects.map((project) => {
+    const draft = drafts[project.id] ?? opening(project);
+    const spent = readAmount(draft.spent, project.bookSpent ?? project.spent);
+    const received = readAmount(draft.received, project.bookReceived ?? project.received);
+    return { project, draft, spent, received, balance: received - spent, dirty: draft.spent !== draft.savedSpent || draft.received !== draft.savedReceived };
+  });
+  const spent = rows.reduce((sum, row) => sum + row.spent, 0);
+  const received = rows.reduce((sum, row) => sum + row.received, 0);
+  const balance = received - spent;
+  const budgeted = projects.reduce((sum, project) => sum + (project.budget ?? 0), 0);
+  const hasBudget = projects.some((project) => project.budget !== null);
+  const pending = hasBudget ? Math.max(budgeted - received, 0) : null;
+  const chosen = focus === "all" ? null : rows.find((row) => row.project.id === focus) ?? null;
+  const chartBudget = chosen ? chosen.project.budget ?? 0 : budgeted;
+  const chartReceived = chosen ? chosen.received : received;
+  const chartSpent = chosen ? chosen.spent : spent;
+  const chartRemaining = Math.max(chartBudget - chartSpent, 0);
+  const pendingRequests = requests.filter((row) => row.status === "pending");
+  const approvedRequests = requests.filter((row) => row.status === "approved");
+  const scale = Math.max(spent, received, 1);
+
+  function edit(projectId: string, field: "spent" | "received", value: string) {
+    setSavedId(null);
+    setDrafts((current) => {
+      const project = projects.find((item) => item.id === projectId);
+      const draft = current[projectId] ?? (project ? opening(project) : { spent: "0.00", received: "0.00", savedSpent: "0.00", savedReceived: "0.00" });
+      return { ...current, [projectId]: { ...draft, [field]: value } };
+    });
+  }
+
+  async function save(projectId: string) {
+    const draft = drafts[projectId];
+    if (!draft) return;
+    setPendingId(projectId);
+    setError(null);
+    const formData = new FormData();
+    formData.set("projectId", projectId);
+    formData.set("spent", draft.spent);
+    formData.set("received", draft.received);
+    const result = await saveProjectBooks(formData);
+    setPendingId(null);
+    if (result?.error) {
+      setError(result.error);
+      return;
+    }
+    setDrafts((current) => ({
+      ...current,
+      [projectId]: { ...current[projectId], savedSpent: current[projectId].spent, savedReceived: current[projectId].received },
+    }));
+    setSavedId(projectId);
+  }
+
+  return (
+    <div className="space-y-4">
+      <article className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white">
+        <div className="grid gap-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
+          <div className="bg-[#1c1c1a] px-5 py-6 text-white sm:px-7">
+            <p className="text-xs tracking-[0.16em] text-white/60">BALANCE</p>
+            <p className={`mt-3 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl ${balance < 0 ? "text-[#f0b2a6]" : "text-white"}`}>{money(balance)}</p>
+            <p className="mt-3 max-w-md text-sm leading-6 text-white/70">Received minus spend. This updates as the figures change.</p>
+            <div className="mt-6 space-y-3">
+              <Meter label="Received" value={received} width={(received / scale) * 100} bar="bg-[#8fbf9b]" />
+              <Meter label="Spent" value={spent} width={(spent / scale) * 100} bar="bg-[#e7c27a]" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 bg-[#f7f4ee]">
+            <Summary label="Spent" value={money(spent)} />
+            <Summary label="Received" value={money(received)} />
+            <Summary label="Still to collect" value={pending === null ? "No budget set" : money(pending)} />
+            <Summary label="Projects" value={String(projects.length)} />
+          </div>
+        </div>
+      </article>
+
+      <article id="project-ledger" className="scroll-mt-24 overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white">
+        <div className="border-b border-[#f0ece6] px-5 py-4">
+          <h2 className="text-lg font-semibold">Projects</h2>
+          <p className="mt-1 text-sm text-[#6f6b64]">
+            {canEdit
+              ? "Type spend and received for each project, then save. Balance is calculated and cannot be typed."
+              : "Spend, received, and the calculated balance for each project."}
+          </p>
+        </div>
+        {error ? <p className="px-5 pt-4 text-sm text-[#8a4032]">{error}</p> : null}
+        {projects.length === 0 ? (
+          <p className="px-5 py-8 text-sm text-[#8a857c]">No projects are visible on this account.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#f0ece6] text-xs tracking-[0.06em] text-[#8a857c]">
+                  <th className="px-5 py-3 font-medium">Project</th>
+                  <th className="px-3 py-3 text-right font-medium">Budget</th>
+                  <th className="px-3 py-3 text-right font-medium">Labour</th>
+                  <th className="px-3 py-3 text-right font-medium">Materials</th>
+                  <th className="px-3 py-3 text-right font-medium">Other</th>
+                  <th className="px-3 py-3 text-right font-medium">Spent</th>
+                  <th className="px-3 py-3 text-right font-medium">Received</th>
+                  <th className="px-3 py-3 text-right font-medium">Balance</th>
+                  {canEdit ? <th className="px-5 py-3 font-medium" /> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ project, draft, balance: rowBalance, dirty }) => (
+                  <tr key={project.id} className="border-b border-[#f0ece6] last:border-b-0">
+                    <td className="px-5 py-3">
+                      <Link href={`/projects/${project.id}?tab=finance`} className="font-medium underline-offset-4 hover:underline">{project.name}</Link>
+                      {project.bookSpent !== null || project.bookReceived !== null ? (
+                        <p className="mt-1 text-xs text-[#8a857c]">Entered by the owner</p>
+                      ) : (
+                        <p className="mt-1 text-xs text-[#8a857c]">From site records</p>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right text-[#6f6b64]">{project.budget === null ? "—" : money(project.budget)}</td>
+                    <td className="px-3 py-3 text-right">{money(project.labour)}</td>
+                    <td className="px-3 py-3 text-right">{money(project.materials)}</td>
+                    <td className="px-3 py-3 text-right">{money(project.other + project.equipment)}</td>
+                    <td className="px-3 py-3 text-right">
+                      {canEdit ? (
+                        <AmountField className="ml-auto max-w-[9.5rem]" label={`Spend for ${project.name}`} value={draft.spent} onChange={(value) => edit(project.id, "spent", value)} />
+                      ) : (
+                        <span className="font-medium">{money(project.bookSpent ?? project.spent)}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      {canEdit ? (
+                        <AmountField className="ml-auto max-w-[9.5rem]" label={`Received for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
+                      ) : (
+                        money(project.bookReceived ?? project.received)
+                      )}
+                    </td>
+                    <td className={`px-3 py-3 text-right font-semibold ${rowBalance < 0 ? "text-[#8a4032]" : "text-[#2f7d57]"}`}>{money(rowBalance)}</td>
+                    {canEdit ? (
+                      <td className="px-5 py-3 text-right">
+                        {dirty ? (
+                          <button
+                            type="button"
+                            disabled={pendingId === project.id}
+                            onClick={() => save(project.id)}
+                            className="h-10 rounded-full bg-[#1c1c1a] px-4 text-sm text-white disabled:opacity-60"
+                          >
+                            {pendingId === project.id ? "Saving..." : "Save"}
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#8a857c]">{savedId === project.id ? "Saved" : ""}</span>
+                        )}
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
+
+      <div id="finance-overview" className="grid scroll-mt-24 gap-4 xl:grid-cols-2">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Financial overview</h2>
+            <label className="text-sm text-[#6f6b64]">
+              <span className="sr-only">Project</span>
+              <select value={focus} onChange={(event) => setFocus(event.target.value)} className="h-10 rounded-full border border-[#e6e1d8] bg-white px-3">
+                <option value="all">All projects</option>
+                {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="mt-4">
+            <OverviewBars budget={chartBudget} received={chartReceived} spent={chartSpent} remaining={chartRemaining} />
+          </div>
+        </article>
+
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Project-wise summary</h2>
+            <a href="#project-ledger" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">View all</a>
+          </div>
+          {rows.length === 0 ? <p className="mt-6 text-sm text-[#8a857c]">No projects to summarise.</p> : (
+            <ul className="mt-4 space-y-4">
+              {rows.map(({ project, received: projectReceived, balance: rowBalance }) => {
+                const base = project.budget && project.budget > 0 ? project.budget : Math.max(projectReceived, 1);
+                const width = Math.max(0, Math.min(100, Math.round((projectReceived / base) * 100)));
+                return (
+                  <li key={project.id} className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f3efe8] text-xs font-semibold text-[#6d5b3f]">
+                      {project.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <Link href={`/projects/${project.id}?tab=finance`} className="truncate font-medium">{project.name}</Link>
+                        <span className={`shrink-0 font-medium ${rowBalance < 0 ? "text-[#8a4032]" : ""}`}>{money(rowBalance)}</span>
+                      </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#f3efe8]">
+                        <div className="h-full rounded-full bg-[#3d4f3a]" style={{ width: `${width}%` }} />
+                      </div>
+                    </div>
+                    <span className="w-10 shrink-0 text-right text-xs text-[#6f6b64]">{project.budget ? `${width}%` : "—"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </article>
+      </div>
+
+      <div id="transactions" className="grid scroll-mt-24 gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Recent transactions</h2>
+            <Link href="/finance/expense" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Add expense</Link>
+          </div>
+          {transactions.length === 0 ? <p className="mt-6 text-sm text-[#8a857c]">No expenses or client receipts saved yet.</p> : (
+            <ul className="mt-4 divide-y divide-[#f0ece6]">
+              {transactions.map((row) => (
+                <li key={`${row.kind}-${row.id}`} className="flex items-center gap-3 py-3">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${row.kind === "Receipt" ? "bg-[#e7f6ee] text-[#2f7d57]" : "bg-[#f7f4ee] text-[#8a4032]"}`}>
+                    {row.kind === "Receipt" ? "+" : "−"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{row.title}</p>
+                    <p className="truncate text-xs text-[#8a857c]">{shortDate(row.date)} · {row.detail}</p>
+                  </div>
+                  <span className={`shrink-0 text-sm font-semibold ${row.kind === "Receipt" ? "text-[#2f7d57]" : "text-[#8a4032]"}`}>
+                    {row.kind === "Receipt" ? "+" : "−"} {money(row.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Pending payments</h2>
+            <Link href="/finance/payments" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">View all</Link>
+          </div>
+          <div className="mt-4 space-y-3">
+            <Link href="/finance/payments" className="flex items-center justify-between rounded-2xl bg-[#f7f4ee] px-4 py-3">
+              <span>
+                <span className="block text-sm font-medium">Payment requests</span>
+                <span className="block text-xs text-[#8a857c]">Awaiting approval</span>
+              </span>
+              <span className="grid h-8 min-w-8 place-items-center rounded-full bg-white px-2 text-sm font-semibold">{pendingRequests.length}</span>
+            </Link>
+            <Link href="/finance/payments" className="flex items-center justify-between rounded-2xl bg-[#f7f4ee] px-4 py-3">
+              <span>
+                <span className="block text-sm font-medium">Approved, not closed</span>
+                <span className="block text-xs text-[#8a857c]">Still open on the books</span>
+              </span>
+              <span className="grid h-8 min-w-8 place-items-center rounded-full bg-white px-2 text-sm font-semibold">{approvedRequests.length}</span>
+            </Link>
+          </div>
+          {requests.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {requests.slice(0, 4).map((row) => (
+                <li key={row.id}>
+                  <Link href={row.href} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="truncate">{row.label}</span>
+                    <span className="shrink-0 font-medium">{row.amount}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </article>
+      </div>
+    </div>
+  );
+}
+
+export function BooksEditor({ projectId, spent, received }: { projectId: string; spent: number; received: number }) {
+  const [draftSpent, setDraftSpent] = useState(plain(spent));
+  const [draftReceived, setDraftReceived] = useState(plain(received));
+  const [savedSpent, setSavedSpent] = useState(plain(spent));
+  const [savedReceived, setSavedReceived] = useState(plain(received));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const balance = readAmount(draftReceived, received) - readAmount(draftSpent, spent);
+  const dirty = draftSpent !== savedSpent || draftReceived !== savedReceived;
+
+  return (
+    <div className="rounded-[18px] border border-[#e6e1d8] bg-white px-4 py-4 sm:col-span-2 lg:col-span-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block text-xs text-[#8a857c]">
+          Spent
+          <AmountField className="mt-2" label="Spend" value={draftSpent} onChange={(value) => { setSaved(false); setDraftSpent(value); }} />
+        </label>
+        <label className="block text-xs text-[#8a857c]">
+          Received
+          <AmountField className="mt-2" label="Received" value={draftReceived} onChange={(value) => { setSaved(false); setDraftReceived(value); }} />
+        </label>
+        <div>
+          <p className="text-xs text-[#8a857c]">Balance</p>
+          <p className={`mt-2 text-lg font-semibold ${balance < 0 ? "text-[#8a4032]" : "text-[#2f7d57]"}`}>{money(balance)}</p>
+          <p className="text-xs text-[#8a857c]">Received minus spend</p>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          type="button"
+          disabled={!dirty || pending}
+          onClick={async () => {
+            setPending(true);
+            setError(null);
+            const formData = new FormData();
+            formData.set("projectId", projectId);
+            formData.set("spent", draftSpent);
+            formData.set("received", draftReceived);
+            const result = await saveProjectBooks(formData);
+            setPending(false);
+            if (result?.error) {
+              setError(result.error);
+              return;
+            }
+            setSavedSpent(draftSpent);
+            setSavedReceived(draftReceived);
+            setSaved(true);
+          }}
+          className="h-10 rounded-full bg-[#1c1c1a] px-4 text-sm text-white disabled:opacity-40"
+        >
+          {pending ? "Saving..." : "Save"}
+        </button>
+        {saved && !dirty ? <span className="text-xs text-[#2f7d57]">Saved</span> : null}
+        {error ? <span className="text-sm text-[#8a4032]">{error}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+function AmountField({ label, value, onChange, className = "" }: { label: string; value: string; onChange: (value: string) => void; className?: string }) {
+  return (
+    <span className={`relative block ${className}`}>
+      <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[10px] tracking-[0.04em] text-[#8a857c]">AED</span>
+      <input
+        aria-label={label}
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        type="number"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full min-w-[8.5rem] rounded-xl border border-[#e6e1d8] bg-[#fbfaf7] pr-3 pl-10 text-right text-sm text-[#1c1c1a]"
+      />
+    </span>
+  );
+}
+
+function Meter({ label, value, width, bar }: { label: string; value: number; width: number; bar: string }) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-xs text-white/70">
+        <span>{label}</span>
+        <span>{money(value)}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(0, Math.min(100, width))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Summary({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border-[#e6e1d8] px-4 py-5 odd:border-r even:border-r-0 [&:nth-child(-n+2)]:border-b">
+      <p className="text-xs tracking-[0.04em] text-[#8a857c]">{label}</p>
+      <p className="mt-2 text-xl font-semibold tracking-[-0.03em] text-[#1c1c1a]">{value}</p>
+    </div>
+  );
+}

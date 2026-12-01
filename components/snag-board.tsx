@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { loadProjectSnags, snagStatusLabel } from "@/lib/snags";
+
+const openStatuses = new Set(["reported", "assigned", "in_progress", "rectification_submitted", "under_review", "rework_required"]);
+
+export async function SnagBoard({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+  const data = await loadProjectSnags(projectId);
+  if (data.missing) {
+    return (
+      <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm leading-6 text-[#6f6b64]">
+        Snags are not available until the database migration is applied. Run 0004, 0005, 0006, and then 0007 in the Supabase SQL editor. Creating a snag will not change the project stage.
+      </p>
+    );
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const counts = {
+    total: data.snags.length,
+    open: data.snags.filter((row) => openStatuses.has(row.status) && row.status !== "in_progress" && row.status !== "under_review" && row.status !== "rework_required").length,
+    progress: data.snags.filter((row) => row.status === "in_progress" || row.status === "rectification_submitted").length,
+    review: data.snags.filter((row) => row.status === "under_review").length,
+    rework: data.snags.filter((row) => row.status === "rework_required").length,
+    resolved: data.snags.filter((row) => row.status === "resolved" || row.status === "closed").length,
+    overdue: data.snags.filter((row) => row.target_date && row.target_date < today && row.status !== "resolved" && row.status !== "closed").length,
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Snags</h2>
+        {canManage ? (
+          <Link href={`/projects/${projectId}/snags/new`} className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+            New snag
+          </Link>
+        ) : null}
+      </div>
+      {data.error ? <p className="text-sm text-[#8a4032]">{data.error}</p> : null}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <Count label="Total" value={counts.total} />
+        <Count label="Open" value={counts.open} />
+        <Count label="In progress" value={counts.progress} />
+        <Count label="Review" value={counts.review} />
+        <Count label="Rework" value={counts.rework} />
+        <Count label="Resolved" value={counts.resolved} />
+        <Count label="Overdue" value={counts.overdue} />
+      </div>
+      {data.snags.length === 0 ? (
+        <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#8a857c]">No snags are saved on this project. A completed project stays completed when a snag is added later.</p>
+      ) : (
+        <ul className="divide-y divide-[#f0ece6] rounded-[22px] border border-[#e6e1d8] bg-white px-5">
+          {data.snags.map((snag) => (
+            <li key={snag.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <Link href={`/projects/${projectId}/snags/${snag.id}`} className="font-medium underline-offset-4 hover:underline">{snag.title}</Link>
+                <p className="mt-1 text-sm capitalize text-[#6f6b64]">
+                  {snag.code} · {snagStatusLabel(snag.status)} · {snag.priority}
+                  {snag.location ? ` · ${snag.location}` : ""}
+                  {snag.target_date ? ` · Due ${snag.target_date}` : ""}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Count({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-[#e6e1d8] bg-white px-3 py-2">
+      <p className="text-[11px] text-[#8a857c]">{label}</p>
+      <p className="text-lg font-semibold">{value}</p>
+    </div>
+  );
+}
