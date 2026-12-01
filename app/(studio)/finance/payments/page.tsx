@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { loadPayments, paymentStatusLabel } from "@/lib/payments";
 import { money, displayDate } from "@/lib/format";
 

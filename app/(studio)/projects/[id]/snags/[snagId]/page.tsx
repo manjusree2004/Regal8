@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { SnagCommentForm, SnagStatusForm, SnagUploadForm } from "@/components/snag-forms";
 import { snagStatusLabel } from "@/lib/snags";

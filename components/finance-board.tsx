@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { saveProjectBooks } from "@/app/actions/records";
 import { OverviewBars } from "@/components/overview-bars";
 import { money, shortDate } from "@/lib/format";

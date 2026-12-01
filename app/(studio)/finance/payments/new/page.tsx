@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { PaymentRequestForm } from "@/components/payment-request-form";
 import { loadPayments } from "@/lib/payments";
 

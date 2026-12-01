@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import {
@@ -81,7 +81,6 @@ export function Sidebar({
             <Link
               key={item.href}
               href={item.href}
-              prefetch={true}
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
               className={`nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] ${

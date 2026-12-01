@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { EquipmentForm, ResourceUpload } from "@/components/resource-forms";
 import { ActionMenu, JumpSelect, ModuleBar } from "@/components/module-nav";
 import { shortDate } from "@/lib/format";

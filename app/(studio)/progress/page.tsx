@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { Momentum } from "@/components/momentum";
 import { loadCommandCentre } from "@/lib/command";
 

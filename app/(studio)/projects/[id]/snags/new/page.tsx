@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { createSnag } from "@/app/actions/snags";
 import { FileField } from "@/components/file-field";

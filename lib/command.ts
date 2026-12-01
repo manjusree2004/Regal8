@@ -3,6 +3,7 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 import { loadStudioSession, type StudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
 import { fetchAll } from "@/lib/fetch-all";
+import { loadDashboardTotals } from "@/lib/dashboard-totals";
 
 export type Pace = "On track" | "At risk" | "Delayed" | "Completed";
 
@@ -78,6 +79,14 @@ export type CommandCentre = {
   recentMoves: NoticeCard[];
   projectUse: NoticeCard[];
 };
+
+// First day of the oldest month the momentum chart shows (this month and the two before).
+function momentumSince() {
+  const date = new Date();
+  date.setDate(1);
+  date.setMonth(date.getMonth() - 2);
+  return `${monthKey(date)}-01`;
+}
 
 function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -187,9 +196,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     attendanceResult,
     reportsResult,
     documentsResult,
-    updatesResult,
-    receiptsResult,
-    expenseRowsResult,
+    totals,
     stockResult,
     ledgerResult,
   ] = await Promise.all([
@@ -200,9 +207,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     supabase.from("attendance").select("worker_id, project_id, status, headcount").eq("work_date", today),
     supabase.from("daily_reports").select("id, status").eq("report_date", today),
     supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false),
-    fetchAll(() => supabase.from("task_updates").select("status, created_at", { count: "exact" }).eq("status", "completed").order("id")),
-    fetchAll(() => supabase.from("client_receipts").select("project_id, total", { count: "exact" }).order("id")),
-    fetchAll(() => supabase.from("expenses").select("total", { count: "exact" }).order("id")),
+    loadDashboardTotals(supabase, momentumSince()),
     canViewMaterials
       ? supabase.from("material_stock").select("id, name, category, available_qty, minimum_qty, unit_cost, active")
       : Promise.resolve({ data: null, error: null }),
@@ -229,7 +234,6 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
 
   const projects = projectsResult.data ?? [];
   const tasks = tasksResult.data ?? [];
-  const updates = updatesResult.data ?? [];
 
   const tasksByProject = new Map<string, typeof tasks>();
   for (const task of tasks) {
@@ -280,12 +284,14 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
 
   const months = [2, 1, 0].map((offset) => {
     const date = new Date();
+    // Step back from the 1st: on the 29th-31st, "Dec 31 minus one month" rolled over to Dec 1.
+    date.setDate(1);
     date.setMonth(date.getMonth() - offset);
     return monthKey(date);
   });
   const monthCounts = months.map((key) => ({
     label: monthLabel(key),
-    count: updates.filter((row) => String(row.created_at).slice(0, 7) === key).length,
+    count: totals.completedByMonth.get(key) ?? 0,
   }));
 
   const crewLines = attendance.length;
@@ -293,13 +299,10 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   let received: number | null = null;
   let expenses: number | null = null;
   let outstanding: number | null = null;
-  if (canSeeFinance && !receiptsResult.error && !expenseRowsResult.error) {
-    received = (receiptsResult.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
-    expenses = (expenseRowsResult.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
-    const receivedByProject = new Map<string, number>();
-    for (const row of receiptsResult.data ?? []) {
-      receivedByProject.set(row.project_id, (receivedByProject.get(row.project_id) ?? 0) + Number(row.total ?? 0));
-    }
+  if (canSeeFinance && !totals.error) {
+    const receivedByProject = totals.receiptsByProject;
+    received = [...receivedByProject.values()].reduce((sum, value) => sum + value, 0);
+    expenses = totals.expensesTotal;
     outstanding = projects.reduce((sum, project) => {
       if (project.budget == null) return sum;
       return sum + Math.max(0, Number(project.budget) - (receivedByProject.get(project.id) ?? 0));

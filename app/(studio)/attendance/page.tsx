@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { redirect } from "next/navigation";
 import { loadAttendanceProjects } from "@/lib/attendance";
 import { longDate, shiftDate } from "@/lib/format";

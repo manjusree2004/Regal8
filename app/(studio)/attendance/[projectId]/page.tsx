@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { AttendanceSheet } from "@/components/attendance-sheet";
 import { loadAttendance } from "@/lib/attendance";
 import { longDate, money, monthBounds, shiftDate } from "@/lib/format";

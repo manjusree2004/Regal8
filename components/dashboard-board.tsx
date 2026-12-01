@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { Greeting } from "@/components/greeting";
 import { BoxIcon, CheckIcon, FolderIcon, PeopleIcon } from "@/components/icons";
 import type { CommandCentre } from "@/lib/command";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { DeleteMemberButton, RestoreMemberButton } from "@/components/member-actions";
 import { InvitationActions } from "@/components/invitation-actions";
 import { createClient } from "@/lib/supabase/server";

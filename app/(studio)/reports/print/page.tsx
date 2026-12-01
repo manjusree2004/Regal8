@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { PrintButton } from "@/components/print-button";
 import { money, displayDate } from "@/lib/format";
 import { loadReports } from "@/lib/reports";

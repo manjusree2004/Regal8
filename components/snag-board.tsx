@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { loadProjectSnags, snagStatusLabel } from "@/lib/snags";
 import { studioToday } from "@/lib/today";
 import { displayDate } from "@/lib/format";

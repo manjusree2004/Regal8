@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { TaskStatusForm } from "@/components/task-status-form";
 import { BooksEditor } from "@/components/finance-board";

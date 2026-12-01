@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { requestPasswordReset, signOut, updateSignIn } from "@/app/actions/auth";
 import { saveSettings } from "@/app/actions/settings";
 import { NotificationSwitch } from "@/components/notification-switch";

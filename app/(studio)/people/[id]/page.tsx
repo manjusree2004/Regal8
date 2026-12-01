@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { AssignEveryProjectButton, DeleteMemberButton, RemoveProjectButton } from "@/components/member-actions";
 import { MemberAccessForm, MemberProjectForm } from "@/components/member-editor";

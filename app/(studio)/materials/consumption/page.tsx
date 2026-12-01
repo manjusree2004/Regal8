@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { kindLabel, loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { displayDate } from "@/lib/format";
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { ChoiceWithOther } from "@/components/choice-field";
 import { Field, RecordForm } from "@/components/record-form";
 import { materialUnits } from "@/lib/materials";

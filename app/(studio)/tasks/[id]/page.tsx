@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { assignTask } from "@/app/actions/records";
 import { RecordForm } from "@/components/record-form";
 import { TaskFields, type TaskPerson } from "@/components/task-fields";

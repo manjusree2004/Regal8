@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { ConfirmPaid, PaymentDecision, PaymentProofForm } from "@/components/payment-actions";
 import { money, displayDate } from "@/lib/format";

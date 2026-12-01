@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { deleteMaterial } from "@/app/actions/materials";
 import { ConfirmDelete } from "@/components/confirm-delete";

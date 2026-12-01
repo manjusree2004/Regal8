@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { DashboardBoard } from "@/components/dashboard-board";
 import { loadCommandCentre } from "@/lib/command";
 

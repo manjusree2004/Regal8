@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { BoxIcon, CheckIcon, FinanceIcon, FolderIcon, PeopleIcon } from "@/components/icons";
 import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";

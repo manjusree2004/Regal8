@@ -8,8 +8,13 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   allowedDevOrigins: ["127.0.0.1", "192.168.31.137", "*.trycloudflare.com"],
   experimental: {
+    // How long the browser reuses a page it already loaded (Back/Forward, revisits, prefetched
+    // pages) before asking the server again. Was 180 s for dynamic pages, so one person could see
+    // another person's change up to 3 minutes late. 30 s keeps quick back-and-forth instant while
+    // other people's changes show within half a minute. Your own saves refresh at once
+    // (server actions call revalidatePath).
     staleTimes: {
-      dynamic: 180,
+      dynamic: 30,
       static: 180,
     },
     serverActions: {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/intent-link";
 import { adjustMaterial, issueMaterial, receiveMaterial, recordLoss, returnMaterial } from "@/app/actions/materials";
 import { MovementForm } from "@/components/movement-form";
 import { ActionMenu, ModuleBar } from "@/components/module-nav";
