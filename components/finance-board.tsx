@@ -160,7 +160,63 @@ export function FinanceBoard({
         {projects.length === 0 ? (
           <p className="px-5 py-8 text-sm text-[#8a857c]">No projects are visible on this account.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phones and tablets: one card per project. The 920 px table below needed sideways
+              scrolling to reach the Spent / Received fields on small screens. */}
+          <ul className="divide-y divide-[#f0ece6] lg:hidden">
+            {rows.map(({ project, draft, balance: rowBalance, dirty }) => (
+              <li key={project.id} className="space-y-3 px-5 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link href={`/projects/${project.id}?tab=finance`} className="font-medium underline-offset-4 hover:underline">{project.name}</Link>
+                    <p className="mt-1 text-xs text-[#8a857c]">
+                      {project.bookSpent !== null || project.bookReceived !== null ? "Entered by the owner" : "From site records"}
+                      {project.budget === null ? "" : ` · Budget ${money(project.budget)}`}
+                    </p>
+                  </div>
+                  <p className={`shrink-0 text-right font-semibold ${rowBalance < 0 ? "text-[#8a4032]" : "text-[#2f7d57]"}`}>
+                    <span className="block text-xs font-normal text-[#8a857c]">Balance</span>
+                    {money(rowBalance)}
+                  </p>
+                </div>
+                <dl className="grid grid-cols-3 gap-2 text-xs">
+                  <div><dt className="text-[#8a857c]">Labour</dt><dd className="mt-0.5 text-sm">{money(project.labour)}</dd></div>
+                  <div><dt className="text-[#8a857c]">Materials</dt><dd className="mt-0.5 text-sm">{money(project.materials)}</dd></div>
+                  <div><dt className="text-[#8a857c]">Other</dt><dd className="mt-0.5 text-sm">{money(project.other + project.equipment)}</dd></div>
+                </dl>
+                {canEdit ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <p className="mb-1 text-xs text-[#8a857c]">Spent</p>
+                      <AmountField label={`Spend for ${project.name}`} value={draft.spent} onChange={(value) => edit(project.id, "spent", value)} />
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs text-[#8a857c]">Received</p>
+                      <AmountField label={`Received for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
+                    </div>
+                  </div>
+                ) : (
+                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                    <div><dt className="text-[#8a857c]">Spent</dt><dd className="mt-0.5 text-sm font-medium">{money(project.bookSpent ?? project.spent)}</dd></div>
+                    <div><dt className="text-[#8a857c]">Received</dt><dd className="mt-0.5 text-sm">{money(project.bookReceived ?? project.received)}</dd></div>
+                  </dl>
+                )}
+                {canEdit && dirty ? (
+                  <button
+                    type="button"
+                    disabled={pendingId === project.id}
+                    onClick={() => save(project.id)}
+                    className="h-11 w-full rounded-full bg-[#1c1c1a] px-4 text-sm text-white disabled:opacity-60"
+                  >
+                    {pendingId === project.id ? "Saving..." : "Save"}
+                  </button>
+                ) : canEdit && savedId === project.id ? (
+                  <p className="text-xs text-[#8a857c]">Saved</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[920px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#f0ece6] text-xs tracking-[0.06em] text-[#8a857c]">
@@ -226,6 +282,7 @@ export function FinanceBoard({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </article>
 

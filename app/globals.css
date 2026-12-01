@@ -318,3 +318,12 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper {
   line-height: 1.25rem;
   text-align: left;
 }
+
+/* Touch screens: the small 32 px row buttons (edit / delete / stage) are hard to hit with a
+   finger. Give them a 40 px target on phones and tablets only; mouse users see no change. */
+@media (pointer: coarse) {
+  button.h-8,
+  a.h-8 {
+    height: 2.5rem;
+  }
+}

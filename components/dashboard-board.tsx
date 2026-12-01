@@ -66,7 +66,7 @@ export function DashboardBoard({
         />
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="grid gap-3 md:grid-cols-2">
         <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Project overview</h2>
@@ -122,7 +122,7 @@ export function DashboardBoard({
         </article>
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-3">
+      <section className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Attendance today</h2>
