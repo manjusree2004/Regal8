@@ -181,38 +181,61 @@ export async function deliverPushes(onlyUserId?: string) {
   if (rows.length === 0) return;
   setVapidDetails(vapidSubject(), keys.publicKey, keys.privateKey);
 
-  const delivered: string[] = [];
-  for (const notice of notices) {
-    if (!error && "pushed_at" in notice && notice.pushed_at) continue;
-    if (error && sent.has(notice.id)) continue;
+  let pending = notices.filter((notice) => {
+    if (!error && "pushed_at" in notice && notice.pushed_at) return false;
+    if (error && sent.has(notice.id)) return false;
+    return rows.some((row) => row.userId === notice.user_id);
+  });
+  if (pending.length === 0) return;
+
+  // Claim before sending. Two people acting at the same moment both ran this function, both
+  // read the same unsent notices and both pushed them, so phones got the same alert twice.
+  // The conditional update lets exactly one caller own each notice.
+  const claimedAt = new Date().toISOString();
+  if (!error) {
+    const claim = await admin
+      .from("notifications")
+      .update({ pushed_at: claimedAt })
+      .in("id", pending.map((notice) => notice.id))
+      .is("pushed_at", null)
+      .select("id");
+    const mine = new Set((claim.data ?? []).map((row) => row.id));
+    pending = pending.filter((notice) => mine.has(notice.id));
+    if (pending.length === 0) return;
+  }
+
+  // Send in parallel; the person who triggered the alert is waiting on this.
+  const outcomes = await Promise.all(pending.map(async (notice) => {
     const targets = rows.filter((row) => row.userId === notice.user_id);
-    if (targets.length === 0) continue;
-    let failed = 0;
-    let accepted = 0;
-    for (const target of targets) {
+    const results = await Promise.all(targets.map(async (target) => {
       try {
         await sendNotification(
           { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
           JSON.stringify({ title: notice.title, body: notice.body, link: notice.link, tag: notice.id }),
           { TTL: 60 * 60 * 24, urgency: "high" },
         );
-        accepted += 1;
+        return "accepted" as const;
       } catch (caught) {
         const status = typeof caught === "object" && caught && "statusCode" in caught ? Number(caught.statusCode) : 0;
-        if (status === 404 || status === 410) await removeSubscription(target.userId, target.endpoint);
-        else {
-          failed += 1;
-          console.error("Push was not accepted", status || "network");
+        if (status === 404 || status === 410) {
+          await removeSubscription(target.userId, target.endpoint);
+          return "gone" as const;
         }
+        console.error("Push was not accepted", status || "network");
+        return "failed" as const;
       }
-    }
-    if (accepted > 0 && failed === 0) delivered.push(notice.id);
-  }
+    }));
+    const delivered = results.includes("accepted") && !results.includes("failed");
+    return { id: notice.id, delivered };
+  }));
 
-  if (delivered.length === 0) return;
-  if (!error) {
-    await admin.from("notifications").update({ pushed_at: new Date().toISOString() }).in("id", delivered);
+  const delivered = outcomes.filter((outcome) => outcome.delivered).map((outcome) => outcome.id);
+  const retry = outcomes.filter((outcome) => !outcome.delivered).map((outcome) => outcome.id);
+  if (!error && retry.length > 0) {
+    // Not delivered: release the claim so the next alert run tries again.
+    await admin.from("notifications").update({ pushed_at: null }).in("id", retry).eq("pushed_at", claimedAt);
   }
+  if (delivered.length === 0) return;
   const file = await readPhoneFile();
   await writePhoneFile({ ...file, sent: [...file.sent, ...delivered] });
 }

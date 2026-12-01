@@ -47,7 +47,12 @@ export function DashboardBoard({
           <p className="mt-2 text-xs text-[#8a857c] sm:text-sm">Architecture · Planning · Execution</p>
         </div>
         <div className="hidden h-[132px] w-[min(46%,280px)] overflow-hidden rounded-[20px] sm:block">
-          <img src="/hero-studio.jpg" alt="" className="h-full w-full object-cover object-center" />
+          <picture>
+            {/* Shown at most 280x132 and hidden on phones: a 2x-sized 24 KB WebP (JPEG fallback)
+                instead of the 364 KB original, and lazy so phones never download it. */}
+            <source srcSet="/hero-studio-560.webp" type="image/webp" />
+            <img src="/hero-studio-560.jpg" alt="" width={560} height={264} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
+          </picture>
         </div>
       </header>
 

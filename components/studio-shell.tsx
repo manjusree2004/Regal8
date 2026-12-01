@@ -7,7 +7,6 @@ import { markNoticeRead } from "@/app/actions/notices";
 import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
 import { PhoneApp } from "@/components/phone-app";
 import { Sidebar } from "@/components/sidebar";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 export type ShellNotice = {
   id: string;
@@ -141,9 +140,14 @@ export function StudioShell({
 
   useEffect(() => {
     if (!signedIn || !userId) return;
+    let active = true;
+    let cleanup = () => {};
+    // The Supabase browser library is ~255 KB of JavaScript (67 KB over the network) and was
+    // loaded before every page could run, only for this bell. Load it after the page is up.
+    void import("@/lib/supabase/browser").then(({ createBrowserSupabase }) => {
+    if (!active) return;
     const supabase = createBrowserSupabase();
     if (!supabase) return;
-    let active = true;
     let chain: Promise<void> = Promise.resolve();
 
     function load(announce: boolean) {
@@ -190,11 +194,15 @@ export function StudioShell({
       )
       .subscribe();
 
-    return () => {
-      active = false;
+    cleanup = () => {
       document.removeEventListener("visibilitychange", onFocus);
       navigator.serviceWorker?.removeEventListener("message", onPush);
       void supabase.removeChannel(channel);
+    };
+    });
+    return () => {
+      active = false;
+      cleanup();
     };
   }, [signedIn, userId]);
 
