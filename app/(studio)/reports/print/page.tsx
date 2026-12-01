@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PrintButton } from "@/components/print-button";
-import { money } from "@/lib/format";
+import { money, displayDate } from "@/lib/format";
 import { loadReports } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +22,11 @@ export default async function ReportPrintPage({
         <PrintButton />
       </div>
       {data.error ? <p className="text-sm text-[#8a4032]">{data.error}</p> : null}
-      <Block title="Daily reports" rows={data.daily.map((row) => `${row.date} · ${row.project} · ${row.status}`)} empty="No daily reports in this range." />
+      <Block title="Daily reports" rows={data.daily.map((row) => `${displayDate(row.date)} · ${row.project} · ${row.status}`)} empty="No daily reports in this range." />
       <Block title="Daily read" rows={data.briefing} empty="Nothing in this range is ready to summarise yet." />
-      <Block title="Attendance" rows={data.attendance.map((row) => `${row.date}: ${row.present} present, ${row.absent} absent, ${row.halfDay} half day, ${row.sickLeave} sick leave, ${row.leave} leave`)} empty="No attendance in this range." />
-      <Block title="Hours on site" rows={data.hours.map((row) => `${row.date}: ${row.hours} hours`)} empty="No hours in this range." />
-      <Block title="Labour wages" rows={data.labour.map((row) => `${row.date}: ${money(row.wage, data.currency)}`)} empty={data.wagesHidden ? "Wages are hidden for this account." : "No wage totals in this range."} />
+      <Block title="Attendance" rows={data.attendance.map((row) => `${displayDate(row.date)}: ${row.present} present, ${row.absent} absent, ${row.halfDay} half day, ${row.sickLeave} sick leave, ${row.leave} leave`)} empty="No attendance in this range." />
+      <Block title="Hours on site" rows={data.hours.map((row) => `${displayDate(row.date)}: ${row.hours} hours`)} empty="No hours in this range." />
+      <Block title="Labour wages" rows={data.labour.map((row) => `${displayDate(row.date)}: ${money(row.wage, data.currency)}`)} empty={data.wagesHidden ? "Wages are hidden for this account." : "No wage totals in this range."} />
       <Block title="Expenses" rows={data.expenses.map((row) => `${row.category}: ${money(row.total, data.currency)}`)} empty="No expenses in this range." />
       <Block title="Material use" rows={data.materials.map((row) => `${row.project}: ${row.quantity}`)} empty="No material movement in this range." />
       <Block title="Payment requests" rows={data.payments.map((row) => `${row.status}: ${row.count}`)} empty="No payment requests in this range." />

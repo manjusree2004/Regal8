@@ -6,12 +6,12 @@ import { useState, type ReactNode } from "react";
 
 export function ModuleBar({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 rounded-[28px] border border-white/80 bg-white/75 p-5 shadow-[0_16px_40px_rgba(28,28,26,0.06)] backdrop-blur">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{title}</h1>
-        <p className="mt-1 max-w-xl text-sm leading-6 text-[#6f6b64]">{note}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">{note}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-end gap-2">{children}</div>
     </div>
   );
 }

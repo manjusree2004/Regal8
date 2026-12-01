@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteMaterial } from "@/app/actions/materials";
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { money as formatMoney, qty } from "@/lib/format";
+import { money as formatMoney, qty, displayDate } from "@/lib/format";
 import { isLowStock, kindLabel, loadMaterialCentre, unitLabel } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +57,7 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
               <li key={row.id} className="py-3 text-sm">
                 <span className="font-medium">{kindLabel(row.kind)}</span>
                 <span className="text-[#6f6b64]">
-                  {" "}· {qty(row.quantity)} {unitLabel(row.unit)} · {row.txn_date}
+                  {" "}· {qty(row.quantity)} {unitLabel(row.unit)} · {displayDate(row.txn_date)}
                   {row.project_name ? ` · ${row.project_name}` : ""}
                   {row.actor_name ? ` · ${row.actor_name}` : ""}
                   {row.amount !== null ? ` · ${formatMoney(row.amount)}` : ""}

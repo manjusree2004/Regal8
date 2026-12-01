@@ -4,6 +4,7 @@ import { RecordForm } from "@/components/record-form";
 import { TaskFields, type TaskPerson } from "@/components/task-fields";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{data.title}</h1>
         <p className="mt-2 text-sm text-[#6f6b64]">
           {projectLabel} · {assignee.data?.full_name?.trim() || "Unassigned"} · {data.status} · {data.priority}
-          {data.deadline ? ` · Due ${data.deadline}` : ""} · {data.completion_percent}%
+          {data.deadline ? ` · Due ${displayDate(data.deadline)}` : ""} · {data.completion_percent}%
         </p>
         {data.remarks ? <p className="mt-4 text-sm leading-6">{data.remarks}</p> : null}
         <div className="mt-4 flex gap-3 text-sm">

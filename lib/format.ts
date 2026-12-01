@@ -23,6 +23,14 @@ export function longDate(iso: string) {
   }).format(new Date(year, month - 1, day));
 }
 
+// One way to show a calendar date on screen: "20 Nov 2026". Accepts YYYY-MM-DD or a timestamp.
+export function displayDate(value: string | null | undefined) {
+  if (!value) return "";
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(year, month - 1, day));
+}
+
 export function shortDate(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
   if (!year || !month || !day) return iso;

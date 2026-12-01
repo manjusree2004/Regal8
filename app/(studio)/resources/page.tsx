@@ -155,7 +155,7 @@ export default async function ResourcesPage({
         </article>
       ) : null}
 
-      <Link href="/materials" className="inline-block text-sm text-[#6f6b64] underline-offset-4 hover:underline">Open studio stock</Link>
+      <Link href="/materials" className="inline-block text-xs text-[#6f6b64]">Studio stock →</Link>
     </section>
   );
 }

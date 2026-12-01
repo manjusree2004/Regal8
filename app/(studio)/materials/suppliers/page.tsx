@@ -22,7 +22,7 @@ export default async function SuppliersPage() {
           <p className="mt-2 text-sm text-[#6f6b64]">People and companies the studio buys materials from.</p>
         </div>
         {data.access.admin ? (
-          <Link href="/materials/suppliers/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">Add supplier</Link>
+          <Link href="/materials/suppliers/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Add supplier</Link>
         ) : null}
       </div>
       {error ? <p className="mt-4 text-sm text-[#8a4032]">{error.message}</p> : null}

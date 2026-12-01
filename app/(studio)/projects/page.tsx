@@ -4,6 +4,7 @@ import { BoxIcon, CheckIcon, FinanceIcon, FolderIcon, PeopleIcon } from "@/compo
 import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -174,7 +175,7 @@ export default async function ProjectsPage({
           </p>
         </div>
         {session.role === "admin" ? (
-          <Link href="/projects/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+          <Link href="/projects/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
             + New project
           </Link>
         ) : null}
@@ -260,7 +261,7 @@ export default async function ProjectsPage({
                     <Mini label="People" value={String(project.people)} icon={<PeopleIcon className="mx-auto h-3.5 w-3.5" />} />
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs text-[#6f6b64]">
-                    <span>{project.expected_completion ? `Due ${project.expected_completion}` : "No due date"}</span>
+                    <span>{project.expected_completion ? `Due ${displayDate(project.expected_completion)}` : "No due date"}</span>
                     <span aria-hidden="true">→</span>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { loadProjectSnags, snagStatusLabel } from "@/lib/snags";
 import { studioToday } from "@/lib/today";
+import { displayDate } from "@/lib/format";
 
 const openStatuses = new Set(["reported", "assigned", "in_progress", "rectification_submitted", "under_review", "rework_required"]);
 
@@ -30,7 +31,7 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Snags</h2>
         {canManage ? (
-          <Link href={`/projects/${projectId}/snags/new`} className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+          <Link href={`/projects/${projectId}/snags/new`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
             New snag
           </Link>
         ) : null}
@@ -56,7 +57,7 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
                 <p className="mt-1 text-sm capitalize text-[#6f6b64]">
                   {snag.code} · {snagStatusLabel(snag.status)} · {snag.priority}
                   {snag.location ? ` · ${snag.location}` : ""}
-                  {snag.target_date ? ` · Due ${snag.target_date}` : ""}
+                  {snag.target_date ? ` · Due ${displayDate(snag.target_date)}` : ""}
                 </p>
               </div>
             </li>

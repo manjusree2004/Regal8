@@ -56,14 +56,9 @@ export default async function ReportsPage({
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl border border-[#e6e1d8] bg-white text-[#3d4f3a]">
-            <BarsIcon />
-          </span>
-          <div>
-            <h1 className="text-[32px] font-semibold leading-none tracking-[-0.03em]">Reports</h1>
-            <p className="mt-1 text-sm text-[#6f6b64]">Choose one area. The dates and project stay with you.</p>
-          </div>
+        <div>
+          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Reports</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Choose one area. The dates and project stay with you.</p>
         </div>
         <form action="/reports" className="grid w-full grid-cols-1 gap-2 lg:w-auto lg:grid-cols-[auto_auto_auto] lg:items-center">
           <input type="hidden" name="view" value={view} />

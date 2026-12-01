@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TaskStatusForm } from "@/components/task-status-form";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export default async function TasksPage({
           </p>
         </div>
         {canManage ? (
-          <Link href="/tasks/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+          <Link href="/tasks/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
             + New task
           </Link>
         ) : null}
@@ -138,7 +139,7 @@ export default async function TasksPage({
                     {" · "}
                     {statusLabel[task.status] ?? task.status}
                     {` · ${task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
-                    {task.deadline ? ` · Due ${task.deadline}` : ""}
+                    {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                   </p>
                 </div>
                 {canManage ? <TaskStatusForm taskId={task.id} status={task.status} /> : null}

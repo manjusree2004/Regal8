@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { kindLabel, loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
                   <Link href={`/materials/${row.material_item_id}`} className="block py-3 text-sm">
                     <span className="font-medium">{row.material_name}</span>
                     <span className="text-[#6f6b64]">
-                      {" "}· {row.quantity} {unitLabel(row.unit)} · {row.txn_date}
+                      {" "}· {row.quantity} {unitLabel(row.unit)} · {displayDate(row.txn_date)}
                       {data.access.money && row.amount !== null ? ` · AED ${row.amount}` : ""}
                     </span>
                   </Link>

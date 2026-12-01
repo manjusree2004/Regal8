@@ -11,6 +11,7 @@ import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
+import { displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -136,7 +137,7 @@ export default async function ProjectDetailPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Tasks</h2>
               {canManage ? (
-                <Link href={`/tasks/new?project=${id}`} className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+                <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
                   New task
                 </Link>
               ) : null}
@@ -153,7 +154,7 @@ export default async function ProjectDetailPage({
                       <p className="mt-1 text-sm text-[#6f6b64]">
                         {statusLabel[task.status] ?? task.status} · {task.priority}
                         {` · ${task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
-                        {task.deadline ? ` · Due ${task.deadline}` : ""}
+                        {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                       </p>
                     </div>
                     {canManage ? <TaskStatusForm taskId={task.id} status={task.status} /> : null}
@@ -234,7 +235,7 @@ async function MaterialsPanel({ projectId, canView, canRecord }: { projectId: st
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Materials used</h2>
         {canRecord ? (
-          <Link href={`/materials/issue?project=${projectId}`} className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+          <Link href={`/materials/issue?project=${projectId}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
             Issue material
           </Link>
         ) : null}
@@ -249,7 +250,7 @@ async function MaterialsPanel({ projectId, canView, canRecord }: { projectId: st
             <li key={row.id}>
               <Link href={`/materials/${row.material_item_id}`} className="block py-3 text-sm">
                 <span className="font-medium">{row.material_name}</span>
-                <span className="text-[#6f6b64]"> · {row.quantity} {unitLabel(row.unit)} · {row.txn_date}</span>
+                <span className="text-[#6f6b64]"> · {row.quantity} {unitLabel(row.unit)} · {displayDate(row.txn_date)}</span>
               </Link>
             </li>
           ))}
@@ -402,13 +403,13 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
           {visibleExpenses.map((row) => (
             <li key={row.id} className="py-3 text-sm">
               <span className="font-medium">{row.category}</span>
-              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {row.expense_date}</span>
+              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {displayDate(row.expense_date)}</span>
             </li>
           ))}
           {(receipts.data ?? []).map((row) => (
             <li key={row.id} className="py-3 text-sm">
               <span className="font-medium">Receipt</span>
-              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {row.received_on}</span>
+              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {displayDate(row.received_on)}</span>
             </li>
           ))}
         </ul>

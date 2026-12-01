@@ -47,7 +47,7 @@ export function DescriptionForm({
       <button disabled={pending} className="mt-2 h-8 rounded-full bg-[#c4a574] px-3 text-xs font-medium text-[#1c1c1a] disabled:opacity-60">
         {pending ? "Saving…" : "Save project details"}
       </button>
-      {error ? <p className="mt-2 text-xs text-[#b42318]">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-[#8a4032]">{error}</p> : null}
     </form>
   );
 }
@@ -106,7 +106,7 @@ export function TeamForm({
         Can see wages on this project
       </label>
       {people.length === 0 ? <p className="text-xs text-[#8a857c] sm:col-span-3">Everyone with an account is already on this project. Add someone new from People to assign them here.</p> : null}
-      {error ? <p className="text-xs text-[#b42318] sm:col-span-3">{error}</p> : null}
+      {error ? <p className="text-xs text-[#8a4032] sm:col-span-3">{error}</p> : null}
     </form>
   );
 }
@@ -204,7 +204,7 @@ export function FileForm({ projectId }: { projectId: string }) {
       <button disabled={pending || !file} className="h-8 w-fit rounded-full bg-[#1c1c1a] px-3 text-xs text-white disabled:opacity-40">
         {pending ? "Saving…" : "Save file"}
       </button>
-      {error ? <p className="text-xs text-[#b42318]">{error}</p> : null}
+      {error ? <p className="text-xs text-[#8a4032]">{error}</p> : null}
     </form>
   );
 }
@@ -258,7 +258,7 @@ function ConfirmRemove({
       <button disabled={pending} className="h-8 rounded-full bg-[#b42318] px-3 text-xs text-white disabled:opacity-60">
         {pending ? "Removing…" : "Remove"}
       </button>
-      {error ? <span className="text-xs text-[#b42318]">{error}</span> : null}
+      {error ? <span className="text-xs text-[#8a4032]">{error}</span> : null}
     </form>
   );
 }

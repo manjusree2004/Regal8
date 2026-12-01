@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { loadPayments, paymentStatusLabel } from "@/lib/payments";
-import { money } from "@/lib/format";
+import { money, displayDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export default async function PaymentsPage({
           </p>
         </div>
         {data.session.signedIn && data.session.role !== "client_rep" ? (
-          <Link href="/finance/payments/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">Request payment</Link>
+          <Link href="/finance/payments/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Request payment</Link>
         ) : null}
       </div>
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
@@ -108,7 +108,7 @@ export default async function PaymentsPage({
                 <span className="mt-2 block text-sm text-[#8a857c]">
                   To {request.recipient_name || "a colleague"}
                   {request.project_name ? ` · ${request.project_name}` : ""}
-                  {request.due_on ? ` · due ${request.due_on}` : ""}
+                  {request.due_on ? ` · due ${displayDate(request.due_on)}` : ""}
                 </span>
               </Link>
             </li>
