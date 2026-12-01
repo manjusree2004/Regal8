@@ -60,8 +60,8 @@ export function DashboardBoard({
           tint="bg-[#f8f1ea]"
           iconTint="bg-[#f3e4d6] text-[#8a6232]"
           label="Materials"
-          value={offline || !data.canViewMaterials ? "—" : String(data.materialCategories)}
-          note={offline || !data.canViewMaterials ? "Not connected" : data.lowStock > 0 ? `${data.lowStock} low stock` : "Categories"}
+          value={offline || !data.canViewMaterials ? "—" : String(data.materialItems)}
+          note={offline ? "Not connected" : !data.canViewMaterials ? "No access" : data.lowStock > 0 ? `${data.lowStock} low stock` : "Items in stock list"}
           Icon={BoxIcon}
         />
       </section>

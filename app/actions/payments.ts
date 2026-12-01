@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { deliverPushes } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { studioToday } from "@/lib/today";
 
 async function gate() {
   const session = await loadStudioSession();
@@ -42,7 +43,7 @@ export async function createPaymentRequest(formData: FormData) {
       project_id: String(formData.get("projectId") ?? "") || null,
       requester_id: userId,
       recipient_id: recipientId,
-      request_on: String(formData.get("requestOn") ?? "") || new Date().toISOString().slice(0, 10),
+      request_on: String(formData.get("requestOn") ?? "") || studioToday(),
       due_on: String(formData.get("dueOn") ?? "") || null,
       status: "pending",
     })

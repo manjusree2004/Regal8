@@ -1,4 +1,4 @@
-// Alert handler 2. The phone picks this up the next time REGAL 8 is opened.
+// Alert handler 3. The phone picks this up the next time REGAL 8 is opened.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -11,19 +11,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") return;
-  if (request.mode !== "navigate" && request.destination !== "document") return;
-  event.respondWith(
-    fetch(request, { cache: "no-store" }).catch(
-      () => new Response("REGAL 8 needs a connection to open the latest version.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      }),
-    ),
-  );
-});
+// No fetch handler on purpose. Routing every page load through the worker with
+// cache: "no-store" added a hop to each navigation and turned off the browser's instant
+// Back/Forward cache. The worker is only needed for push notifications.
 
 self.addEventListener("push", (event) => {
   let payload = { title: "REGAL 8", body: "", link: "/", tag: "" };

@@ -25,7 +25,7 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
           <option value="miscellaneous">Miscellaneous</option>
         </select>
       </label>
-      <Field label="Amount before VAT (AED)" name="amount" type="number" required />
+      <Field label="Amount before VAT (AED)" name="amount" type="number" step="0.01" required />
       <Field label="Date" name="date" type="date" required />
       <Field label="Description" name="description" />
       <label className="flex items-center gap-2 text-sm text-[#6f6b64]">

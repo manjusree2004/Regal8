@@ -12,12 +12,12 @@ export default async function DashboardPage() {
     <div className="space-y-3">
       {!data.session.configured ? (
         <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#6f6b64]">
-          Supabase is not connected. Figures stay empty until your records can be read. Nothing on this page is invented.
+          The studio data cannot be reached right now. Figures will appear once the connection is back.
         </p>
       ) : null}
       {signedOut ? (
         <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm leading-6 text-[#6f6b64]">
-          Sign in to load the studio. This dashboard does not skip that check.{" "}
+          Sign in to see your studio.{" "}
           <Link href="/login" className="font-medium text-[#1c1c1a] underline underline-offset-4">
             Sign in
           </Link>

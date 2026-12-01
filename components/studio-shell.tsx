@@ -168,10 +168,11 @@ export function StudioShell({
     }
 
     load(false);
-    const timer = window.setInterval(() => {
+    // New notices arrive through the realtime channel below and the push message from the
+    // service worker. A 20-second poll on top of that only added a database read per open tab.
+    const onFocus = () => {
       if (document.visibilityState === "visible") load(true);
-    }, 20000);
-    const onFocus = () => load(true);
+    };
     document.addEventListener("visibilitychange", onFocus);
     const onPush = (event: MessageEvent) => {
       if (event.data?.type === "REGAL_NOTICE") load(true);
@@ -191,7 +192,6 @@ export function StudioShell({
 
     return () => {
       active = false;
-      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onFocus);
       navigator.serviceWorker?.removeEventListener("message", onPush);
       void supabase.removeChannel(channel);

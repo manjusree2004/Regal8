@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { studioToday } from "@/lib/today";
 
 export function ModuleScreen({
   title,
@@ -58,7 +59,7 @@ export function DateScreen({
   note: string;
   initialDate?: string;
 }) {
-  const [date, setDate] = useState(() => initialDate || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => initialDate || studioToday());
   const label = new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",

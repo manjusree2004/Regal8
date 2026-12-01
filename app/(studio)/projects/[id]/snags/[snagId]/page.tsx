@@ -21,7 +21,7 @@ export default async function SnagDetailPage({ params }: { params: Promise<{ id:
     .eq("project_id", id)
     .maybeSingle();
   if (snag.error?.message.includes("schema cache")) {
-    return <p className="text-sm leading-6 text-[#6f6b64]">Snags are not on the database yet. Run migrations 0004 through 0007.</p>;
+    return <p className="text-sm leading-6 text-[#6f6b64]">Snag tracking is not set up yet. Ask the studio admin to finish the setup.</p>;
   }
   if (snag.error) return <p className="text-sm text-[#8a4032]">{snag.error.message}</p>;
   if (!snag.data) notFound();

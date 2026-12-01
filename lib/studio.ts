@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -28,36 +27,12 @@ function initialsFrom(name: string) {
     .join("") || "R8";
 }
 
-function readSession(raw: string) {
-  const normalized = decodeURIComponent(raw).replace(/^base64-/, "").replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-  return JSON.parse(padded.startsWith("{") ? padded : atob(padded)) as { expires_at?: number; user?: { id?: string } };
-}
-
-async function freshUserId() {
-  const cookieStore = await cookies();
-  const parts = cookieStore.getAll()
-    .filter((cookie) => cookie.name.includes("-auth-token"))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((cookie) => cookie.value);
-  if (parts.length === 0) return null;
-  try {
-    const parsed = readSession(parts.join(""));
-    if (typeof parsed.expires_at === "number" && parsed.expires_at * 1000 - Date.now() > 60_000 && parsed.user?.id) {
-      return parsed.user.id;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 type CachedProfile = { full_name: string | null; role: string; active: boolean };
 const profileCache = new Map<string, { at: number; profile: CachedProfile | null }>();
 
 async function profileFor(supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>, userId: string) {
   const hit = profileCache.get(userId);
-  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.profile;
+  if (hit && Date.now() - hit.at < 60_000) return hit.profile;
   const { data } = await supabase.from("profiles").select("full_name, role, active").eq("id", userId).maybeSingle();
   const profile = data ? { full_name: data.full_name, role: data.role, active: data.active !== false } : null;
   profileCache.set(userId, { at: Date.now(), profile });
@@ -90,11 +65,11 @@ export const loadStudioSession = cache(async function loadStudioSession(): Promi
     };
   }
 
-  let userId = await freshUserId();
-  if (!userId) {
-    const { data } = await supabase.auth.getUser();
-    userId = data.user?.id ?? null;
-  }
+  // The user id must come from a verified token. Reading it straight out of the cookie let anyone
+  // edit their cookie and be treated as another member (including an admin).
+  // getClaims() checks the token signature locally (or asks Supabase for legacy keys).
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
   if (!userId) {
     return {
       configured: true,

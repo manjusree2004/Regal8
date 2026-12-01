@@ -6,6 +6,7 @@ import { Field, RecordForm } from "@/components/record-form";
 import { snagCategories } from "@/lib/snags";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { studioToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function NewSnagPage({ params }: { params: Promise<{ id: st
   ]);
   const memberIds = new Set((members.data ?? []).map((row) => row.user_id));
   const people = (profiles.data ?? []).filter((person) => person.role !== "client_rep" && (person.role === "admin" || memberIds.has(person.id)));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = studioToday();
 
   return (
     <div>

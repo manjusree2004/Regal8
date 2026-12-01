@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChoiceWithOther } from "@/components/choice-field";
 import { Field, RecordForm } from "@/components/record-form";
 import { materialUnits } from "@/lib/materials";
+import { studioToday } from "@/lib/today";
 
 export function MovementForm({
   title,
@@ -98,7 +99,7 @@ export function MovementForm({
         </label>
       ) : null}
       <Field label={allowNegative ? "Quantity (use a minus to reduce stock)" : "Quantity"} name="quantity" type="number" step="0.01" required />
-      <Field label="Date" name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+      <Field label="Date" name="date" type="date" required defaultValue={studioToday()} />
       {receive ? (
         <ChoiceWithOther
           label="Supplier"

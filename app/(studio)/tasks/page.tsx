@@ -72,8 +72,8 @@ export default async function TasksPage({
           </p>
         </div>
         {canManage ? (
-          <Link href="/tasks/new" className="rounded-full bg-[#2f7d57] px-4 py-2 text-sm text-white">
-            New task
+          <Link href="/tasks/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+            + New task
           </Link>
         ) : null}
       </div>

@@ -6,6 +6,7 @@ import { deliverPushes, notifyAssignee } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { snagCategories } from "@/lib/snags";
+import { studioToday } from "@/lib/today";
 
 async function gate() {
   const session = await loadStudioSession();
@@ -54,7 +55,7 @@ export async function createSnag(formData: FormData) {
       location: String(formData.get("location") ?? "").trim() || null,
       category: category || null,
       priority,
-      reported_on: String(formData.get("reportedOn") ?? "") || new Date().toISOString().slice(0, 10),
+      reported_on: String(formData.get("reportedOn") ?? "") || studioToday(),
       assignee_id: assigneeId,
       target_date: String(formData.get("targetDate") ?? "") || null,
       remarks: String(formData.get("remarks") ?? "").trim() || null,

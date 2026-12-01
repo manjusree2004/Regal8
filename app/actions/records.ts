@@ -7,6 +7,7 @@ import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { studioToday } from "@/lib/today";
 
 async function gate(adminOnly = false) {
   const session = await loadStudioSession();
@@ -209,7 +210,7 @@ export async function createExpense(formData: FormData) {
   if (!projectId || !Number.isFinite(amount) || amount < 0) return { error: "Choose a project and enter an amount." };
   const { error: expenseError } = await supabase.from("expenses").insert({
     project_id: projectId,
-    expense_date: String(formData.get("date") ?? new Date().toISOString().slice(0, 10)),
+    expense_date: String(formData.get("date") ?? studioToday()),
     category: String(formData.get("category") ?? "miscellaneous"),
     amount_net: amount,
     description: String(formData.get("description") ?? "").trim() || null,
@@ -231,7 +232,7 @@ export async function recordPayment(formData: FormData) {
   const { error: receiptError } = await supabase.from("client_receipts").insert({
     project_id: projectId,
     client_id: project.client_id,
-    received_on: String(formData.get("date") ?? new Date().toISOString().slice(0, 10)),
+    received_on: String(formData.get("date") ?? studioToday()),
     amount_net: amount,
     method: String(formData.get("method") ?? "transfer"),
     reference: String(formData.get("reference") ?? "").trim() || null,
@@ -257,7 +258,7 @@ export async function saveProjectBooks(formData: FormData) {
     .eq("description", ownerBooksDescription)
     .is("daily_report_id", null);
   if (readError) return { error: readError.message };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = studioToday();
   if (existing && existing.length > 0) {
     const { error: updateError } = await supabase
       .from("expenses")

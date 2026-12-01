@@ -1,3 +1,5 @@
+import { studioToday } from "@/lib/today";
+
 export function money(value: number, currency = "AED") {
   return new Intl.NumberFormat("en-AE", {
     style: "currency",
@@ -37,10 +39,8 @@ export function shiftDate(iso: string, days: number) {
 }
 
 export function todayIso() {
-  const date = new Date();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  // Server clocks run in UTC; the studio's day is the UAE day.
+  return studioToday();
 }
 
 export function monthBounds(iso: string) {
@@ -55,11 +55,18 @@ export function monthBounds(iso: string) {
 }
 
 export function csvEscape(value: unknown) {
-  const text = value === null || value === undefined ? "" : String(value);
-  if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+  let text = value === null || value === undefined ? "" : String(value);
+  // A cell typed as "=...", "+...", "-..." or "@..." runs as a formula when the export is opened
+  // in Excel. Text that is not a plain number gets a leading apostrophe so it stays text.
+  if (typeof value !== "number" && /^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\n\r]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }
 
 export function toCsv(rows: unknown[][]) {
-  return rows.map((row) => row.map(csvEscape).join(",")).join("\n");
+  // The byte-order mark tells Excel the file is UTF-8, so Arabic and other non-English names
+  // do not turn into garbage characters.
+  return "﻿" + rows.map((row) => row.map(csvEscape).join(",")).join("\r\n");
 }

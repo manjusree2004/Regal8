@@ -114,12 +114,19 @@ body > :not(.studio-atmosphere) {
   z-index: 1;
 }
 
+/* Cards used to blur the animated background behind every one of them (backdrop-filter),
+   which made the browser re-blur each card on every animation frame and on every scroll.
+   The background is already soft, so a slightly more opaque fill looks the same at a fraction
+   of the cost. Only the top bar keeps the real glass blur. */
 .glass,
 main [class*="bg-white"]:not(input):not(select):not(textarea):not(button),
 header[class*="bg-white"] {
-  background-color: rgba(255, 255, 255, 0.58);
+  background-color: rgba(255, 255, 255, 0.74);
   border-color: rgba(255, 255, 255, 0.72);
   box-shadow: 0 10px 28px rgba(28, 28, 26, 0.1);
+}
+
+header[class*="bg-white"] {
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
@@ -163,7 +170,8 @@ main section > .rounded-\[22px\] {
   transition: transform 0.35s ease, box-shadow 0.35s ease;
 }
 
-main article:hover {
+main a article:hover,
+main article:has(> a):hover {
   transform: translateY(-3px);
   box-shadow: 0 16px 40px rgba(28, 28, 26, 0.06);
 }

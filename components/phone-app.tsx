@@ -6,6 +6,7 @@ type InstallPrompt = Event & { prompt: () => Promise<void> };
 
 const installKey = "regal8-install-hidden";
 const alertsKey = "regal8-alerts-later";
+const blockedKey = "regal8-blocked-seen";
 export const alertsOffKey = "regal8-alerts-off";
 
 function iosDevice() {
@@ -145,6 +146,7 @@ export function PhoneApp() {
   const [blocked, setBlocked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [secure, setSecure] = useState(true);
+  const [onPhone, setOnPhone] = useState(false);
 
   useEffect(() => {
     const onIos = iosDevice();
@@ -157,6 +159,7 @@ export function PhoneApp() {
     setAndroid(onAndroid);
     setInstalled(home);
     setSecure(securePage);
+    setOnPhone(phone);
 
     const installHidden = window.localStorage.getItem(installKey) === "1";
     const alertsLater = window.sessionStorage.getItem(alertsKey) === "1";
@@ -165,7 +168,8 @@ export function PhoneApp() {
     const canPrompt = securePage && (!onIos || home);
     setShowInstall(phone && !home && !installHidden);
     setShowAlerts(canPrompt && permission === "default" && !alertsLater && !alertsOff);
-    setBlocked(canPrompt && permission === "denied" && !alertsLater && !alertsOff);
+    const blockedSeen = window.localStorage.getItem(blockedKey) === "1";
+    setBlocked(canPrompt && permission === "denied" && !alertsLater && !alertsOff && !blockedSeen);
     void prepareWorker()
       .then(() => (permission === "granted" && !alertsOff ? saveSubscription() : false))
       .then((saved) => {
@@ -205,6 +209,7 @@ export function PhoneApp() {
 
   function hideAlerts() {
     window.sessionStorage.setItem(alertsKey, "1");
+    if (blocked) window.localStorage.setItem(blockedKey, "1");
     setShowAlerts(false);
     setBlocked(false);
   }
@@ -238,7 +243,7 @@ export function PhoneApp() {
   return (
     <section className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-[#e6e1d8] bg-white p-4 shadow-lg print:hidden md:left-auto md:right-6 md:w-[22rem]">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">REGAL 8 on this phone</h2>
+        <h2 className="text-sm font-semibold">{onPhone ? "REGAL 8 on this phone" : "REGAL 8 notifications"}</h2>
         <button
           type="button"
           className="text-sm text-[#6f6b64]"
@@ -294,7 +299,9 @@ export function PhoneApp() {
       ) : null}
       {blocked ? (
         <p className="mt-3 text-sm leading-6 text-[#6f6b64]">
-          Notifications are blocked. In the phone settings, allow banners and sound for REGAL 8, then open the app again.
+          {onPhone
+            ? "Notifications are blocked. In the phone settings, allow banners and sound for REGAL 8, then open the app again."
+            : "Notifications are blocked in this browser. Click the lock icon next to the address, allow notifications, then reload."}
         </p>
       ) : null}
       {message ? <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{message}</p> : null}

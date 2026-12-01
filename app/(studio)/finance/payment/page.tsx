@@ -25,7 +25,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
           ))}
         </select>
       </label>
-      <Field label="Amount before VAT (AED)" name="amount" type="number" required />
+      <Field label="Amount before VAT (AED)" name="amount" type="number" step="0.01" required />
       <Field label="Date" name="date" type="date" required />
       <label className="block text-sm text-[#6f6b64]">
         Method

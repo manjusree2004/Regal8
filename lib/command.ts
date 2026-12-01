@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { loadStudioSession, type StudioSession } from "@/lib/studio";
+import { studioToday } from "@/lib/today";
 
 export type Pace = "On track" | "At risk" | "Delayed" | "Completed";
 
@@ -70,6 +71,7 @@ export type CommandCentre = {
   canViewMaterials: boolean;
   materialsError: string | null;
   materialCategories: number;
+  materialItems: number;
   lowStock: number;
   materialValue: number | null;
   recentMoves: NoticeCard[];
@@ -162,6 +164,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     canViewMaterials: false,
     materialsError: null,
     materialCategories: 0,
+    materialItems: 0,
     lowStock: 0,
     materialValue: null,
     recentMoves: [],
@@ -173,7 +176,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   const supabase = await createClient();
   if (!supabase) return blank;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = studioToday();
   const canViewMaterials = session.role === "admin" || session.role === "supervisor" || session.role === "employee";
   const [
     membershipsResult,
@@ -391,6 +394,7 @@ function summarizeMaterials(
     canViewMaterials,
     materialsError: null as string | null,
     materialCategories: 0,
+    materialItems: 0,
     lowStock: 0,
     materialValue: null as number | null,
     recentMoves: [] as NoticeCard[],
@@ -412,6 +416,7 @@ function summarizeMaterials(
     canViewMaterials,
     materialsError: null,
     materialCategories: categories.size,
+    materialItems: items.length,
     lowStock,
     materialValue,
     recentMoves: rows.slice(0, 4).map((row) => ({

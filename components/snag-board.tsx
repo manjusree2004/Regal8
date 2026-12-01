@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { loadProjectSnags, snagStatusLabel } from "@/lib/snags";
+import { studioToday } from "@/lib/today";
 
 const openStatuses = new Set(["reported", "assigned", "in_progress", "rectification_submitted", "under_review", "rework_required"]);
 
@@ -13,7 +14,7 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = studioToday();
   const counts = {
     total: data.snags.length,
     open: data.snags.filter((row) => openStatuses.has(row.status) && row.status !== "in_progress" && row.status !== "under_review" && row.status !== "rework_required").length,

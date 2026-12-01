@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createPaymentRequest } from "@/app/actions/payments";
 import { FileField } from "@/components/file-field";
+import { studioToday } from "@/lib/today";
 
 export function PaymentRequestForm({
   projects,
@@ -67,7 +68,7 @@ export function PaymentRequestForm({
       </label>
       <label className="block text-sm text-[#6f6b64]">
         Request date
-        <input name="requestOn" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3" />
+        <input name="requestOn" type="date" required defaultValue={studioToday()} className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3" />
       </label>
       <label className="block text-sm text-[#6f6b64]">
         Due date

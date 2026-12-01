@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { studioToday } from "@/lib/today";
 
 export type DashboardProject = {
   id: string;
@@ -77,7 +78,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     return { ...empty, configured: true };
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = studioToday();
   const monthStart = `${today.slice(0, 7)}-01`;
 
   const [projectsResult, tasksResult, peopleResult, attendanceResult, scheduleResult] =
