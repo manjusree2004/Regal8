@@ -103,6 +103,13 @@ async function sendWithMailApp(input: { to: string; subject: string; text: strin
   await execFileAsync("osascript", ["-e", script], { timeout: 25000 });
 }
 
+// Whether this server can email an invitation at all: SMTP settings are present, or the app is
+// running on the studio Mac, where it can hand the message to the Mail app. The live site on
+// Vercel (Linux, no SMTP settings) can do neither; there the admin shares the link instead.
+export function invitationMailerAvailable() {
+  return Boolean(mailConfig()) || (process.platform === "darwin" && !process.env.VERCEL);
+}
+
 export async function sendInvitationEmail(input: { to: string; name: string; role: string; link: string }) {
   const message = invitationMessage({ name: input.name, email: input.to, role: input.role, link: input.link });
   const config = mailConfig();
@@ -121,6 +128,7 @@ export async function sendInvitationEmail(input: { to: string; name: string; rol
       return { error: mailError(messageText) };
     }
   }
+  if (!invitationMailerAvailable()) return { error: "No outgoing mail is set up on this server." };
   try {
     await sendWithMailApp({ to: input.to, subject: message.subject, text: message.text });
     return { error: null as string | null };

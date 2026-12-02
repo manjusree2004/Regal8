@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addMember } from "@/app/actions/members";
+import { InviteLink } from "@/components/invite-link";
 
 export function AddMemberForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [link, setLink] = useState<{ url: string; name: string } | null>(null);
 
   return (
     <form
@@ -15,10 +17,18 @@ export function AddMemberForm() {
       action={async (formData) => {
         setPending(true);
         setError(null);
+        setLink(null);
+        const name = String(formData.get("name") ?? "").trim();
         try {
           const result = await addMember(formData);
+          // No email could be sent: keep the admin here with the link to share.
+          if (result && "link" in result && result.link) setLink({ url: result.link, name });
           if (!result || result.error) {
             setError(result?.error ?? "The invitation was not sent.");
+            return;
+          }
+          if ("link" in result && result.link) {
+            router.refresh();
             return;
           }
           router.push("/people?notice=invited");
@@ -49,6 +59,12 @@ export function AddMemberForm() {
         </select>
       </label>
       {error ? <p className="rounded-2xl bg-[#f8ece8] px-4 py-3 text-sm text-[#8a4032]">{error}</p> : null}
+      {link ? (
+        <div className="space-y-2">
+          {!error ? <p className="rounded-2xl bg-[#eef4ea] px-4 py-3 text-sm text-[#36502c]">Invitation created for {link.name}.</p> : null}
+          <InviteLink link={link.url} name={link.name} />
+        </div>
+      ) : null}
       <button disabled={pending} className="h-14 w-full rounded-full bg-[#1c1c1a] px-4 text-sm font-medium text-white disabled:opacity-60">
         {pending ? "Sending invitation..." : "Send invitation"}
       </button>

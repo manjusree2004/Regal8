@@ -7,6 +7,12 @@ export async function saveOutgoingMail(formData: FormData) {
   const session = await loadStudioSession();
   if (!session.signedIn || session.role !== "admin") return { error: "Only an admin can set outgoing mail." };
 
+  if (process.env.VERCEL) {
+    return {
+      error:
+        "On the live site, outgoing mail is set in Vercel, not here: Project, Settings, Environment Variables. Add SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER (the Gmail address), SMTP_PASS (a Gmail app password) and SMTP_FROM (the same Gmail address), then Redeploy.",
+    };
+  }
   const user = String(formData.get("smtpUser") ?? "").trim().toLowerCase();
   const pass = String(formData.get("smtpPass") ?? "").replaceAll(" ", "").trim();
   const host = String(formData.get("smtpHost") ?? "smtp.gmail.com").trim() || "smtp.gmail.com";

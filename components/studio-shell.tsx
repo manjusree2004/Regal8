@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/intent-link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { markNoticeRead } from "@/app/actions/notices";
 import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
@@ -82,6 +82,22 @@ function HistoryArrows() {
   );
 }
 
+// Tables whose changes refresh open pages (see the "Live pages" effect). Must match
+// supabase/migrations/0016_live_pages.sql, which adds them to the realtime publication.
+const liveTables = [
+  "tasks",
+  "task_updates",
+  "projects",
+  "project_members",
+  "attendance",
+  "daily_reports",
+  "documents",
+  "expenses",
+  "client_receipts",
+  "material_items",
+  "material_transactions",
+] as const;
+
 export function StudioShell({
   name,
   roleLabel,
@@ -101,6 +117,11 @@ export function StudioShell({
 }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
+  const router = useRouter();
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
   const [moving, setMoving] = useState(false);
   const [open, setOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -221,6 +242,66 @@ export function StudioShell({
       if (fallback) window.clearInterval(fallback);
       void supabase.removeChannel(channel);
     };
+    });
+    return () => {
+      active = false;
+      cleanup();
+    };
+  }, [signedIn, userId]);
+
+  // Live pages: when anyone adds or changes a task, project, attendance line, report, document,
+  // payment or material, every open screen re-reads its page within about a second. Before
+  // this, a task added by one person only appeared for others after they reloaded.
+  // A separate channel from the bell, so a table missing from the realtime publication can
+  // never break notifications. Row-level security decides which changes each person hears.
+  useEffect(() => {
+    if (!signedIn || !userId) return;
+    let active = true;
+    let cleanup = () => {};
+    void import("@/lib/supabase/browser").then(async ({ createBrowserSupabase }) => {
+      if (!active) return;
+      const supabase = createBrowserSupabase();
+      if (!supabase) return;
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!active) return;
+      if (sessionData.session?.access_token) await supabase.realtime.setAuth(sessionData.session.access_token);
+
+      let timer = 0;
+      let pending = false;
+      const typing = () => {
+        const el = document.activeElement as HTMLElement | null;
+        return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      };
+      // Never re-read the page under someone who is typing or looking at another tab: wait
+      // until they leave the field or come back, then refresh once.
+      const flush = () => {
+        if (!pending || document.visibilityState !== "visible" || typing()) return;
+        pending = false;
+        routerRef.current.refresh();
+      };
+      const schedule = () => {
+        pending = true;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(flush, 800);
+      };
+      const onFocusOut = () => window.setTimeout(flush, 50);
+      document.addEventListener("visibilitychange", flush);
+      document.addEventListener("focusout", onFocusOut);
+
+      let channel = supabase.channel(`live-${userId}`);
+      for (const table of liveTables) {
+        channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, schedule);
+      }
+      channel.subscribe((status) => {
+        if (active && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) console.warn("[live] channel", status);
+      });
+
+      cleanup = () => {
+        window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", flush);
+        document.removeEventListener("focusout", onFocusOut);
+        void supabase.removeChannel(channel);
+      };
     });
     return () => {
       active = false;

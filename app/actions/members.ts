@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { sendInvitationEmail } from "@/lib/mail";
+import { invitationMailerAvailable, sendInvitationEmail } from "@/lib/mail";
 import { shareOrigin } from "@/lib/origin";
 import { assignUserToEveryProject } from "@/lib/project-access";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -73,7 +73,7 @@ async function emailInvitation(
 ) {
   const origin = await shareOrigin();
   if (!origin || /localhost|127\.0\.0\.1/.test(origin)) {
-    return { userId: null, error: "This computer has no network address a phone can open. Connect it to Wi-Fi, then send the invitation again." };
+    return { userId: null, link: null, error: "This computer has no network address a phone can open. Connect it to Wi-Fi, then send the invitation again." };
   }
   const redirectTo = `${origin}/auth/accept`;
   const invited = await admin.auth.admin.generateLink({
@@ -86,29 +86,33 @@ async function emailInvitation(
   let type = invited.data?.properties?.verification_type ?? "invite";
   if (!userId || !token) {
     const already = /already|registered|exists/i.test(invited.error?.message ?? "");
-    if (!already) return { userId: null, error: mailNote(invited.error?.message ?? "The invitation was not created.") };
+    if (!already) return { userId: null, link: null, error: mailNote(invited.error?.message ?? "The invitation was not created.") };
     const found = await userIdByEmail(admin, email);
-    if (found.error || !found.id) return { userId: null, error: mailNote(found.error ?? invited.error?.message ?? "The invitation was not created.") };
+    if (found.error || !found.id) return { userId: null, link: null, error: mailNote(found.error ?? invited.error?.message ?? "The invitation was not created.") };
     userId = found.id;
     await admin.auth.admin.updateUserById(found.id, { user_metadata: metadata });
     const recovery = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo } });
     token = recovery.data?.properties?.hashed_token ?? "";
     type = recovery.data?.properties?.verification_type ?? "recovery";
-    if (recovery.error || !token) return { userId, error: mailNote(recovery.error?.message ?? "The invitation was not created.") };
+    if (recovery.error || !token) return { userId, link: null, error: mailNote(recovery.error?.message ?? "The invitation was not created.") };
   }
 
   const link = phoneLink(origin, token, type);
+  // No way to send mail from here (the live site has no SMTP settings and is not a Mac): give
+  // the link to the admin to share on WhatsApp. Before, this tried the Mac Mail app on Vercel
+  // and failed with "spawn osascript ENOENT", leaving an account with no way to sign in.
+  if (!invitationMailerAvailable()) return { userId, link, error: null as string | null };
   const sent = await sendInvitationEmail({ to: email, name: metadata.full_name, role: metadata.invited_role, link });
-  if (!sent.error) return { userId, error: null as string | null };
+  if (!sent.error) return { userId, link: null as string | null, error: null as string | null };
 
   const fallback = await admin.auth.admin.inviteUserByEmail(email, { data: metadata, redirectTo });
   if (fallback.error && !/already|registered|exists/i.test(fallback.error.message)) {
     const env = getSupabaseEnv();
     const anon = env ? createPlainClient(env.url, env.anonKey, { auth: { persistSession: false } }) : null;
     const reset = anon ? await anon.auth.resetPasswordForEmail(email, { redirectTo }) : { error: fallback.error };
-    if (reset.error) return { userId, error: sent.error };
+    if (reset.error) return { userId, link, error: `${sent.error} Copy the link below and send it on WhatsApp instead.` };
   }
-  return { userId, error: `${sent.error} A second message may still arrive, and that link only opens on this computer.` };
+  return { userId, link, error: `${sent.error} Copy the link below and send it on WhatsApp instead.` };
 }
 
 export async function addMember(formData: FormData) {
@@ -144,15 +148,14 @@ export async function addMember(formData: FormData) {
     role,
     auth_user_id: issued.userId,
     invited_by: invitedBy,
-    manual_link: null,
+    manual_link: issued.link,
   });
   if (invitationError && !/invitations|schema cache/i.test(invitationError.message)) {
     return { error: invitationError.message };
   }
-  if (issued.error) return { error: issued.error };
-
   revalidatePath("/people");
-  return { error: null, notice: "invited" as const };
+  if (issued.error) return { error: issued.error, link: issued.link };
+  return { error: null, notice: issued.link ? ("link" as const) : ("invited" as const), link: issued.link };
 }
 
 export async function resendInvitation(formData: FormData) {
@@ -171,16 +174,16 @@ export async function resendInvitation(formData: FormData) {
     invited_role: role,
   });
   if (!issued.userId) return { error: issued.error ?? "The invitation was not emailed." };
-  if (issued.error) return { error: issued.error };
   const { error: updateError } = await admin.from("invitations").update({
     status: "pending",
     expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    manual_link: null,
+    manual_link: issued.link,
     auth_user_id: issued.userId,
   }).eq("id", id);
   if (updateError) return { error: updateError.message };
   revalidatePath("/people");
-  return { error: null };
+  if (issued.error) return { error: issued.error, link: issued.link };
+  return { error: null, link: issued.link };
 }
 
 export async function revokeInvitation(formData: FormData) {

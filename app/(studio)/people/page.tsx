@@ -100,7 +100,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                     </div>
                     <p className="capitalize text-[#6f6b64]">{invitation.status}</p>
                   </div>
-                  <InvitationActions id={invitation.id} status={invitation.status} />
+                  <InvitationActions id={invitation.id} status={invitation.status} link={invitation.status === "pending" ? invitation.manual_link : null} name={invitation.full_name} />
                 </li>
               ))}
             </ul>
