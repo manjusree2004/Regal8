@@ -9,7 +9,7 @@ export function AddMemberForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [link, setLink] = useState<{ url: string; name: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; name: string; emailed: boolean } | null>(null);
 
   return (
     <form
@@ -22,7 +22,7 @@ export function AddMemberForm() {
         try {
           const result = await addMember(formData);
           // No email could be sent: keep the admin here with the link to share.
-          if (result && "link" in result && result.link) setLink({ url: result.link, name });
+          if (result && "link" in result && result.link) setLink({ url: result.link, name, emailed: "emailed" in result && Boolean(result.emailed) });
           if (!result || result.error) {
             setError(result?.error ?? "The invitation was not sent.");
             return;
@@ -61,8 +61,8 @@ export function AddMemberForm() {
       {error ? <p className="rounded-2xl bg-[#f8ece8] px-4 py-3 text-sm text-[#8a4032]">{error}</p> : null}
       {link ? (
         <div className="space-y-2">
-          {!error ? <p className="rounded-2xl bg-[#eef4ea] px-4 py-3 text-sm text-[#36502c]">Invitation created for {link.name}.</p> : null}
-          <InviteLink link={link.url} name={link.name} />
+          {!error ? <p className="rounded-2xl bg-[#eef4ea] px-4 py-3 text-sm text-[#36502c]">{link.emailed ? `Invitation emailed to ${link.name}.` : `Invitation created for ${link.name}.`}</p> : null}
+          <InviteLink link={link.url} name={link.name} emailed={link.emailed} />
         </div>
       ) : null}
       <button disabled={pending} className="h-14 w-full rounded-full bg-[#1c1c1a] px-4 text-sm font-medium text-white disabled:opacity-60">

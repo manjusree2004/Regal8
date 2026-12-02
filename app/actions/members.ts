@@ -103,7 +103,9 @@ async function emailInvitation(
   // and failed with "spawn osascript ENOENT", leaving an account with no way to sign in.
   if (!invitationMailerAvailable()) return { userId, link, error: null as string | null };
   const sent = await sendInvitationEmail({ to: email, name: metadata.full_name, role: metadata.invited_role, link });
-  if (!sent.error) return { userId, link: null as string | null, error: null as string | null };
+  // Emailed: still hand the link to the admin, in case the mail is slow, in spam, or a mail
+  // scanner gets to it first. Whichever copy is opened first is the one that works.
+  if (!sent.error) return { userId, link, emailed: true, error: null as string | null };
 
   const fallback = await admin.auth.admin.inviteUserByEmail(email, { data: metadata, redirectTo });
   if (fallback.error && !/already|registered|exists/i.test(fallback.error.message)) {
@@ -155,7 +157,7 @@ export async function addMember(formData: FormData) {
   }
   revalidatePath("/people");
   if (issued.error) return { error: issued.error, link: issued.link };
-  return { error: null, notice: issued.link ? ("link" as const) : ("invited" as const), link: issued.link };
+  return { error: null, notice: "emailed" in issued && issued.emailed ? ("invited" as const) : ("link" as const), link: issued.link, emailed: "emailed" in issued && Boolean(issued.emailed) };
 }
 
 export async function resendInvitation(formData: FormData) {
@@ -183,7 +185,7 @@ export async function resendInvitation(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath("/people");
   if (issued.error) return { error: issued.error, link: issued.link };
-  return { error: null, link: issued.link };
+  return { error: null, link: issued.link, emailed: "emailed" in issued && Boolean(issued.emailed) };
 }
 
 export async function revokeInvitation(formData: FormData) {

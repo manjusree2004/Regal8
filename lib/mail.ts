@@ -39,6 +39,10 @@ function transport(config: MailConfig) {
     port: config.port,
     secure: config.port === 465,
     auth: { user: config.user, pass: config.pass },
+    // Never leave the admin on "Sending invitation...": give up after ~15 s and show the link.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 }
 

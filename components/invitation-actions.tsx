@@ -10,6 +10,7 @@ export function InvitationActions({ id, status, link, name }: { id: string; stat
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [freshEmailed, setFreshEmailed] = useState(false);
 
   if (status === "accepted" || status === "revoked") return null;
 
@@ -21,7 +22,10 @@ export function InvitationActions({ id, status, link, name }: { id: string; stat
           setError(null);
           const result = await resendInvitation(formData);
           setPending(false);
-          if (result && "link" in result && result.link) setFresh(result.link);
+          if (result && "link" in result && result.link) {
+            setFresh(result.link);
+            setFreshEmailed("emailed" in result && Boolean(result.emailed));
+          }
           if (result?.error) setError(result.error);
           else if (result && "link" in result && result.link) router.refresh();
           else router.push("/people?notice=resent");
@@ -44,7 +48,7 @@ export function InvitationActions({ id, status, link, name }: { id: string; stat
       {error ? <p className="w-full text-sm text-[#8a4032]">{error}</p> : null}
       {fresh ?? link ? (
         <div className="w-full">
-          <InviteLink link={(fresh ?? link)!} name={name} />
+          <InviteLink link={(fresh ?? link)!} name={name} emailed={fresh ? freshEmailed : false} />
         </div>
       ) : null}
     </div>

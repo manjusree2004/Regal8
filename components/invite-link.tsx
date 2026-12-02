@@ -6,7 +6,7 @@ import { useState } from "react";
 // it (no outgoing mail set up). The admin copies it or sends it on WhatsApp. The link signs the
 // person in to set their own password, so it is shown only to admins and only for pending
 // invitations.
-export function InviteLink({ link, name }: { link: string; name?: string }) {
+export function InviteLink({ link, name, emailed = false }: { link: string; name?: string; emailed?: boolean }) {
   const [copied, setCopied] = useState(false);
   const message = `${name ? `Hello ${name}, ` : ""}you have been invited to REGAL 8. Open this link, set a password, and then you can use the app: ${link}`;
 
@@ -22,7 +22,11 @@ export function InviteLink({ link, name }: { link: string; name?: string }) {
 
   return (
     <div className="space-y-2 rounded-2xl border border-[#e6e1d8] bg-[#faf8f4] p-3 text-sm">
-      <p className="text-[#6f6b64]">No email is set up, so send this link yourself. It opens a page where they choose their password.</p>
+      <p className="text-[#6f6b64]">
+        {emailed
+          ? "The invitation was emailed. If it does not arrive in a few minutes (check spam), send this same link on WhatsApp."
+          : "No email was sent, so send this link yourself. It opens a page where they choose their password."}
+      </p>
       <input
         readOnly
         value={link}

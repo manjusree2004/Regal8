@@ -12,6 +12,15 @@ export default function AcceptInvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
+  // An invitation link (?token_hash=...) waits for a tap before it is used. Mail scanners
+  // (college and Outlook mail especially) open links in a hidden browser before the person
+  // does; verifying on page load let the scanner spend the one-time code, and the real click
+  // then failed. A scanner does not press buttons.
+  const [tapToOpen, setTapToOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
+
+  const setPasswordMessage = "Set a new password and confirm it. The role was chosen by an admin. After this, you can use the application.";
+  const failedMessage = "This link did not open. It may have expired or already been used. Ask an admin to press Resend on the People page, or to send you the link on WhatsApp.";
 
   useEffect(() => {
     const supabase = createBrowserSupabase();
@@ -20,9 +29,21 @@ export default function AcceptInvitePage() {
       return;
     }
     let active = true;
+    const current = new URL(window.location.href);
+    const tokenHash = current.searchParams.get("token_hash");
+    const type = current.searchParams.get("type");
+
+    if (tokenHash && type) {
+      // Do not show the form for whoever is already signed in on this browser: the password
+      // must be set for the invited account, which only exists after the tap below.
+      setMessage("Press Continue to open your invitation.");
+      setTapToOpen(true);
+      return () => {
+        active = false;
+      };
+    }
 
     async function establish() {
-      const current = new URL(window.location.href);
       const hash = new URLSearchParams(current.hash.replace(/^#/, ""));
       const accessToken = hash.get("access_token");
       const refreshToken = hash.get("refresh_token");
@@ -31,40 +52,50 @@ export default function AcceptInvitePage() {
         if (session.error) setError(session.error.message);
       }
       const code = current.searchParams.get("code");
-      const tokenHash = current.searchParams.get("token_hash");
-      const type = current.searchParams.get("type");
       if (code) {
         const exchanged = await supabase!.auth.exchangeCodeForSession(code);
         if (exchanged.error) setError(exchanged.error.message);
-      } else if (tokenHash && type) {
-        const verified = await supabase!.auth.verifyOtp({
-          token_hash: tokenHash,
-          type: type as "invite" | "recovery" | "signup" | "magiclink" | "email",
-        });
-        if (verified.error) setError(verified.error.message);
       }
       const { data } = await supabase!.auth.getSession();
       if (!active) return;
       if (data.session) {
         setReady(true);
-        setMessage("Set a new password and confirm it. The role was chosen by an admin. After this, you can use the application.");
+        setMessage(setPasswordMessage);
       } else {
-        setMessage("This link did not open a session. Ask an admin to resend it, or to create the account with a password.");
+        setMessage(failedMessage);
       }
     }
-
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        setReady(true);
-        setMessage("Set a new password and confirm it. The role was chosen by an admin. After this, you can use the application.");
-      }
-    });
     void establish();
     return () => {
       active = false;
-      subscription.subscription.unsubscribe();
     };
-  }, []);
+  }, [failedMessage, setPasswordMessage]);
+
+  async function openInvitation() {
+    const supabase = createBrowserSupabase();
+    if (!supabase) return;
+    const current = new URL(window.location.href);
+    const tokenHash = current.searchParams.get("token_hash") ?? "";
+    const type = (current.searchParams.get("type") ?? "invite") as "invite" | "recovery" | "signup" | "magiclink" | "email";
+    setOpening(true);
+    setError(null);
+    // Leave any other account first, so the password is never saved on the wrong person.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    const timeout = new Promise<{ error: Error }>((resolve) =>
+      window.setTimeout(() => resolve({ error: new Error("The connection is slow. Check the internet and press Continue again.") }), 20000),
+    );
+    const verified = await Promise.race([supabase.auth.verifyOtp({ token_hash: tokenHash, type }), timeout]);
+    setOpening(false);
+    if (verified.error) {
+      setError(/expired|invalid|not found/i.test(verified.error.message) ? failedMessage : verified.error.message);
+      return;
+    }
+    setTapToOpen(false);
+    setReady(true);
+    setMessage(setPasswordMessage);
+    // Clean the one-time code out of the address bar.
+    window.history.replaceState(null, "", "/auth/accept");
+  }
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#f3f0ea] px-4">
@@ -72,6 +103,19 @@ export default function AcceptInvitePage() {
         <p className="text-[11px] tracking-[0.22em] text-[#8a857c]">REGAL 8</p>
         <h1 className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">Accept invitation</h1>
         <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{message}</p>
+        {tapToOpen ? (
+          <div className="mt-6 space-y-3">
+            <button
+              type="button"
+              disabled={opening}
+              onClick={() => void openInvitation()}
+              className="h-12 w-full rounded-full bg-[#1c1c1a] text-sm text-white disabled:opacity-60"
+            >
+              {opening ? "Opening..." : "Continue"}
+            </button>
+            {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
+          </div>
+        ) : null}
         {saved ? (
           <div className="mt-6 space-y-4 text-sm leading-6 text-[#6f6b64]">
             <p>The password is saved. Sign in, then add REGAL 8 to the home screen if you want the icon.</p>
