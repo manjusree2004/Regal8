@@ -19,6 +19,18 @@ export async function POST(request: Request) {
   if (!endpoint || !p256dh || !auth) {
     return NextResponse.json({ error: "The phone did not send a complete subscription." }, { status: 400 });
   }
+  // Push services (Google, Apple, Mozilla, Microsoft) always give an https address. Refusing
+  // anything else stops a signed-in person from making this server post to an address of
+  // their choosing.
+  let pushUrl: URL | null = null;
+  try {
+    pushUrl = new URL(endpoint);
+  } catch {
+    pushUrl = null;
+  }
+  if (!pushUrl || pushUrl.protocol !== "https:" || endpoint.length > 1000 || p256dh.length > 200 || auth.length > 100) {
+    return NextResponse.json({ error: "The phone sent a subscription this server cannot use." }, { status: 400 });
+  }
   const saved = await saveSubscription({ userId: session.userId, endpoint, p256dh, auth });
   if (saved.error) return NextResponse.json({ error: saved.error }, { status: 500 });
   await deliverPushes(session.userId);

@@ -204,7 +204,7 @@ export async function updateTask(formData: FormData) {
   // Stay on the page the status was changed from (the Tasks list or the project). Only a
   // path on this site is accepted, never another address.
   const returnTo = String(formData.get("returnTo") ?? "");
-  const local = returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.startsWith("/\\");
+  const local = /^\/(?![/\\])[^\s\\]*$/.test(returnTo);
   redirect(local ? returnTo : `/projects/${data.project_id}?tab=tasks`);
 }
 

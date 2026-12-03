@@ -329,15 +329,30 @@ export async function markInvitationAccepted() {
 
   const { data: invitation } = await admin
     .from("invitations")
-    .select("id, role, full_name")
+    .select("id, role, full_name, expires_at, auth_user_id")
     .ilike("email", email)
     .eq("status", "pending")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const metadata = user.user_metadata ?? {};
-  const role = roleOf(String(invitation?.role ?? metadata.invited_role ?? "employee")) ?? "employee";
-  const name = String(invitation?.full_name ?? metadata.full_name ?? email.split("@")[0]);
+  // Only a pending invitation that an admin made can set the role or switch an account on.
+  // The role is never read from the account's own metadata: any signed-in person can edit
+  // that, and this action runs with the server key. Without this check an employee, a removed
+  // member, or a stranger who signed up could make themselves Owner / Admin (tested on the
+  // live site on 3 Dec 2026). With no pending invitation (for example after a password
+  // reset) the password is already saved and nothing else changes.
+  if (!invitation) {
+    revalidatePath("/people");
+    return { error: null };
+  }
+  if (invitation.auth_user_id && invitation.auth_user_id !== user.id) {
+    return { error: "This invitation belongs to a different account. Ask an admin to press Resend." };
+  }
+  if (invitation.expires_at && new Date(invitation.expires_at).getTime() < Date.now()) {
+    return { error: "This invitation has expired. Ask an admin to press Resend on the People page." };
+  }
+  const role = roleOf(String(invitation.role)) ?? "employee";
+  const name = String(invitation.full_name || email.split("@")[0]);
   const { error: profileError } = await admin.from("profiles").upsert({
     id: user.id,
     full_name: name,
@@ -348,15 +363,13 @@ export async function markInvitationAccepted() {
   if (profileError) return { error: profileError.message };
   const assigned = await assignUserToEveryProject(admin, user.id, role);
   if (assigned.error) return { error: assigned.error };
-  if (invitation) {
-    const { error: invitationError } = await admin.from("invitations").update({
-      status: "accepted",
-      accepted_at: new Date().toISOString(),
-      auth_user_id: user.id,
-      manual_link: null,
-    }).eq("id", invitation.id);
-    if (invitationError) return { error: invitationError.message };
-  }
+  const { error: invitationError } = await admin.from("invitations").update({
+    status: "accepted",
+    accepted_at: new Date().toISOString(),
+    auth_user_id: user.id,
+    manual_link: null,
+  }).eq("id", invitation.id);
+  if (invitationError) return { error: invitationError.message };
   revalidatePath("/people");
   return { error: null };
 }
