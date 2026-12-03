@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
@@ -147,6 +147,28 @@ export function PhoneApp() {
   const [message, setMessage] = useState<string | null>(null);
   const [secure, setSecure] = useState(true);
   const [onPhone, setOnPhone] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const visible = showInstall || showAlerts || blocked || Boolean(message);
+
+  // The panel floats over the bottom of the page. While it is open, give the page the same
+  // space at the bottom so the last buttons (such as a task's Update) can be scrolled above
+  // it instead of sitting underneath it.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!visible || !panel) return;
+    const body = document.body;
+    const before = body.style.paddingBottom;
+    const fit = () => {
+      body.style.paddingBottom = `${panel.offsetHeight + 24}px`;
+    };
+    fit();
+    const watcher = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    watcher?.observe(panel);
+    return () => {
+      watcher?.disconnect();
+      body.style.paddingBottom = before;
+    };
+  }, [visible]);
 
   useEffect(() => {
     const onIos = iosDevice();
@@ -238,10 +260,10 @@ export function PhoneApp() {
     }
   }
 
-  if (!showInstall && !showAlerts && !blocked && !message) return null;
+  if (!visible) return null;
 
   return (
-    <section className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-[#e6e1d8] bg-white p-4 shadow-lg print:hidden md:left-auto md:right-6 md:w-[22rem]">
+    <section ref={panelRef} className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-[#e6e1d8] bg-white p-4 shadow-lg print:hidden md:left-auto md:right-6 md:w-[22rem]">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-sm font-semibold">{onPhone ? "REGAL 8 on this phone" : "REGAL 8 notifications"}</h2>
         <button

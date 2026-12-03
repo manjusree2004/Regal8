@@ -13,6 +13,7 @@ export function TaskStatusForm({ taskId, status }: { taskId: string; status: str
       action={async (formData) => {
         setPending(true);
         setError(null);
+        formData.set("returnTo", window.location.pathname + window.location.search);
         try {
           const result = await updateTask(formData);
           if (result?.error) setError(result.error);

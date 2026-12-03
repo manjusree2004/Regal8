@@ -199,7 +199,13 @@ export async function updateTask(formData: FormData) {
     .select("project_id")
     .single();
   if (taskError) return { error: taskError.message };
-  redirect(`/projects/${data.project_id}?tab=tasks`);
+  revalidatePath("/tasks");
+  revalidatePath(`/projects/${data.project_id}`);
+  // Stay on the page the status was changed from (the Tasks list or the project). Only a
+  // path on this site is accepted, never another address.
+  const returnTo = String(formData.get("returnTo") ?? "");
+  const local = returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.startsWith("/\\");
+  redirect(local ? returnTo : `/projects/${data.project_id}?tab=tasks`);
 }
 
 export async function createExpense(formData: FormData) {
