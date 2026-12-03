@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { markNoticeRead } from "@/app/actions/notices";
 import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
 import { PhoneApp } from "@/components/phone-app";
+import { DeviceAlertsBar, DeviceAlertsRow } from "@/components/device-alerts";
 import { Sidebar } from "@/components/sidebar";
 
 export type ShellNotice = {
@@ -403,6 +404,7 @@ export function StudioShell({
                     Close
                   </button>
                 </div>
+                <DeviceAlertsRow />
                 {items.length === 0 ? (
                   <p className="py-6 text-sm leading-6 text-[#6f6b64]">
                     No notifications yet. Alerts appear here after records are saved in the database.
@@ -437,6 +439,7 @@ export function StudioShell({
           <p className="hidden shrink-0 text-sm text-[#6f6b64] sm:block">{today}</p>
         </header>
         <main className="page-rise px-4 pb-28 pt-5 md:px-8 md:pb-10">
+          {signedIn ? <DeviceAlertsBar /> : null}
           {children}
         </main>
       </div>

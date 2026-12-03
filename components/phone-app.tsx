@@ -5,8 +5,6 @@ import { useEffect, useRef, useState } from "react";
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
 const installKey = "regal8-install-hidden";
-const alertsKey = "regal8-alerts-later";
-const blockedKey = "regal8-blocked-seen";
 export const alertsOffKey = "regal8-alerts-off";
 
 function iosDevice() {
@@ -99,7 +97,7 @@ async function saveSubscription() {
 
 export async function setDeviceAlerts(enabled: boolean) {
   if (!("serviceWorker" in navigator)) {
-    return { ok: false, message: "This browser cannot keep notifications on this phone." };
+    return { ok: false, message: "This browser cannot keep notifications on this device." };
   }
   if (!enabled) {
     window.localStorage.setItem(alertsOffKey, "1");
@@ -113,7 +111,7 @@ export async function setDeviceAlerts(enabled: boolean) {
       }).catch(() => undefined);
       await existing.unsubscribe();
     }
-    return { ok: true, message: "Notifications are off on this phone." };
+    return { ok: true, message: "Notifications are off on this device." };
   }
 
   window.localStorage.removeItem(alertsOffKey);
@@ -125,14 +123,14 @@ export async function setDeviceAlerts(enabled: boolean) {
     return {
       ok: false,
       message: permission === "denied"
-        ? "Notifications are blocked in the phone settings. Allow banners for REGAL 8, then turn this on again."
+        ? "Notifications are blocked. Allow them for REGAL 8 in the phone or browser settings, then turn this on again."
         : "Notifications stay off until you allow them.",
     };
   }
   const saved = await saveSubscription();
   return saved
-    ? { ok: true, message: "Notifications are on for this phone." }
-    : { ok: false, message: "Notifications were allowed, but this phone could not be registered. Stay signed in and try again." };
+    ? { ok: true, message: "Notifications are on for this device." }
+    : { ok: false, message: "Notifications were allowed, but this device could not be registered. Stay signed in and try again." };
 }
 
 export function PhoneApp() {
@@ -142,13 +140,11 @@ export function PhoneApp() {
   const [installed, setInstalled] = useState(false);
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [showInstall, setShowInstall] = useState(false);
-  const [showAlerts, setShowAlerts] = useState(false);
-  const [blocked, setBlocked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [secure, setSecure] = useState(true);
   const [onPhone, setOnPhone] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  const visible = showInstall || showAlerts || blocked || Boolean(message);
+  const visible = showInstall || Boolean(message);
 
   // The panel floats over the bottom of the page. While it is open, give the page the same
   // space at the bottom so the last buttons (such as a task's Update) can be scrolled above
@@ -184,19 +180,14 @@ export function PhoneApp() {
     setOnPhone(phone);
 
     const installHidden = window.localStorage.getItem(installKey) === "1";
-    const alertsLater = window.sessionStorage.getItem(alertsKey) === "1";
     const permission = "Notification" in window ? Notification.permission : "denied";
     const alertsOff = window.localStorage.getItem(alertsOffKey) === "1";
-    const canPrompt = securePage && (!onIos || home);
     setShowInstall(phone && !home && !installHidden);
-    setShowAlerts(canPrompt && permission === "default" && !alertsLater && !alertsOff);
-    const blockedSeen = window.localStorage.getItem(blockedKey) === "1";
-    setBlocked(canPrompt && permission === "denied" && !alertsLater && !alertsOff && !blockedSeen);
     void prepareWorker()
       .then(() => (permission === "granted" && !alertsOff ? saveSubscription() : false))
       .then((saved) => {
         if (phone && permission === "granted" && !alertsOff && saved === false) {
-          setMessage("Notifications were allowed, but this phone could not be registered. Stay signed in and reload once.");
+          setMessage("Notifications were allowed, but this device could not be registered. Stay signed in and reload once.");
         }
       })
       .catch(() => undefined);
@@ -229,49 +220,17 @@ export function PhoneApp() {
     setInstall(null);
   }
 
-  function hideAlerts() {
-    window.sessionStorage.setItem(alertsKey, "1");
-    if (blocked) window.localStorage.setItem(blockedKey, "1");
-    setShowAlerts(false);
-    setBlocked(false);
-  }
-
-  async function enableAlerts() {
-    hideAlerts();
-    try {
-      if (!window.isSecureContext || !("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-        setMessage("Notifications need the https address. On iPhone, add REGAL 8 to the home screen first.");
-        return;
-      }
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setBlocked(permission === "denied");
-        setMessage(permission === "denied"
-          ? "Notifications are blocked. In the phone settings, allow banners and sound for REGAL 8, then open the app again."
-          : "Notifications stay off until you allow them.");
-        return;
-      }
-      const saved = await saveSubscription();
-      setMessage(saved
-        ? "This phone will show task and payment alerts, with sound, even when REGAL 8 is closed."
-        : "Notifications were allowed, but this phone could not be registered. Stay signed in and reload once.");
-    } catch {
-      setMessage("Notifications need the https address. On iPhone, add REGAL 8 to the home screen first.");
-    }
-  }
-
   if (!visible) return null;
 
   return (
     <section ref={panelRef} className="fixed inset-x-3 bottom-3 z-30 rounded-[22px] border border-[#e6e1d8] bg-white p-4 shadow-lg print:hidden md:left-auto md:right-6 md:w-[22rem]">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{onPhone ? "REGAL 8 on this phone" : "REGAL 8 notifications"}</h2>
+        <h2 className="text-sm font-semibold">{onPhone ? "REGAL 8 on this phone" : "Install REGAL 8"}</h2>
         <button
           type="button"
           className="text-sm text-[#6f6b64]"
           onClick={() => {
             if (showInstall) hideInstall();
-            if (showAlerts || blocked) hideAlerts();
             setMessage(null);
           }}
         >
@@ -310,21 +269,6 @@ export function PhoneApp() {
         >
           Install
         </button>
-      ) : null}
-      {showAlerts ? (
-        <>
-          <p className="mt-3 text-sm leading-6 text-[#6f6b64]">Allow notifications so a task or payment request pops up with a sound, even when REGAL 8 is closed.</p>
-          <button type="button" className="mt-3 h-11 w-full rounded-full bg-[#2f7d57] text-sm text-white" onClick={() => void enableAlerts()}>
-            Allow notifications
-          </button>
-        </>
-      ) : null}
-      {blocked ? (
-        <p className="mt-3 text-sm leading-6 text-[#6f6b64]">
-          {onPhone
-            ? "Notifications are blocked. In the phone settings, allow banners and sound for REGAL 8, then open the app again."
-            : "Notifications are blocked in this browser. Click the lock icon next to the address, allow notifications, then reload."}
-        </p>
       ) : null}
       {message ? <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{message}</p> : null}
     </section>
