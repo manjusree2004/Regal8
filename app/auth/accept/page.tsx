@@ -79,8 +79,10 @@ export default function AcceptInvitePage() {
     const type = (current.searchParams.get("type") ?? "invite") as "invite" | "recovery" | "signup" | "magiclink" | "email";
     setOpening(true);
     setError(null);
-    // Leave any other account first, so the password is never saved on the wrong person.
-    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    // No sign-out first: it was a separate round trip to Supabase (about 1.3 s, measured on
+    // 3 Dec 2026). Opening the invitation replaces whoever was signed in on this browser, and
+    // if it fails the password form never appears, so the password still cannot land on the
+    // wrong person.
     const timeout = new Promise<{ error: Error }>((resolve) =>
       window.setTimeout(() => resolve({ error: new Error("The connection is slow. Check the internet and press Continue again.") }), 20000),
     );
@@ -162,8 +164,8 @@ export default function AcceptInvitePage() {
                 setPending(false);
                 return;
               }
-              router.push("/");
-              router.refresh();
+              // One plain page load. push + refresh fetched the home page three times.
+              window.location.replace("/");
             }}
           >
             <label className="block text-sm text-[#6f6b64]">
