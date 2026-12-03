@@ -1,4 +1,4 @@
-// Alert handler 3. The phone picks this up the next time REGAL 8 is opened.
+// Alert handler 4. The phone picks this up the next time REGAL 8 is opened.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -33,13 +33,12 @@ self.addEventListener("push", (event) => {
     silent: false,
   };
   event.waitUntil((async () => {
+    // Always show the notification, even when REGAL 8 is open. iPhone and Mac Safari cancel
+    // the device's notifications after a few pushes that show nothing, and a laptop with
+    // REGAL 8 open in a window still needs the pop-up. Open windows also refresh their bell.
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const visible = windows.filter((client) => client.visibilityState === "visible");
-    if (visible.length > 0) {
-      for (const client of visible) {
-        client.postMessage({ type: "REGAL_NOTICE", tag });
-      }
-      return;
+    for (const client of windows) {
+      client.postMessage({ type: "REGAL_NOTICE", tag });
     }
     try {
       await self.registration.showNotification(title, safe);
