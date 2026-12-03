@@ -20,6 +20,15 @@ async function adminGate() {
   const admin = createAdminClient();
   const supabase = await createClient();
   if (!supabase) return { session, supabase: null, admin, error: "Supabase is not connected." };
+  // These actions run with the server key, so check the role fresh from the database. The
+  // session's copy is cached for up to a minute: an admin who was just removed or demoted
+  // must not keep adding, promoting, or removing people in that minute.
+  if (admin && session.userId) {
+    const { data: fresh } = await admin.from("profiles").select("role, active").eq("id", session.userId).maybeSingle();
+    if (!fresh || fresh.role !== "admin" || fresh.active === false) {
+      return { session, supabase: null, admin: null, error: "Only an admin can do that." };
+    }
+  }
   return { session, supabase, admin, error: null };
 }
 
