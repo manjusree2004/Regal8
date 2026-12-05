@@ -1,5 +1,6 @@
 import Link from "@/components/intent-link";
 import { TaskStatusForm } from "@/components/task-status-form";
+import { TaskStatusBadge } from "@/components/task-status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
@@ -17,12 +18,6 @@ const filters = [
   { id: "completed", label: "Completed" },
 ] as const;
 
-const statusLabel: Record<string, string> = {
-  pending: "Pending",
-  in_progress: "In progress",
-  delayed: "Delayed",
-  completed: "Completed",
-};
 
 export default async function TasksPage({
   searchParams,
@@ -143,8 +138,7 @@ export default async function TasksPage({
                   <p className="mt-1 text-sm text-[#6f6b64]">
                     <Link href={`/projects/${task.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">{projectName || "Project"}</Link>
                     {" · "}
-                    {statusLabel[task.status] ?? task.status}
-                    {isOverdue(task, today) ? <span className="text-[#8a4032]"> · Overdue</span> : null}
+                    <TaskStatusBadge status={task.status} overdue={isOverdue(task, today)} />
                     {` · ${task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
                     {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                   </p>

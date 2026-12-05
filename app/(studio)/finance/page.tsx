@@ -1,4 +1,5 @@
 import { FinanceBoard, type FinanceProject, type FinanceTransaction } from "@/components/finance-board";
+import { SaveFileLink } from "@/components/save-file-link";
 import { ActionMenu, ModuleBar } from "@/components/module-nav";
 import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { money, monthBounds, todayIso } from "@/lib/format";
@@ -75,7 +76,7 @@ export default async function FinancePage() {
             { href: "#transactions", label: "History" },
           ]}
         />
-        <a className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?from=${bounds.start}&to=${todayIso()}`}>Export report</a>
+        <SaveFileLink className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?from=${bounds.start}&to=${todayIso()}`}>Export report</SaveFileLink>
       </ModuleBar>
       {summary.error && expenses.error ? <p className="text-sm text-[#8a4032]">{summary.error.message}</p> : null}
 

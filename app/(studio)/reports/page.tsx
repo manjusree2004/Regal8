@@ -1,4 +1,5 @@
 import nextDynamic from "next/dynamic";
+import { SaveFileLink } from "@/components/save-file-link";
 import type { ReactNode } from "react";
 import { OverviewBars } from "@/components/overview-bars";
 import { money, shortDate } from "@/lib/format";
@@ -269,10 +270,10 @@ export default async function ReportsPage({
             <h2 className="text-lg font-semibold">This range</h2>
             <p className="mt-1 text-sm text-[#6f6b64]">One file for the dates and project selected above.</p>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <a className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?${query}`}>
+              <SaveFileLink className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?${query}`}>
                 <DownloadIcon /> PDF
-              </a>
-              <a className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] px-4 text-sm" href={`/reports/export?${query}`}>CSV</a>
+              </SaveFileLink>
+              <SaveFileLink className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] px-4 text-sm" href={`/reports/export?${query}`}>CSV</SaveFileLink>
             </div>
           </article>
           <article id="recent" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
@@ -288,10 +289,10 @@ export default async function ReportsPage({
                         <p className="truncate text-sm font-medium">Daily report · {row.project}</p>
                         <p className="text-xs capitalize text-[#8a857c]">{shortDate(row.date)} · {row.status.replaceAll("_", " ")}</p>
                       </div>
-                      <a className="grid h-9 w-9 place-items-center rounded-full border border-[#e6e1d8]" href={`/reports/pdf?${file.toString()}`} aria-label={`Download PDF for ${row.project} on ${row.date}`}>
+                      <SaveFileLink compact className="grid h-9 w-9 place-items-center rounded-full border border-[#e6e1d8] text-xs" href={`/reports/pdf?${file.toString()}`} aria-label={`Download PDF for ${row.project} on ${row.date}`}>
                         <DownloadIcon />
-                      </a>
-                      <a className="rounded-full border border-[#e6e1d8] px-3 py-1 text-xs" href={`/reports/export?${file.toString()}`}>CSV</a>
+                      </SaveFileLink>
+                      <SaveFileLink compact className="rounded-full border border-[#e6e1d8] px-3 py-1 text-xs" href={`/reports/export?${file.toString()}`}>CSV</SaveFileLink>
                     </li>
                   );
                 })}

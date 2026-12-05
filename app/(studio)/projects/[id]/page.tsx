@@ -1,6 +1,7 @@
 import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { TaskStatusForm } from "@/components/task-status-form";
+import { TaskStatusBadge } from "@/components/task-status-badge";
 import { BooksEditor } from "@/components/finance-board";
 import { DescriptionForm, FileForm, RemoveFile, RemoveMember, TeamForm } from "@/components/project-records";
 import { SiteImageForm } from "@/components/site-image-form";
@@ -31,16 +32,6 @@ const assignmentLabel: Record<string, string> = {
   client_rep: "Client representative",
 };
 
-const statusLabel: Record<string, string> = {
-  planning: "Planning",
-  active: "Active",
-  on_hold: "On hold",
-  completed: "Completed",
-  archived: "Archived",
-  pending: "Pending",
-  in_progress: "In progress",
-  delayed: "Delayed",
-};
 
 function clientName(value: { name?: string } | { name?: string }[] | null) {
   if (Array.isArray(value)) return value[0]?.name || "Client not set";
@@ -152,7 +143,7 @@ export default async function ProjectDetailPage({
                     <div>
                       <Link href={`/tasks/${task.id}`} className="font-medium underline-offset-4 hover:underline">{task.title}</Link>
                       <p className="mt-1 text-sm text-[#6f6b64]">
-                        {statusLabel[task.status] ?? task.status} · {task.priority}
+                        <TaskStatusBadge status={task.status} /> · {task.priority}
                         {` · ${task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
                         {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                       </p>

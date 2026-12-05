@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { updateTask } from "@/app/actions/records";
+import { taskStatusColor } from "@/components/task-status-badge";
 
 export function TaskStatusForm({ taskId, status }: { taskId: string; status: string }) {
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function TaskStatusForm({ taskId, status }: { taskId: string; status: str
       }}
     >
       <input type="hidden" name="taskId" value={taskId} />
-      <select name="status" defaultValue={status} aria-label="Task status" className="h-10 rounded-xl border border-[#e6e1d8] bg-white px-2 text-sm">
+      <select name="status" defaultValue={status} aria-label="Task status" style={taskStatusColor[status]} className="h-10 rounded-xl border border-[#e6e1d8] bg-white px-2 text-sm font-medium">
         <option value="pending">Pending</option>
         <option value="in_progress">In progress</option>
         <option value="delayed">Delayed</option>

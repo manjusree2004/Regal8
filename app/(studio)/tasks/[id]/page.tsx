@@ -6,13 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
 import { isOverdue } from "@/lib/overdue";
+import { TaskStatusBadge } from "@/components/task-status-badge";
 
-const taskStatusLabel: Record<string, string> = {
-  pending: "Pending",
-  in_progress: "In progress",
-  completed: "Completed",
-  delayed: "Delayed",
-};
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +66,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       <div>
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{data.title}</h1>
         <p className="mt-2 text-sm text-[#6f6b64]">
-          {projectLabel} · {assignee.data?.full_name?.trim() || "Unassigned"} · {taskStatusLabel[data.status] ?? data.status} · {data.priority ? `${data.priority[0].toUpperCase()}${data.priority.slice(1)} priority` : ""}
+          {projectLabel} · {assignee.data?.full_name?.trim() || "Unassigned"} · <TaskStatusBadge status={data.status} /> · {data.priority ? `${data.priority[0].toUpperCase()}${data.priority.slice(1)} priority` : ""}
           {data.deadline ? ` · Due ${displayDate(data.deadline)}` : ""}
           {isOverdue(data) ? <span className="text-[#8a4032]"> · Overdue</span> : null} · {data.completion_percent}%
         </p>

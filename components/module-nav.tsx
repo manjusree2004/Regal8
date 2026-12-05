@@ -18,6 +18,9 @@ export function ModuleBar({ title, note, children }: { title: string; note: stri
 
 export function ActionMenu({ label, items }: { label: string; items: { href: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
+  // On a phone the button sits at the left edge, and a menu that opens leftwards from its right
+  // side ran off the screen. Open towards whichever side has room.
+  const [fromLeft, setFromLeft] = useState(false);
   if (items.length === 0) return null;
 
   return (
@@ -25,13 +28,16 @@ export function ActionMenu({ label, items }: { label: string; items: { href: str
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => {
+          setFromLeft(event.currentTarget.getBoundingClientRect().right < 232);
+          setOpen((value) => !value);
+        }}
         className="h-11 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm shadow-sm"
       >
         {label}
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 min-w-52 rounded-2xl border border-[#e6e1d8] bg-white p-1 shadow-[0_16px_40px_rgba(28,28,26,0.12)]">
+        <div className={`absolute ${fromLeft ? "left-0" : "right-0"} z-20 mt-2 min-w-52 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#e6e1d8] bg-white p-1 shadow-[0_16px_40px_rgba(28,28,26,0.12)]`}>
           {items.map((item) => (
             <Link
               key={item.href}
