@@ -327,3 +327,19 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper {
     height: 2.5rem;
   }
 }
+
+/* Same layout on every big screen (24" monitor, TV, projector): above laptop width the whole
+   app is scaled up in proportion, so every screen shows what a 1536 px wide laptop shows, just
+   bigger, instead of the same small cards with empty space around them. Each step is
+   min-width / 1536. Phones, tablets and laptops (under 1690 px) are not touched. */
+@media (min-width: 1690px) { html { zoom: 1.1; } }
+@media (min-width: 1840px) { html { zoom: 1.2; } }
+@media (min-width: 1920px) { html { zoom: 1.25; } }
+@media (min-width: 2150px) { html { zoom: 1.4; } }
+@media (min-width: 2400px) { html { zoom: 1.56; } }
+@media (min-width: 2560px) { html { zoom: 1.66; } }
+@media (min-width: 2900px) { html { zoom: 1.88; } }
+@media (min-width: 3200px) { html { zoom: 2.08; } }
+@media (min-width: 3600px) { html { zoom: 2.34; } }
+@media (min-width: 3840px) { html { zoom: 2.5; } }
+@media print { html { zoom: 1; } }

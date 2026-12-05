@@ -357,9 +357,9 @@ export function StudioShell({
       ) : null}
 
       <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
-        {/* On wide monitors the pages stop at 1440 px and sit centred, so rows and cards do
-            not stretch edge to edge with empty space in the middle. */}
-        <div className="mx-auto w-full max-w-[1440px]">
+        {/* Full width next to the menu on every screen. A 1440 px cap (5 Dec) left empty
+            bands on both sides of wide monitors and the client read it as the layout breaking. */}
+        <div className="w-full">
         <header className="glass sticky top-3 z-20 mx-3 flex items-center gap-3 rounded-full border border-white/80 bg-white px-3 py-2 print:hidden md:mx-6">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"

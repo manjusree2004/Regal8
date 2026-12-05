@@ -37,8 +37,10 @@ export function DashboardBoard({
       : null,
   ].filter((item): item is { href: string; label: string; Icon: typeof FolderIcon } => item !== null).slice(0, 3);
 
+  // On a laptop or monitor the dashboard fills the screen height: the two card rows grow
+  // (3:2) and their contents sit in the middle, instead of ending two-thirds down the page.
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:flex lg:min-h-[calc(100dvh-8.5rem)] lg:flex-col lg:gap-3 lg:space-y-0">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <Greeting />
@@ -71,8 +73,8 @@ export function DashboardBoard({
         />
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+      <section className="grid gap-3 md:grid-cols-2 lg:flex-[3]">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 lg:flex lg:flex-col">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Project overview</h2>
             <Link href="/projects" className="text-xs text-[#6f6b64]">All projects →</Link>
@@ -114,12 +116,12 @@ export function DashboardBoard({
           ) : null}
         </article>
 
-        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 lg:flex lg:flex-col">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Task status</h2>
             <Link href="/tasks" className="text-xs text-[#6f6b64]">All tasks →</Link>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center lg:flex-1 lg:content-center">
             <TaskMark href="/tasks?status=pending" label="Pending" value={offline ? "—" : data.tasksPending} tone="bg-[#f3e6cf] text-[#8a6232]" mark="play" />
             <TaskMark href="/tasks?status=in_progress" label="In progress" value={offline ? "—" : data.tasksInProgress} tone="bg-[#dceee4] text-[#2f7d57]" mark="go" />
             <TaskMark href="/tasks?status=completed" label="Completed" value={offline ? "—" : data.tasksCompleted} tone="bg-[#ece7f6] text-[#5c5670]" mark="done" />
@@ -127,19 +129,19 @@ export function DashboardBoard({
         </article>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+      <section className="grid gap-3 md:grid-cols-2 lg:flex-[2] lg:grid-cols-3">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 lg:flex lg:flex-col">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Attendance today</h2>
             <Link href="/attendance" className="text-xs text-[#6f6b64]">View sheet →</Link>
           </div>
-          <div className="mt-4 grid grid-cols-2 text-center">
+          <div className="mt-4 grid grid-cols-2 text-center lg:flex-1 lg:content-center">
             <p><span className="block text-2xl font-semibold text-[#2f7d57]">{offline ? "—" : data.presentToday}</span><span className="text-[11px] text-[#6f6b64]">On site</span></p>
             <p><span className="block text-2xl font-semibold text-[#1c1c1a]">{offline ? "—" : data.unmarkedToday}</span><span className="text-[11px] text-[#6f6b64]">Lines</span></p>
           </div>
         </article>
 
-        <article className="relative overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+        <article className="relative overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white p-4 lg:flex lg:flex-col">
           <h2 className="text-sm font-semibold">Studio momentum</h2>
           <p className="mt-3 text-sm font-medium">
             {offline ? "Not connected" : data.progressPercent === null ? "No progress on record" : `${data.progressPercent}% complete`}
@@ -157,12 +159,12 @@ export function DashboardBoard({
           </svg>
         </article>
 
-        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 lg:flex lg:flex-col">
           <h2 className="text-sm font-semibold">Quick actions</h2>
           {shortcuts.length === 0 ? (
             <p className="mt-3 text-xs text-[#8a857c]">{data.session.signedIn ? "This account has no create actions." : "Sign in before creating records."}</p>
           ) : (
-            <div className={`mt-3 grid gap-2 ${shortcuts.length === 1 ? "grid-cols-1" : "grid-cols-3"}`}>
+            <div className={`mt-3 grid gap-2 lg:flex-1 lg:content-center ${shortcuts.length === 1 ? "grid-cols-1" : "grid-cols-3"}`}>
               {shortcuts.map((item) => (
                 <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#2a2926] px-2 py-3 text-center text-[11px] text-white">
                   <item.Icon className="h-4 w-4" />
