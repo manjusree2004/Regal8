@@ -37,7 +37,7 @@ export function ActionMenu({ label, items }: { label: string; items: { href: str
         {label}
       </button>
       {open ? (
-        <div className={`absolute ${fromLeft ? "left-0" : "right-0"} z-20 mt-2 min-w-52 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#e6e1d8] bg-white p-1 shadow-[0_16px_40px_rgba(28,28,26,0.12)]`}>
+        <div className={`absolute ${fromLeft ? "left-0" : "right-0"} z-20 mt-2 min-w-52 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#e6e1d8] bg-[#fffdf9] p-1 shadow-[0_16px_40px_rgba(28,28,26,0.12)]`}>
           {items.map((item) => (
             <Link
               key={item.href}
