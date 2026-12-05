@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { notifyAssignee } from "@/lib/alerts";
+import { notifyAssignee, notifyTaskStatus } from "@/lib/alerts";
 import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -184,13 +184,22 @@ export async function assignTask(formData: FormData) {
 export async function updateTask(formData: FormData) {
   const { session, supabase, error } = await gate();
   if (error || !supabase) return { error };
-  if (session.role !== "admin" && session.role !== "supervisor") {
-    return { error: "Your account cannot update tasks." };
-  }
   const taskId = String(formData.get("taskId") ?? "");
   const status = String(formData.get("status") ?? "");
   const allowed = ["pending", "in_progress", "delayed", "completed"];
   if (!taskId || !allowed.includes(status)) return { error: "Choose a saved task and a status." };
+  // Admins and supervisors can change any task; the person a task is assigned to can change
+  // its status too (the database checks the same rule).
+  const { data: current } = await supabase
+    .from("tasks")
+    .select("id, title, status, assignee_id, created_by")
+    .eq("id", taskId)
+    .maybeSingle();
+  if (!current) return { error: "That task was not found." };
+  const manages = session.role === "admin" || session.role === "supervisor";
+  if (!manages && current.assignee_id !== session.userId) {
+    return { error: "Only the person this task is assigned to, a supervisor, or an admin can change it." };
+  }
   const patch: { status: string; completion_percent?: number } = { status };
   if (status === "completed") patch.completion_percent = 100;
   const { data, error: taskError } = await supabase
@@ -200,7 +209,11 @@ export async function updateTask(formData: FormData) {
     .select("project_id")
     .single();
   if (taskError) return { error: taskError.message };
+  if (current.status !== status) {
+    await notifyTaskStatus(current, status, { id: session.userId, name: session.name });
+  }
   revalidatePath("/tasks");
+  revalidatePath(`/tasks/${taskId}`);
   revalidatePath(`/projects/${data.project_id}`);
   // Stay on the page the status was changed from (the Tasks list or the project). Only a
   // path on this site is accepted, never another address.

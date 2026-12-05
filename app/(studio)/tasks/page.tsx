@@ -143,7 +143,7 @@ export default async function TasksPage({
                     {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
                   </p>
                 </div>
-                {canManage ? <TaskStatusForm taskId={task.id} status={task.status} /> : null}
+                {canManage || task.assignee_id === session.userId ? <TaskStatusForm taskId={task.id} status={task.status} /> : null}
               </li>
             );
           })}

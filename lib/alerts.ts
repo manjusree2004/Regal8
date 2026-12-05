@@ -146,6 +146,45 @@ export async function notifyAssignee(
   await deliverPushes();
 }
 
+const statusWords: Record<string, string> = {
+  pending: "Pending",
+  in_progress: "In progress",
+  delayed: "Delayed",
+  completed: "Completed",
+};
+
+// When someone changes a task's status, the person who assigned it (the task's creator) hears
+// about it in the bell and as a phone push: "Bharath finished a task". If an admin or
+// supervisor changes a task assigned to someone else, that person hears about it too. Nobody
+// is told about their own change.
+export async function notifyTaskStatus(
+  task: { id: string; title: string; created_by: string | null; assignee_id: string | null },
+  status: string,
+  actor: { id: string | null; name: string | null },
+) {
+  const admin = createAdminClient();
+  if (!admin) return;
+  const who = actor.name?.trim() || "Someone";
+  const word = statusWords[status] ?? status;
+  const title = status === "completed" ? `${who} finished a task` : `${who} moved a task to ${word}`;
+  const recipients = new Set<string>();
+  if (task.created_by && task.created_by !== actor.id) recipients.add(task.created_by);
+  if (task.assignee_id && task.assignee_id !== actor.id) recipients.add(task.assignee_id);
+  if (recipients.size === 0) return;
+  const stamp = Date.now();
+  await admin.from("notifications").insert(
+    [...recipients].map((userId) => ({
+      user_id: userId,
+      kind: "task",
+      title,
+      body: task.title,
+      link: `/tasks/${task.id}`,
+      dedupe_key: `task-status:${task.id}:${status}:${stamp}`,
+    })),
+  );
+  await deliverPushes();
+}
+
 function vapidSubject() {
   // Apple accepts this contact subject. A changing tunnel address does not.
   return "mailto:studio@regal8.app";

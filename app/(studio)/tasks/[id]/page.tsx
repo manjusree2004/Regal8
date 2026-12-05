@@ -7,6 +7,7 @@ import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
 import { isOverdue } from "@/lib/overdue";
 import { TaskStatusBadge } from "@/components/task-status-badge";
+import { TaskStatusForm } from "@/components/task-status-form";
 
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           {isOverdue(data) ? <span className="text-[#8a4032]"> · Overdue</span> : null} · {data.completion_percent}%
         </p>
         {data.remarks ? <p className="mt-4 text-sm leading-6">{data.remarks}</p> : null}
+        {canManage || data.assignee_id === session.userId ? (
+          <div className="mt-4">
+            <p className="mb-2 text-xs text-[#8a857c]">Status{canManage ? "" : " · the person who assigned this is told when you change it"}</p>
+            <TaskStatusForm taskId={data.id} status={data.status} />
+          </div>
+        ) : null}
         <div className="mt-4 flex gap-3 text-sm">
           <Link href={`/projects/${data.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">Open project</Link>
           <Link href="/tasks" className="underline-offset-4 hover:underline">All tasks</Link>
