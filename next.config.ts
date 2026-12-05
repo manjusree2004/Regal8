@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       static: 180,
     },
     serverActions: {
-      bodySizeLimit: "2mb",
+      bodySizeLimit: "4mb",
       allowedOrigins: ["127.0.0.1:3000", "localhost:3000", "192.168.31.137:3000", "*.trycloudflare.com"],
     },
   },

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "@/components/intent-link";
+import { SaveFileLink } from "@/components/save-file-link";
 import { saveProjectBooks } from "@/app/actions/records";
 import { OverviewBars } from "@/components/overview-bars";
 import { money, shortDate } from "@/lib/format";
@@ -27,6 +28,7 @@ export type FinanceTransaction = {
   detail: string;
   date: string;
   amount: number;
+  file?: string;
 };
 
 export type FinanceRequest = {
@@ -353,6 +355,11 @@ export function FinanceBoard({
                     <p className="truncate text-sm font-medium">{row.title}</p>
                     <p className="truncate text-xs text-[#8a857c]">{shortDate(row.date)} · {row.detail}</p>
                   </div>
+                  {row.file ? (
+                    <SaveFileLink compact href={row.file} aria-label={`Bill or receipt for ${row.title}`} className="shrink-0 rounded-full border border-[#e6e1d8] px-2.5 py-1 text-xs">
+                      Bill
+                    </SaveFileLink>
+                  ) : null}
                   <span className={`shrink-0 text-sm font-semibold ${row.kind === "Receipt" ? "text-[#2f7d57]" : "text-[#8a4032]"}`}>
                     {row.kind === "Receipt" ? "+" : "−"} {money(row.amount)}
                   </span>

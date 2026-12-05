@@ -1,5 +1,6 @@
 import { createExpense } from "@/app/actions/records";
 import { Field, RecordForm } from "@/components/record-form";
+import { ExpenseFileField } from "@/components/expense-file-field";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -32,6 +33,7 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
         <input name="vat" type="checkbox" defaultChecked />
         Apply VAT
       </label>
+      <ExpenseFileField />
     </RecordForm>
   );
 }

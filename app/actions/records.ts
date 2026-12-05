@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { notifyAssignee } from "@/lib/alerts";
 import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
@@ -214,7 +215,10 @@ export async function createExpense(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const amount = Number(formData.get("amount"));
   if (!projectId || !Number.isFinite(amount) || amount < 0) return { error: "Choose a project and enter an amount." };
-  const { error: expenseError } = await supabase.from("expenses").insert({
+  const upload = formData.get("document");
+  const attached = upload instanceof File && upload.size > 0 ? upload : null;
+  if (attached && attached.size > 4 * 1024 * 1024) return { error: "The document is over 4 MB. Nothing was saved." };
+  const { data: saved, error: expenseError } = await supabase.from("expenses").insert({
     project_id: projectId,
     expense_date: String(formData.get("date") ?? studioToday()),
     category: String(formData.get("category") ?? "miscellaneous"),
@@ -222,8 +226,28 @@ export async function createExpense(formData: FormData) {
     description: String(formData.get("description") ?? "").trim() || null,
     vat_applicable: formData.get("vat") === "on",
     approval_status: "approved",
-  });
+  }).select("id").single();
   if (expenseError) return { error: expenseError.message };
+  if (attached) {
+    // The bill or receipt goes to a private bucket under the expense's own id. If it cannot be
+    // stored, the expense is taken back out, so nothing is half saved.
+    const admin = createAdminClient();
+    const safe = attached.name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80) || "document";
+    const path = `${projectId}/${saved.id}/${safe}`;
+    const stored = admin
+      ? await admin.storage.from("expense-files").upload(path, new Uint8Array(await attached.arrayBuffer()), {
+          contentType: attached.type || "application/octet-stream",
+          upsert: true,
+        })
+      : { error: { message: "Storage is not connected." } };
+    const linked = stored.error ? stored : await supabase.from("expenses").update({ receipt_path: path }).eq("id", saved.id);
+    if (stored.error || linked.error) {
+      await (admin ?? supabase).from("expenses").delete().eq("id", saved.id);
+      return { error: "The document was not uploaded, so the expense was not saved. Try again." };
+    }
+  }
+  revalidatePath("/finance");
+  revalidatePath(`/projects/${projectId}`);
   redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance");
 }
 

@@ -22,7 +22,7 @@ export default async function FinancePage() {
   const [summary, projects, expenses, receipts, outstanding] = await Promise.all([
     supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, expense_vat, cash_in"),
     supabase.from("projects").select("id, name, budget"),
-    fetchAll(() => supabase.from("expenses").select("id, expense_date, category, total, description, receipt_ref, project_id, approval_status, daily_report_id", { count: "exact" }).order("expense_date", { ascending: false }).order("id")),
+    fetchAll(() => supabase.from("expenses").select("id, expense_date, category, total, description, receipt_ref, receipt_path, project_id, approval_status, daily_report_id", { count: "exact" }).order("expense_date", { ascending: false }).order("id")),
     supabase.from("client_receipts").select("id, received_on, total, method, reference, project_id").order("received_on", { ascending: false }).limit(12),
     supabase.from("payment_requests").select("id, code, title, amount, status, project_id").in("status", ["pending", "approved"]).order("created_at", { ascending: false }).limit(12),
   ]);
@@ -52,6 +52,7 @@ export default async function FinancePage() {
       detail: names.get(row.project_id) ?? "Project",
       date: row.expense_date,
       amount: Number(row.total ?? 0),
+      file: row.receipt_path ? `/finance/expense-file/${row.id}` : undefined,
     })),
     ...receiptRows.map((row) => ({
       id: row.id,
