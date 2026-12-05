@@ -56,7 +56,7 @@ export function DashboardBoard({
         </div>
       </header>
 
-      <section className="flex flex-wrap gap-2">
+      <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <StatTile href="/projects" tint="bg-[#f7f1e6]" iconTint="bg-[#f3e6cf] text-[#8a6232]" label="Projects" value={dash ?? String(projectTotal)} note="Total projects" Icon={FolderIcon} />
         <StatTile href="/tasks" tint="bg-[#eef6f1]" iconTint="bg-[#dceee4] text-[#2f7d57]" label="Tasks" value={dash ?? String(data.tasksOpen)} note="Open tasks" Icon={CheckIcon} />
         <StatTile href="/people" tint="bg-[#f3f0f8]" iconTint="bg-[#e6e1f2] text-[#5c5670]" label="People" value={dash ?? String(data.people)} note="Team members" Icon={PeopleIcon} />
@@ -195,7 +195,7 @@ function StatTile({
   Icon: typeof FolderIcon;
 }) {
   return (
-    <Link href={href} className={`inline-flex w-[164px] items-center gap-2 rounded-2xl px-2.5 py-2 ${tint}`}>
+    <Link href={href} className={`flex min-w-0 items-center gap-2 rounded-2xl px-2.5 py-2 md:px-3.5 md:py-3 ${tint}`}>
       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${iconTint}`}>
         <Icon className="h-4 w-4" />
       </span>

@@ -228,7 +228,7 @@ export default async function ProjectsPage({
           {projects.length === 0 ? "No projects have been created yet." : "No projects match this filter."}
         </p>
       ) : (
-        <ul className={view === "list" ? "space-y-2" : "grid gap-3 md:grid-cols-2"}>
+        <ul className={view === "list" ? "space-y-2" : "grid gap-3 md:grid-cols-2 xl:grid-cols-3"}>
           {visible.map((project) => (
             <li key={project.id}>
               <Link href={`/projects/${project.id}`} className="block overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white hover:border-[#d9d3c8]">

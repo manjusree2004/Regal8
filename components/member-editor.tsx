@@ -18,7 +18,9 @@ export function MemberAccessForm({
   const [pending, setPending] = useState(false);
 
   return (
+    // key: redraw from the saved role after a save (React resets a select to its first value).
     <form
+      key={`${role}-${active}`}
       className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);

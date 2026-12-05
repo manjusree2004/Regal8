@@ -18,7 +18,9 @@ export function DescriptionForm({
   const [pending, setPending] = useState(false);
 
   return (
+    // key: redraw from the saved values after a save (React resets a select to its first value).
     <form
+      key={`${building ?? ""}|${description ?? ""}`}
       className="mt-4"
       action={async (formData) => {
         setPending(true);

@@ -357,6 +357,9 @@ export function StudioShell({
       ) : null}
 
       <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
+        {/* On wide monitors the pages stop at 1440 px and sit centred, so rows and cards do
+            not stretch edge to edge with empty space in the middle. */}
+        <div className="mx-auto w-full max-w-[1440px]">
         <header className="glass sticky top-3 z-20 mx-3 flex items-center gap-3 rounded-full border border-white/80 bg-white px-3 py-2 print:hidden md:mx-6">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
@@ -442,6 +445,7 @@ export function StudioShell({
           {signedIn ? <DeviceAlertsBar /> : null}
           {children}
         </main>
+        </div>
       </div>
       {toast ? (
         <div className="fixed inset-x-3 bottom-24 z-40 rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 shadow-lg md:left-auto md:right-6 md:w-80">

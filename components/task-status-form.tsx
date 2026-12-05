@@ -8,7 +8,10 @@ export function TaskStatusForm({ taskId, status }: { taskId: string; status: str
   const [pending, setPending] = useState(false);
 
   return (
+    // key: after Update, React resets the form, and a select resets to the status it was first
+    // drawn with. A new key draws a fresh form from the saved status, so the choice stays shown.
     <form
+      key={status}
       className="flex flex-wrap items-center gap-2"
       action={async (formData) => {
         setPending(true);
