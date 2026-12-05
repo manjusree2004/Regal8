@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { markInvitationAccepted } from "@/app/actions/members";
+import { markInvitationAccepted, renewInvitationCode } from "@/app/actions/members";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 export default function AcceptInvitePage() {
@@ -86,7 +86,24 @@ export default function AcceptInvitePage() {
     const timeout = new Promise<{ error: Error }>((resolve) =>
       window.setTimeout(() => resolve({ error: new Error("The connection is slow. Check the internet and press Continue again.") }), 20000),
     );
-    const verified = await Promise.race([supabase.auth.verifyOtp({ token_hash: tokenHash, type }), timeout]);
+    let verified = await Promise.race([supabase.auth.verifyOtp({ token_hash: tokenHash, type }), timeout]);
+    // The code in the email lasts about an hour. If it ran out, links sent from 5 Dec 2026 carry
+    // the account id and a signature: ask the server for a fresh code (only while the
+    // invitation is still open) and try once more.
+    const userId = current.searchParams.get("u");
+    const key = current.searchParams.get("k");
+    if (verified.error && /expired|invalid|not found/i.test(verified.error.message) && userId && key) {
+      const renewed = await renewInvitationCode(userId, key).catch(() => ({ error: failedMessage, token: undefined, type: undefined }));
+      if (renewed.error || !renewed.token) {
+        setOpening(false);
+        setError(renewed.error ?? failedMessage);
+        return;
+      }
+      verified = await Promise.race([
+        supabase.auth.verifyOtp({ token_hash: renewed.token, type: (renewed.type ?? "recovery") as typeof type }),
+        timeout,
+      ]);
+    }
     setOpening(false);
     if (verified.error) {
       setError(/expired|invalid|not found/i.test(verified.error.message) ? failedMessage : verified.error.message);

@@ -1,5 +1,7 @@
 "use server";
 
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { invitationMailerAvailable, sendInvitationEmail } from "@/lib/mail";
@@ -68,11 +70,51 @@ function mailNote(message: string) {
   return `The invitation was not emailed. ${message}`;
 }
 
-function phoneLink(origin: string, token: string, type: string) {
+// Supabase's one-time code in an invite link stops working after about an hour (a Supabase
+// setting; at most 24 h). So the link also carries the invited account's id and a signature
+// made with the server key. If the code has run out when Continue is pressed, the accept page
+// asks for a fresh one, which is given only while the invitation itself is still open
+// (pending and within its 7 days). The signature cannot be made without the server key.
+function inviteKey(userId: string) {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
+  return createHmac("sha256", secret).update(`invite:${userId}`).digest("base64url").slice(0, 32);
+}
+
+function phoneLink(origin: string, token: string, type: string, userId?: string | null) {
   const url = new URL("/auth/accept", origin);
   url.searchParams.set("token_hash", token);
   url.searchParams.set("type", type);
+  if (userId) {
+    url.searchParams.set("u", userId);
+    url.searchParams.set("k", inviteKey(userId));
+  }
   return url.toString();
+}
+
+export async function renewInvitationCode(userId: string, key: string) {
+  const expired = "This invitation has expired or was already used. Ask an admin to press Resend on the People page.";
+  const admin = createAdminClient();
+  if (!admin || !/^[0-9a-f-]{36}$/.test(userId)) return { error: expired };
+  const expected = Buffer.from(inviteKey(userId));
+  const given = Buffer.from(String(key));
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return { error: expired };
+  const { data: invitation } = await admin
+    .from("invitations")
+    .select("id, expires_at")
+    .eq("auth_user_id", userId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!invitation || new Date(invitation.expires_at).getTime() < Date.now()) return { error: expired };
+  const { data: account } = await admin.auth.admin.getUserById(userId);
+  const email = account.user?.email;
+  const origin = await shareOrigin();
+  if (!email || !origin) return { error: expired };
+  const fresh = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: `${origin}/auth/accept` } });
+  const token = fresh.data?.properties?.hashed_token;
+  if (fresh.error || !token) return { error: expired };
+  return { error: null, token, type: fresh.data.properties.verification_type ?? "recovery" };
 }
 
 async function emailInvitation(
@@ -106,7 +148,7 @@ async function emailInvitation(
     if (recovery.error || !token) return { userId, link: null, error: mailNote(recovery.error?.message ?? "The invitation was not created.") };
   }
 
-  const link = phoneLink(origin, token, type);
+  const link = phoneLink(origin, token, type, userId);
   // No way to send mail from here (the live site has no SMTP settings and is not a Mac): give
   // the link to the admin to share on WhatsApp. Before, this tried the Mac Mail app on Vercel
   // and failed with "spawn osascript ENOENT", leaving an account with no way to sign in.
