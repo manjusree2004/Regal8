@@ -39,8 +39,10 @@ export function DashboardBoard({
 
   // On a laptop or monitor the dashboard fills the screen height: the two card rows grow
   // (3:2) and their contents sit in the middle, instead of ending two-thirds down the page.
+  // 100dvh is in screen pixels; dividing by --zoom (set with the big-screen zoom in
+  // globals.css) keeps it to one screen when the app is scaled up.
   return (
-    <div className="space-y-3 lg:flex lg:min-h-[calc(100dvh-8.5rem)] lg:flex-col lg:gap-3 lg:space-y-0">
+    <div className="space-y-3 lg:flex lg:min-h-[calc(100dvh/var(--zoom,1)-8.5rem)] lg:flex-col lg:gap-3 lg:space-y-0">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <Greeting />
