@@ -41,7 +41,8 @@ export function SaveFileLink({
 
   async function share(next: File) {
     try {
-      await navigator.share({ files: [next], title: next.name });
+      // Files only: on iPhone a title given with the file is saved as an extra text file.
+      await navigator.share({ files: [next] });
       setFile(null);
       setState("idle");
     } catch (caught) {

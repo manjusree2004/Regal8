@@ -60,6 +60,14 @@ export default async function ReportsPage({
         <div>
           <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Reports</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Choose one area. The dates and project stay with you.</p>
+          {data.signedIn ? (
+            <a
+              href={`/reports/print?${query}&back=${encodeURIComponent(viewHref(view))}`}
+              className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-[#1c1c1a] px-5 text-sm text-white"
+            >
+              <DownloadIcon /> Export report
+            </a>
+          ) : null}
         </div>
         <form action="/reports" className="grid w-full grid-cols-1 gap-2 lg:w-auto lg:grid-cols-[auto_auto_auto] lg:items-center">
           <input type="hidden" name="view" value={view} />
