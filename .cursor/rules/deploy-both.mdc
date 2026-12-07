@@ -9,7 +9,7 @@ Two people change this app. The shared copy is `main` on https://github.com/manj
 The Vercel project `express-juniper-lt8mvzz` is connected to that repo: every push to `main`
 goes live at `https://express-juniper-lt8mvzz.vercel.app` in 1-2 minutes.
 
-1. Before changing anything, run `git pull` so this computer has the other person's latest work.
+1. Whenever the user asks for a change, run `git pull` first and wait until the newest `main` is on this computer. Only then edit. Do not start from the copy already on disk.
 2. Check the change on the local dev server: `http://127.0.0.1:3000`.
 3. Commit, run `git pull` again (it merges the other person's newer work), then `git push`.
    Never force-push (`--force`): it erases the other person's commits.
