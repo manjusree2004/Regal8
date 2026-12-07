@@ -115,13 +115,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Field label="Overtime multiplier" name="otMultiplier" defaultValue={String(data.ot_multiplier)} disabled={session.role !== "admin"} />
           <label className="block text-sm text-[#6f6b64]">
             Material categories, one per line
-            <textarea name="categories" defaultValue={categories} rows={6} disabled={session.role !== "admin"} className="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-[#1c1c1a] disabled:bg-[#f7f4ee]" />
+            <textarea name="categories" defaultValue={categories} rows={6} disabled={session.role !== "admin"} className="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 leading-7 text-[#1c1c1a] disabled:bg-[#f7f4ee]" />
           </label>
-          <label className="flex items-center gap-2 text-sm text-[#6f6b64]">
-            <input name="selfApproval" type="checkbox" value="on" defaultChecked={Boolean(data.allow_self_approval)} disabled={session.role !== "admin"} />
+          <label className="flex items-start gap-2 text-sm leading-5 text-[#6f6b64]">
+            <input className="mt-0.5 h-4 w-4 shrink-0 accent-[#1c1c1a]" name="selfApproval" type="checkbox" value="on" defaultChecked={Boolean(data.allow_self_approval)} disabled={session.role !== "admin"} />
             Allow a person to decide their own payment request
           </label>
-          {session.role === "admin" ? <button className="h-11 w-full rounded-full bg-[#1c1c1a] text-sm text-white sm:w-auto">Save studio settings</button> : <p className="text-sm text-[#8a857c]">Only an admin can change these.</p>}
+          {session.role === "admin" ? <button className="h-11 w-full rounded-full bg-[#1c1c1a] px-6 text-sm text-white sm:w-auto">Save studio settings</button> : <p className="text-sm text-[#8a857c]">Only an admin can change these.</p>}
         </form>
       ) : null}
     </section>
