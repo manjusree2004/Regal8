@@ -12,6 +12,7 @@ export default async function StudioLayout({ children }: { children: React.React
       roleLabel={session.roleLabel ?? (session.configured ? "Sign in required" : "Database not connected")}
       initials={session.initials}
       signedIn={session.signedIn}
+      userId={session.userId}
       notices={[]}
     >
       {children}

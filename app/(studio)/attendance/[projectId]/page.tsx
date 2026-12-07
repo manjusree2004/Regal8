@@ -23,17 +23,17 @@ export default async function ProjectAttendancePage({
   const dayHref = (date: string) => `/attendance/${projectId}?date=${date}`;
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <section className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <Link href={`/attendance?date=${data.date}`} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All projects</Link>
-          <h1 className="mt-2 text-[32px] font-semibold tracking-[-0.03em]">{project ? project.name : "Attendance"}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            {project ? `${project.code} · ` : ""}{longDate(data.date)}. Type a name, then mark present, absent, half day, sick leave, or leave. Hours and the wage rate sit on the same row.
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{project ? project.name : "Attendance"}</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[#6f6b64]">
+            {project ? `${project.code} · ` : ""}{longDate(data.date)}. Add a trade or a name, the number of people, then in and out time. A wage can be for one person or for the whole line.
           </p>
         </div>
         {data.session.signedIn && data.projectId && !data.error ? (
-          <a className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2 text-sm" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
+          <a className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
             Export day
           </a>
         ) : null}
@@ -41,21 +41,21 @@ export default async function ProjectAttendancePage({
 
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
 
-      <form action={`/attendance/${projectId}`} className="flex flex-wrap items-end gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3">
-        <div className="flex items-center gap-2">
-          <Link href={dayHref(previous)} className="grid h-12 w-12 place-items-center rounded-2xl border border-[#e6e1d8] text-lg">‹</Link>
-          <Link href={dayHref(next)} className="grid h-12 w-12 place-items-center rounded-2xl border border-[#e6e1d8] text-lg">›</Link>
+      <form action={`/attendance/${projectId}`} className="flex flex-col gap-2 rounded-[22px] border border-[#e6e1d8] bg-white p-2 lg:flex-row lg:items-center">
+        <div className="grid grid-cols-2 gap-2 lg:flex">
+          <Link href={dayHref(previous)} aria-label="Previous day" className="grid h-11 place-items-center rounded-2xl border border-[#e6e1d8] text-lg lg:w-11">‹</Link>
+          <Link href={dayHref(next)} aria-label="Next day" className="grid h-11 place-items-center rounded-2xl border border-[#e6e1d8] text-lg lg:w-11">›</Link>
         </div>
-        <label className="text-sm text-[#6f6b64]">
-          Date
-          <input type="date" name="date" defaultValue={data.date} className="mt-1 h-12 rounded-2xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
+        <label className="min-w-0 text-sm text-[#6f6b64] lg:flex-1">
+          <span className="sr-only">Date</span>
+          <input type="date" name="date" defaultValue={data.date} className="h-11 w-full min-w-0 rounded-2xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
         </label>
-        <button className="h-12 rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Show</button>
+        <button className="h-11 w-full shrink-0 rounded-full bg-[#1c1c1a] px-5 text-sm text-white lg:w-auto">Show</button>
       </form>
 
       {data.session.signedIn && data.projectId && !data.error ? (
         <AttendanceSheet
-          key={`${data.projectId}:${data.date}:${data.workers.map((worker) => `${worker.id}:${worker.status}:${worker.regularHours}:${worker.wage}`).join(",")}`}
+          key={`${data.projectId}:${data.date}:${data.workers.map((worker) => `${worker.id}:${worker.quantity}:${worker.timeIn}:${worker.timeOut}:${worker.wage}:${worker.wageScope}`).join(",")}`}
           projectId={data.projectId}
           workDate={data.date}
           workers={data.workers}
@@ -64,6 +64,8 @@ export default async function ProjectAttendancePage({
           currency={data.currency}
           locked={locked}
           reportId={data.report?.id ?? null}
+          standardHours={data.standardHours}
+          otMultiplier={data.otMultiplier}
         />
       ) : null}
 
@@ -74,7 +76,7 @@ export default async function ProjectAttendancePage({
             <p className="mt-2 text-sm text-[#8a857c]">No attendance has been saved for this project in this month.</p>
           ) : (
             <p className="mt-2 text-sm leading-6 text-[#6f6b64]">
-              {data.month.rows} marks · {data.month.present} present · {data.month.absent} absent · {data.month.halfDay} half day · {data.month.sickLeave} sick leave · {data.month.leave} leave
+              {data.month.rows} {data.month.rows === 1 ? "line" : "lines"} · {data.month.headcount} on site
               {data.month.wage !== null ? ` · wages ${money(data.month.wage, data.currency)}` : ""}
             </p>
           )}

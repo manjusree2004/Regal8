@@ -70,7 +70,8 @@ export function Sidebar({
       <div className="px-6 pb-6 pt-7">
         <Link href="/" onClick={onNavigate} className="block">
           <p className="text-[22px] font-semibold tracking-[0.14em] text-white">REGAL 8</p>
-          <p className="mt-1 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>
+          <span className="mt-3 block h-px w-10 bg-[#c4a574]" />
+          <p className="mt-3 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>
         </Link>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
@@ -84,8 +85,8 @@ export function Sidebar({
               prefetch={true}
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] ${
-                current ? "bg-[#2c2c29] text-white" : "text-[#bdb8af] hover:bg-[#242421] hover:text-white"
+              className={`nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] ${
+                current ? "is-current bg-[#322e29] text-[#f6efe4] shadow-[inset_3px_0_0_#c4a574]" : "text-[#bdb8af] hover:bg-[#242421] hover:text-white"
               }`}
             >
               <Icon className="h-[18px] w-[18px]" />
@@ -104,8 +105,8 @@ export function Sidebar({
                   href={item.href}
                   onClick={() => onNavigate?.()}
                   aria-current={current ? "page" : undefined}
-                  className={`mt-1 flex w-full items-center rounded-xl px-3 py-2 text-left text-[14px] ${
-                    current ? "bg-[#2c2c29] text-white" : "text-[#bdb8af] hover:bg-[#242421] hover:text-white"
+                  className={`nav-link mt-1 flex w-full items-center rounded-xl px-3 py-2 text-left text-[14px] ${
+                    current ? "is-current bg-[#322e29] text-[#f6efe4] shadow-[inset_3px_0_0_#c4a574]" : "text-[#bdb8af] hover:bg-[#242421] hover:text-white"
                   }`}
                 >
                   {item.label}
@@ -123,7 +124,25 @@ export function Sidebar({
           <span className="block truncate text-sm text-white">{name}</span>
           <span className="block text-xs text-[#9c978e]">{roleLabel}</span>
           {signedIn ? (
-            <form action={signOut}>
+            <form
+              action={async () => {
+                try {
+                  const registration = await navigator.serviceWorker?.getRegistration();
+                  const subscription = await registration?.pushManager.getSubscription();
+                  if (subscription) {
+                    await fetch("/api/push/unsubscribe", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ endpoint: subscription.endpoint }),
+                    });
+                    await subscription.unsubscribe();
+                  }
+                } catch {
+                  // Signing out still continues when this phone has no alert subscription.
+                }
+                await signOut();
+              }}
+            >
               <button className="mt-1 text-xs text-[#d9d4cc] underline-offset-4 hover:underline">Sign out</button>
             </form>
           ) : (

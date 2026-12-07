@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminDelete } from "@/components/admin-delete";
 import { SnagCommentForm, SnagStatusForm, SnagUploadForm } from "@/components/snag-forms";
+import { StatusPill } from "@/components/status-mark";
 import { snagStatusLabel } from "@/lib/snags";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -52,7 +54,7 @@ export default async function SnagDetailPage({ params }: { params: Promise<{ id:
           <p className="text-xs tracking-[0.16em] text-[#8a857c]">{snag.data.code}</p>
           <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{snag.data.title}</h1>
         </div>
-        <span className="rounded-full bg-white px-3 py-1 text-sm capitalize text-[#6f6b64]">{snagStatusLabel(snag.data.status)}</span>
+        <StatusPill status={snag.data.status} />
       </div>
       <p className="max-w-2xl text-sm leading-6 text-[#6f6b64]">{snag.data.description || "No description has been saved."}</p>
       <dl className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm sm:grid-cols-2">
@@ -65,6 +67,7 @@ export default async function SnagDetailPage({ params }: { params: Promise<{ id:
         <Item label="Linked task" value={snag.data.task_id ? "Open in Tasks" : "No linked task"} />
       </dl>
       {snag.data.task_id ? <Link href={`/tasks/${snag.data.task_id}`} className="text-sm underline-offset-4 hover:underline">Open linked task</Link> : null}
+      {session.role === "admin" ? <AdminDelete id={snagId} kind="snag" name={snag.data.title} redirectTo={`/projects/${id}?tab=snags`} /> : null}
       {snag.data.remarks ? <p className="text-sm text-[#6f6b64]">Remarks: {snag.data.remarks}</p> : null}
 
       <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">

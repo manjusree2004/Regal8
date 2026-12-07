@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminDelete } from "@/components/admin-delete";
 import { ConfirmPaid, PaymentDecision, PaymentProofForm } from "@/components/payment-actions";
+import { StatusPill } from "@/components/status-mark";
 import { money } from "@/lib/format";
-import { loadPayment, paymentStatusLabel } from "@/lib/payments";
+import { loadPayment } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,10 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{request.title || money(request.amount)}</h1>
           {request.title ? <p className="mt-1 text-sm text-[#6f6b64]">{money(request.amount)}</p> : null}
         </div>
-        <span className="rounded-full bg-white px-3 py-1 text-sm capitalize text-[#6f6b64]">{paymentStatusLabel(request.status)}</span>
+        <div className="flex flex-col items-end gap-2">
+          <StatusPill status={request.status} />
+          {isAdmin ? <AdminDelete id={request.id} kind="payment" name={request.title || request.code} redirectTo="/finance/payments" /> : null}
+        </div>
       </div>
       <p className="max-w-2xl text-sm leading-6 text-[#6f6b64]">{request.reason}</p>
       <dl className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm sm:grid-cols-2">

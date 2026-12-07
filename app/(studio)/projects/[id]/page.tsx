@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { updateTask } from "@/app/actions/records";
+import { TaskStatusForm } from "@/components/task-status-form";
+import { BooksEditor } from "@/components/finance-board";
 import { DescriptionForm, FileForm, RemoveFile, RemoveMember, TeamForm } from "@/components/project-records";
 import { SiteImageForm } from "@/components/site-image-form";
 import { ProjectStage } from "@/components/project-stage";
 import { ProjectTabs } from "@/components/project-tabs";
+import { StatusPill } from "@/components/status-mark";
 import { SnagBoard } from "@/components/snag-board";
+import { AdminDelete } from "@/components/admin-delete";
+import { DataTable } from "@/components/studio-table";
+import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
@@ -26,17 +31,6 @@ const assignmentLabel: Record<string, string> = {
   supervisor: "Supervisor",
   employee: "Employee",
   client_rep: "Client representative",
-};
-
-const statusLabel: Record<string, string> = {
-  planning: "Planning",
-  active: "Active",
-  on_hold: "On hold",
-  completed: "Completed",
-  archived: "Archived",
-  pending: "Pending",
-  in_progress: "In progress",
-  delayed: "Delayed",
 };
 
 function clientName(value: { name?: string } | { name?: string }[] | null) {
@@ -64,19 +58,12 @@ export default async function ProjectDetailPage({
   }
 
   const supabase = await createClient();
-  const withBuilding = await supabase!
-    .from("projects")
-    .select("id, code, name, status, location, expected_completion, description, cover_path, building_config, clients(name)")
-    .eq("id", id)
-    .maybeSingle();
-  const projectResult = withBuilding.error?.message.includes("building_config")
-    ? await supabase!
+  const [withBuilding, tasksResult, membership] = await Promise.all([
+    supabase!
       .from("projects")
-      .select("id, code, name, status, location, expected_completion, description, cover_path, clients(name)")
+      .select("id, code, name, status, location, expected_completion, description, cover_path, building_config, clients(name)")
       .eq("id", id)
-      .maybeSingle()
-    : withBuilding;
-  const [tasksResult, membership] = await Promise.all([
+      .maybeSingle(),
     supabase!
       .from("tasks")
       .select("id, title, status, priority, deadline, completion_percent, assignee_id")
@@ -84,6 +71,13 @@ export default async function ProjectDetailPage({
       .order("deadline", { ascending: true, nullsFirst: false }),
     supabase!.from("project_members").select("can_view_costs").eq("project_id", id),
   ]);
+  const projectResult = withBuilding.error?.message.includes("building_config")
+    ? await supabase!
+      .from("projects")
+      .select("id, code, name, status, location, expected_completion, description, cover_path, clients(name)")
+      .eq("id", id)
+      .maybeSingle()
+    : withBuilding;
   const { data, error } = projectResult;
 
   if (error) return <p className="text-sm text-[#8a4032]">{error.message}</p>;
@@ -109,7 +103,10 @@ export default async function ProjectDetailPage({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/projects" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All projects</Link>
-          <p className="mt-3 text-xs tracking-[0.16em] text-[#8a857c]">{data.code}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="text-xs tracking-[0.16em] text-[#8a857c]">{data.code}</p>
+            <StatusPill status={data.status} />
+          </div>
           <h1 className="mt-1 text-[32px] font-semibold tracking-[-0.03em]">{data.name}</h1>
           <p className="mt-2 text-sm text-[#6f6b64]">
             {clientName(data.clients as { name?: string } | { name?: string }[] | null)}
@@ -130,7 +127,7 @@ export default async function ProjectDetailPage({
 
       <ProjectTabs projectId={id} tab={tab}>
         {tab === "tasks" ? (
-          <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Tasks</h2>
               {canManage ? (
@@ -139,38 +136,25 @@ export default async function ProjectDetailPage({
                 </Link>
               ) : null}
             </div>
-            {tasksResult.error ? <p className="mt-3 text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
-            {tasks.length === 0 ? (
-              <p className="mt-4 text-sm text-[#8a857c]">No tasks are saved on this project.</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-[#f0ece6]">
-                {tasks.map((task) => (
-                  <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div>
-                      <Link href={`/tasks/${task.id}`} className="font-medium underline-offset-4 hover:underline">{task.title}</Link>
-                      <p className="mt-1 text-sm text-[#6f6b64]">
-                        {statusLabel[task.status] ?? task.status} · {task.priority}
-                        {` · ${task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
-                        {task.deadline ? ` · Due ${task.deadline}` : ""}
-                      </p>
-                    </div>
-                    {canManage ? (
-                      <form action={updateTask} className="flex items-center gap-2">
-                        <input type="hidden" name="taskId" value={task.id} />
-                        <select name="status" defaultValue={task.status} className="h-10 rounded-xl border border-[#e6e1d8] bg-white px-2 text-sm">
-                          <option value="pending">Pending</option>
-                          <option value="in_progress">In progress</option>
-                          <option value="delayed">Delayed</option>
-                          <option value="completed">Completed</option>
-                        </select>
-                        <button className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm">Update</button>
-                      </form>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </article>
+            {tasksResult.error ? <p className="text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
+            <DataTable
+              columns={["Task", "Status", "Priority", "Assigned", "Due", ...(canManage ? ["Update"] : []), ...(session.role === "admin" ? ["Delete"] : [])]}
+              empty="No tasks are saved on this project."
+              rows={tasks.map((task) => ({
+                key: task.id,
+                href: `/tasks/${task.id}`,
+                cells: [
+                  task.title,
+                  <StatusPill status={task.status} />,
+                  task.priority,
+                  task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned",
+                  task.deadline || "—",
+                  ...(canManage ? [<TaskStatusForm key={task.id} taskId={task.id} status={task.status} />] : []),
+                  ...(session.role === "admin" ? [<AdminDelete key={`${task.id}-delete`} id={task.id} kind="task" name={task.title} />] : []),
+                ],
+              }))}
+            />
+          </div>
         ) : tab === "materials" ? (
           <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} />
         ) : tab === "team" ? (
@@ -178,9 +162,9 @@ export default async function ProjectDetailPage({
         ) : tab === "files" ? (
           <FilesPanel projectId={id} canManage={session.role === "admin"} />
         ) : tab === "snags" ? (
-          <SnagBoard projectId={id} canManage={canManage} />
+          <SnagBoard projectId={id} canManage={canManage} canDelete={session.role === "admin"} />
         ) : tab === "finance" ? (
-          <FinancePanel projectId={id} allowed={canSeeFinance} />
+          <FinancePanel projectId={id} allowed={canSeeFinance} canEdit={session.role === "admin"} />
         ) : (
           <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Site image</h2>
@@ -250,20 +234,17 @@ async function MaterialsPanel({ projectId, canView, canRecord }: { projectId: st
       </div>
       <p className="mt-2 text-sm text-[#6f6b64]">Only stock issued to this project. Damage and waste stay in the studio stock record.</p>
       {error ? <p className="mt-3 text-sm text-[#8a4032]">{error.message}</p> : null}
-      {(data ?? []).length === 0 ? (
-        <p className="mt-4 text-sm text-[#8a857c]">No material has been issued to this project.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-[#f0ece6]">
-          {(data ?? []).map((row) => (
-            <li key={row.id}>
-              <Link href={`/materials/${row.material_item_id}`} className="block py-3 text-sm">
-                <span className="font-medium">{row.material_name}</span>
-                <span className="text-[#6f6b64]"> · {row.quantity} {unitLabel(row.unit)} · {row.txn_date}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-4">
+        <DataTable
+          columns={["Material", "Quantity", "Date"]}
+          empty="No material has been issued to this project."
+          rows={(data ?? []).map((row) => ({
+            key: row.id,
+            href: `/materials/${row.material_item_id}`,
+            cells: [row.material_name, `${row.quantity} ${unitLabel(row.unit)}`, row.txn_date],
+          }))}
+        />
+      </div>
     </article>
   );
 }
@@ -286,26 +267,25 @@ async function TeamPanel({ projectId, canManage }: { projectId: string; canManag
       <h2 className="text-lg font-semibold">Team</h2>
       <p className="mt-1 text-xs text-[#6f6b64]">People with accounts who work on this project.</p>
       {members.error ? <p className="mt-3 text-sm text-[#8a4032]">{members.error.message}</p> : null}
-      {(members.data ?? []).length === 0 ? (
-        <p className="mt-4 text-sm text-[#8a857c]">No one is assigned to this project yet.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-[#f0ece6]">
-          {(members.data ?? []).map((row) => {
+      <div className="mt-4">
+        <DataTable
+          columns={["Name", "Assignment", ...(canManage ? [""] : [])]}
+          empty="No one is assigned to this project yet."
+          rows={(members.data ?? []).map((row) => {
             const profile = row.profiles as { full_name?: string; role?: string } | { full_name?: string; role?: string }[] | null;
             const person = Array.isArray(profile) ? profile[0] : profile;
             const name = person?.full_name || "Unnamed";
-            return (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                <p>
-                  <span className="font-medium">{name}</span>
-                  <span className="text-[#6f6b64]"> · {assignmentLabel[row.assignment] ?? row.assignment}</span>
-                </p>
-                {canManage ? <RemoveMember projectId={projectId} memberId={row.id} name={name} /> : null}
-              </li>
-            );
+            return {
+              key: row.id,
+              cells: [
+                name,
+                assignmentLabel[row.assignment] ?? row.assignment,
+                ...(canManage ? [<RemoveMember key={row.id} projectId={projectId} memberId={row.id} name={name} />] : []),
+              ],
+            };
           })}
-        </ul>
-      )}
+        />
+      </div>
       {canManage ? <TeamForm projectId={projectId} people={available} /> : null}
     </article>
   );
@@ -315,7 +295,7 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
   const supabase = await createClient();
   const { data, error } = await supabase!
     .from("documents")
-    .select("id, title, category, current_path")
+    .select("id, title, category")
     .eq("project_id", projectId)
     .eq("archived", false)
     .order("created_at", { ascending: false });
@@ -323,67 +303,78 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
   return (
     <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
       <h2 className="text-lg font-semibold">Files</h2>
-      <p className="mt-1 text-xs text-[#6f6b64]">Drawings, plans, and photos kept on this project. A file must be under 900 KB.</p>
+      <p className="mt-1 text-xs text-[#6f6b64]">Drawings and photographs kept on this project.</p>
       {error ? <p className="mt-3 text-sm text-[#8a4032]">{error.message}</p> : null}
-      {(data ?? []).length === 0 ? (
-        <p className="mt-4 text-sm text-[#8a857c]">No files are saved on this project.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-[#f0ece6]">
-          {(data ?? []).map((file) => (
-            <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <p>
-                <span className="font-medium">{file.title}</span>
-                <span className="text-[#6f6b64]"> · {file.category}</span>
-              </p>
-              <div className="flex items-center gap-2">
-                {file.current_path ? (
-                  <a href={file.current_path} download={file.title} className="h-8 rounded-full border border-[#e6e1d8] px-3 text-xs leading-8">
-                    Open
-                  </a>
-                ) : null}
+      <div className="mt-4">
+        <DataTable
+          columns={["File", "Category", ""]}
+          empty="No files are saved on this project."
+          rows={(data ?? []).map((file) => ({
+            key: file.id,
+            cells: [
+              file.title,
+              file.category,
+              <span key={file.id} className="flex items-center gap-2">
+                <a href={`/resources/open/${file.id}`} className="inline-flex h-8 items-center rounded-full border border-[#e6e1d8] px-3 text-xs">
+                  Open
+                </a>
                 {canManage ? <RemoveFile projectId={projectId} fileId={file.id} name={file.title} /> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </span>,
+            ],
+          }))}
+        />
+      </div>
       {canManage ? <FileForm projectId={projectId} /> : null}
     </article>
   );
 }
 
-async function FinancePanel({ projectId, allowed }: { projectId: string; allowed: boolean }) {
+async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string; allowed: boolean; canEdit: boolean }) {
   if (!allowed) {
     return <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#6f6b64]">Money for this project stays hidden for this account.</p>;
   }
   const supabase = await createClient();
-  const [expenses, receipts, summary, project] = await Promise.all([
-    supabase!.from("expenses").select("id, expense_date, category, amount_net, description, approval_status, daily_report_id").eq("project_id", projectId).order("expense_date", { ascending: false }),
+  const [expenses, receipts, summary, project, proofs] = await Promise.all([
+    supabase!.from("expenses").select("id, expense_date, category, amount_net, total, description, receipt_ref, approval_status, daily_report_id").eq("project_id", projectId).order("expense_date", { ascending: false }),
     supabase!.from("client_receipts").select("id, received_on, amount_net, method, reference").eq("project_id", projectId).order("received_on", { ascending: false }),
     supabase!.from("project_money_summary").select("labour_cost, material_cost, equipment_cost, other_cost, expense_vat, cash_in").eq("project_id", projectId).maybeSingle(),
     supabase!.from("projects").select("budget").eq("id", projectId).maybeSingle(),
+    supabase!.from("expenses").select("id").eq("project_id", projectId).not("receipt_path", "is", null),
   ]);
-  const approved = (expenses.data ?? []).filter((row) => row.approval_status === "approved" && !row.daily_report_id);
-  const spent = approved.reduce((sum, row) => sum + Number(row.amount_net ?? 0), 0);
-  const received = (receipts.data ?? []).reduce((sum, row) => sum + Number(row.amount_net ?? 0), 0);
+  const proofIds = new Set((proofs.data ?? []).map((row) => row.id));
+  const visibleExpenses = (expenses.data ?? []).filter((row) => row.description !== ownerBooksDescription);
+  const booksRow = (expenses.data ?? []).find((row) => row.description === ownerBooksDescription && !row.daily_report_id);
+  const books = decodeOwnerBooks(booksRow?.receipt_ref);
+  const approved = visibleExpenses.filter((row) => row.approval_status === "approved" && !row.daily_report_id);
+  const direct = approved.reduce((sum, row) => sum + Number(row.total ?? row.amount_net ?? 0), 0);
+  const recordedReceived = Number(summary.data?.cash_in ?? 0);
   const budget = project.data?.budget === null || project.data?.budget === undefined ? null : Number(project.data.budget);
   const labour = Number(summary.data?.labour_cost ?? 0);
   const materials = Number(summary.data?.material_cost ?? 0);
   const equipment = Number(summary.data?.equipment_cost ?? 0);
   const site = labour + materials + equipment + Number(summary.data?.other_cost ?? 0) + Number(summary.data?.expense_vat ?? 0);
+  const recordedSpent = site + direct;
+  const spent = books?.spent ?? recordedSpent;
+  const received = books?.received ?? recordedReceived;
 
   return (
     <article className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="Budget" value={budget === null ? "Not set" : money(budget)} />
-        <Fact label="Received" value={money(received)} />
-        <Fact label="Pending" value={budget === null ? "Not calculated" : money(Math.max(budget - received, 0))} />
-        <Fact label="Direct expenses" value={money(spent)} />
+        {canEdit ? (
+          <BooksEditor projectId={projectId} budget={budget} spent={spent} received={received} />
+        ) : (
+          <>
+            <Fact label="Budget" value={budget === null ? "Not set" : money(budget)} />
+            <Fact label="Spent" value={money(spent)} />
+            <Fact label="Received" value={money(received)} />
+            <Fact label="Balance" value={money(received - spent)} />
+          </>
+        )}
       </div>
       {summary.data ? (
         <p className="text-sm leading-6 text-[#6f6b64]">
           Approved site records: labour {money(labour)}, materials {money(materials)}, equipment {money(equipment)}.
-          {budget !== null ? ` Remaining budget ${money(budget - site - spent)}.` : ""}
+          {budget !== null ? ` Remaining budget ${money(budget - spent)}.` : ""}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -392,24 +383,34 @@ async function FinancePanel({ projectId, allowed }: { projectId: string; allowed
       </div>
       {expenses.error ? <p className="text-sm text-[#8a4032]">{expenses.error.message}</p> : null}
       {receipts.error ? <p className="text-sm text-[#8a4032]">{receipts.error.message}</p> : null}
-      {(expenses.data ?? []).length === 0 && (receipts.data ?? []).length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#8a857c]">No expenses or receipts are saved on this project.</p>
-      ) : (
-        <ul className="divide-y divide-[#f0ece6] rounded-[22px] border border-[#e6e1d8] bg-white px-5">
-          {(expenses.data ?? []).map((row) => (
-            <li key={row.id} className="py-3 text-sm">
-              <span className="font-medium">{row.category}</span>
-              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {row.expense_date}</span>
-            </li>
-          ))}
-          {(receipts.data ?? []).map((row) => (
-            <li key={row.id} className="py-3 text-sm">
-              <span className="font-medium">Receipt</span>
-              <span className="text-[#6f6b64]"> · {money(Number(row.amount_net))} · {row.received_on}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable
+        columns={["Record", "Amount", "Date", "Status", "Proof", ...(canEdit ? ["Delete"] : [])]}
+        empty="No expenses or receipts are saved on this project."
+        rows={[
+          ...visibleExpenses.map((row) => ({
+            key: row.id,
+            cells: [
+              row.description?.trim() || row.category,
+              money(Number(row.amount_net)),
+              row.expense_date,
+              row.approval_status,
+              proofIds.has(row.id) ? <a href={`/finance/proof/${row.id}`} className="underline-offset-4 hover:underline">Open</a> : "—",
+              ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="expense" name={row.description?.trim() || row.category} />] : []),
+            ],
+          })),
+          ...(receipts.data ?? []).map((row) => ({
+            key: row.id,
+            cells: [
+              "Receipt",
+              money(Number(row.amount_net)),
+              row.received_on,
+              row.method || "Received",
+              "—",
+              ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="receipt" name="this receipt" />] : []),
+            ],
+          })),
+        ]}
+      />
     </article>
   );
 }

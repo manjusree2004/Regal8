@@ -1,3 +1,4 @@
+import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { monthBounds, todayIso } from "@/lib/format";
@@ -34,15 +35,18 @@ export type ReportBundle = {
   monthly: { month: string; cost: number; received: number }[];
 };
 
-function startOfMonth() {
-  return `${todayIso().slice(0, 7)}-01`;
+function defaultFrom() {
+  const today = todayIso();
+  const [year, month] = today.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1 - 14, 1));
+  return start.toISOString().slice(0, 10);
 }
 
 const reportCache = ((globalThis as { reportCache?: Map<string, { at: number; bundle: ReportBundle }> }).reportCache ??= new Map());
 
 export async function loadReports(filters: { from?: string; to?: string; project?: string }): Promise<ReportBundle> {
   const session = await loadStudioSession();
-  const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : startOfMonth();
+  const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : defaultFrom();
   const to = filters.to && /^\d{4}-\d{2}-\d{2}$/.test(filters.to) ? filters.to : todayIso();
   const cacheKey = `${session.userId ?? "signed-out"}|${from}|${to}|${filters.project ?? ""}`;
   const cached = reportCache.get(cacheKey);
@@ -87,10 +91,10 @@ export async function loadReports(filters: { from?: string; to?: string; project
   const [projects, settings, attendance, reports, ledger, expenses, receipts, payments, summary, equipment, tasks, snags] = await Promise.all([
     supabase.from("projects").select("id, name, budget").order("name"),
     supabase.from("company_settings").select("currency").eq("id", 1).maybeSingle(),
-    supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks").gte("work_date", from).lte("work_date", to),
+    supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount").gte("work_date", from).lte("work_date", to),
     supabase.from("daily_reports").select("id, report_date, status, project_id").gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }),
     supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date").gte("txn_date", from).lte("txn_date", to).limit(1000),
-    supabase.from("expenses").select("expense_date, category, total, project_id").gte("expense_date", from).lte("expense_date", to),
+    supabase.from("expenses").select("expense_date, category, total, project_id, description, approval_status, daily_report_id").gte("expense_date", from).lte("expense_date", to).limit(5000),
     supabase.from("client_receipts").select("received_on, total, project_id").gte("received_on", from).lte("received_on", to),
     supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at").gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`),
     supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, cash_in"),
@@ -104,18 +108,30 @@ export async function loadReports(filters: { from?: string; to?: string; project
   const names = new Map(projectRows.map((project) => [project.id, project.name]));
   const keep = (id: string | null) => !projectId || id === projectId;
 
-  const attendanceRows = (attendance.data ?? []).filter((row) => keep(row.project_id));
+  let attendanceError = attendance.error;
+  let attendanceRows = attendance.data ?? [];
+  if (attendanceError && /headcount|wage_scope/i.test(attendanceError.message)) {
+    const plain = await supabase
+      .from("attendance_for_user")
+      .select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks")
+      .gte("work_date", from)
+      .lte("work_date", to);
+    attendanceError = plain.error;
+    attendanceRows = (plain.data ?? []).map((row) => ({ ...row, headcount: 1 }));
+  }
+  attendanceRows = attendanceRows.filter((row) => keep(row.project_id));
   const wageSeen = attendanceRows.some((row) => row.final_wage !== null && row.final_wage !== undefined);
   const byDay = new Map<string, { present: number; absent: number; halfDay: number; sickLeave: number; leave: number; wage: number; wageCount: number; hours: number }>();
   for (const row of attendanceRows) {
     const bucket = byDay.get(row.work_date) ?? { present: 0, absent: 0, halfDay: 0, sickLeave: 0, leave: 0, wage: 0, wageCount: 0, hours: 0 };
     const status = row.status === "leave" && row.remarks === "Sick leave" ? "sick_leave" : row.status;
-    if (status === "present") bucket.present += 1;
-    if (status === "absent") bucket.absent += 1;
-    if (status === "half_day") bucket.halfDay += 1;
-    if (status === "sick_leave") bucket.sickLeave += 1;
-    if (status === "leave") bucket.leave += 1;
-    bucket.hours += Number(row.regular_hours ?? 0) + Number(row.overtime_hours ?? 0);
+    const people = Number(row.headcount) >= 1 ? Number(row.headcount) : 1;
+    if (status === "present") bucket.present += people;
+    if (status === "absent") bucket.absent += people;
+    if (status === "half_day") bucket.halfDay += people;
+    if (status === "sick_leave") bucket.sickLeave += people;
+    if (status === "leave") bucket.leave += people;
+    bucket.hours += (Number(row.regular_hours ?? 0) + Number(row.overtime_hours ?? 0)) * people;
     if (row.final_wage !== null && row.final_wage !== undefined) {
       bucket.wage += Number(row.final_wage);
       bucket.wageCount += 1;
@@ -136,7 +152,7 @@ export async function loadReports(filters: { from?: string; to?: string; project
         .map(([date, bucket]) => ({ date, wage: bucket.wage }))
     : [];
 
-  const expenseRows = expenses.error ? [] : (expenses.data ?? []).filter((row) => keep(row.project_id));
+  const expenseRows = expenses.error ? [] : (expenses.data ?? []).filter((row) => keep(row.project_id) && row.description !== ownerBooksDescription);
   const expenseMap = new Map<string, number>();
   for (const row of expenseRows) {
     expenseMap.set(row.category, (expenseMap.get(row.category) ?? 0) + Number(row.total ?? 0));
@@ -157,13 +173,18 @@ export async function loadReports(filters: { from?: string; to?: string; project
 
   const summaryRows = summary.error ? [] : (summary.data ?? []).filter((row) => keep(row.project_id));
   const budgets = new Map(projectRows.map((project) => [project.id, project.budget === null || project.budget === undefined ? null : Number(project.budget)]));
+  const directSpend = new Map<string, number>();
+  for (const row of expenseRows) {
+    if (row.daily_report_id || row.approval_status !== "approved") continue;
+    directSpend.set(row.project_id, (directSpend.get(row.project_id) ?? 0) + Number(row.total ?? 0));
+  }
   const projectsCost = summaryRows.map((row) => ({
     projectId: row.project_id,
     project: names.get(row.project_id) ?? "Project",
     budget: budgets.get(row.project_id) ?? null,
     labour: Number(row.labour_cost ?? 0),
     materials: Number(row.material_cost ?? 0),
-    other: Number(row.other_cost ?? 0) + Number(row.equipment_cost ?? 0),
+    other: Number(row.other_cost ?? 0) + Number(row.equipment_cost ?? 0) + (directSpend.get(row.project_id) ?? 0),
     received: Number(row.cash_in ?? 0),
   }));
 
@@ -231,7 +252,7 @@ export async function loadReports(filters: { from?: string; to?: string; project
     }
   }
 
-  const errors = [projects.error, attendance.error, reports.error].filter(Boolean).map((item) => item!.message);
+  const errors = [projects.error, attendanceError, reports.error].filter(Boolean).map((item) => item!.message);
   const bundle: ReportBundle = {
     ...empty,
     error: errors[0] ?? null,

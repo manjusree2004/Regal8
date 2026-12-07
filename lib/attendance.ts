@@ -13,6 +13,8 @@ export type AttendanceWorker = {
   code: string;
   name: string;
   trade: string | null;
+  quantity: number;
+  wageScope: "each" | "all";
   status: string | null;
   timeIn: string | null;
   timeOut: string | null;
@@ -55,25 +57,17 @@ export type AttendanceProjectCard = {
   id: string;
   name: string;
   code: string;
-  present: number;
-  absent: number;
-  halfDay: number;
-  sickLeave: number;
-  leave: number;
-  marked: number;
+  headcount: number;
+  lines: number;
 };
 
-function tallyStatus(rows: { status: string; remarks?: string | null }[]) {
-  const counts = { present: 0, absent: 0, halfDay: 0, sickLeave: 0, leave: 0 };
-  for (const row of rows) {
-    const status = shownStatus(row.status, row.remarks ?? null);
-    if (status === "present") counts.present += 1;
-    if (status === "absent") counts.absent += 1;
-    if (status === "half_day") counts.halfDay += 1;
-    if (status === "sick_leave") counts.sickLeave += 1;
-    if (status === "leave") counts.leave += 1;
-  }
-  return counts;
+function peopleOf(value: unknown) {
+  const count = Number(value);
+  return Number.isFinite(count) && count >= 1 ? count : 1;
+}
+
+function onSite(status: string | null) {
+  return status === "present" || status === "half_day";
 }
 
 export async function loadAttendanceProjects(dateInput?: string) {
@@ -92,26 +86,34 @@ export async function loadAttendanceProjects(dateInput?: string) {
 
   const [projects, marked] = await Promise.all([
     supabase.from("projects").select("id, name, code").order("name"),
-    supabase.from("attendance_for_user").select("project_id, status, remarks").eq("work_date", date),
+    supabase.from("attendance_for_user").select("project_id, status, remarks, headcount").eq("work_date", date),
   ]);
+  const markedPlain = marked.error && /headcount|wage_scope/i.test(marked.error.message)
+    ? await supabase.from("attendance_for_user").select("project_id, status, remarks").eq("work_date", date)
+    : null;
+  const markedRows = (markedPlain ? markedPlain.data ?? [] : marked.data ?? []).map((row) => ({
+    ...row,
+    headcount: "headcount" in row ? row.headcount : 1,
+  }));
+  const markedError = markedPlain ? markedPlain.error : marked.error;
   if (projects.error) return { ...empty, error: projects.error.message };
-  const byProject = new Map<string, { status: string; remarks: string | null }[]>();
-  for (const row of marked.data ?? []) {
+  const byProject = new Map<string, { status: string; remarks: string | null; headcount: number }[]>();
+  for (const row of markedRows) {
     const list = byProject.get(row.project_id) ?? [];
-    list.push({ status: row.status, remarks: row.remarks });
+    list.push({ status: row.status, remarks: row.remarks, headcount: peopleOf(row.headcount) });
     byProject.set(row.project_id, list);
   }
   return {
     ...empty,
-    error: marked.error?.message ?? null,
+    error: markedError?.message ?? null,
     projects: (projects.data ?? []).map((project) => {
-      const counts = tallyStatus(byProject.get(project.id) ?? []);
+      const lines = byProject.get(project.id) ?? [];
       return {
         id: project.id,
         name: project.name,
         code: project.code,
-        ...counts,
-        marked: (byProject.get(project.id) ?? []).length,
+        lines: lines.length,
+        headcount: lines.reduce((sum, row) => sum + (onSite(shownStatus(row.status, row.remarks)) ? row.headcount : 0), 0),
       };
     }),
   };
@@ -140,8 +142,8 @@ export async function loadAttendance(filters: {
     trades: [] as string[],
     workers: [] as AttendanceWorker[],
     report: null as { id: string; status: string; delayNote: string | null; reviewNote: string | null } | null,
-    counts: { total: 0, present: 0, absent: 0, halfDay: 0, sickLeave: 0, leave: 0, unmarked: 0 },
-    month: { label: "", rows: 0, present: 0, absent: 0, halfDay: 0, sickLeave: 0, leave: 0, wage: null as number | null },
+    counts: { lines: 0, headcount: 0 },
+    month: { label: "", rows: 0, headcount: 0, wage: null as number | null },
     edits: [] as AttendanceEdit[],
   };
   if (!session.configured) return { ...empty, error: "Supabase is not connected." };
@@ -180,69 +182,65 @@ export async function loadAttendance(filters: {
   if (!projectId) return base;
 
   const bounds = monthBounds(date);
-  const [links, marked, report, monthRows, edits] = await Promise.all([
-    supabase.from("worker_projects").select("worker_id").eq("project_id", projectId),
+  const [marked, report, edits, monthQuery] = await Promise.all([
     supabase.from("attendance_for_user").select("*").eq("project_id", projectId).eq("work_date", date),
     supabase.from("daily_reports").select("id, status, delay_note, review_note").eq("project_id", projectId).eq("report_date", date).maybeSingle(),
-    supabase.from("attendance_for_user").select("status, final_wage, remarks").eq("project_id", projectId).gte("work_date", bounds.start).lte("work_date", bounds.end),
     supabase.from("attendance_edits").select("id, before_status, after_status, before_wage, after_wage, reason, changed_by_name, created_at").eq("project_id", projectId).order("created_at", { ascending: false }).limit(20),
+    supabase.from("attendance_for_user").select("status, final_wage, remarks, headcount").eq("project_id", projectId).gte("work_date", bounds.start).lte("work_date", bounds.end),
   ]);
-  const linkedIds = [...new Set((links.data ?? []).map((row) => row.worker_id as string))];
-  const workers = linkedIds.length > 0
-    ? await supabase.from("workers").select("id, code, full_name, trade, status, user_id").in("id", linkedIds).eq("status", "active")
-    : { data: [] as { id: string; code: string; full_name: string; trade: string | null; status: string; user_id: string | null }[], error: null };
+  const monthPlain = monthQuery.error && /headcount|wage_scope/i.test(monthQuery.error.message)
+    ? await supabase.from("attendance_for_user").select("status, final_wage, remarks").eq("project_id", projectId).gte("work_date", bounds.start).lte("work_date", bounds.end)
+    : null;
+  const monthRows = {
+    error: monthPlain ? monthPlain.error : monthQuery.error,
+    data: (monthPlain ? monthPlain.data ?? [] : monthQuery.data ?? []).map((row) => ({ ...row, headcount: "headcount" in row ? row.headcount : 1 })),
+  };
+  const markedRows = marked.data ?? [];
+  const workerIds = [...new Set(markedRows.map((row) => row.worker_id as string))];
+  const workers = workerIds.length > 0
+    ? await supabase.from("workers").select("id, code, full_name, trade, user_id").in("id", workerIds)
+    : { data: [] as { id: string; code: string; full_name: string; trade: string | null; user_id: string | null }[], error: null };
+  const byId = new Map((workers.data ?? []).map((worker) => [worker.id, worker]));
 
-  const error = links.error?.message ?? workers.error?.message ?? marked.error?.message ?? report.error?.message ?? null;
-  const roster = (workers.data ?? [])
-    .map((worker) => ({
-      id: worker.id,
+  const error = workers.error?.message ?? marked.error?.message ?? report.error?.message ?? null;
+  const rows: AttendanceWorker[] = markedRows.flatMap((attendance) => {
+    const worker = byId.get(attendance.worker_id as string);
+    if (!worker) return [];
+    const remarks = attendance.remarks ?? null;
+    return [{
+      id: attendance.id as string,
       workerId: worker.id,
       profileId: worker.user_id,
       code: worker.code,
       name: worker.full_name,
       trade: worker.trade,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  const byWorker = new Map((marked.data ?? []).map((row) => [row.worker_id as string, row]));
-  const rows: AttendanceWorker[] = roster.map((worker) => {
-    const attendance = byWorker.get(worker.workerId);
-    const remarks = attendance?.remarks ?? null;
-    return {
-      id: worker.id,
-      workerId: worker.workerId,
-      profileId: worker.profileId,
-      code: worker.code,
-      name: worker.name,
-      trade: worker.trade,
-      status: shownStatus(attendance?.status ?? null, remarks),
-      timeIn: clock(attendance?.time_in),
-      timeOut: clock(attendance?.time_out),
-      regularHours: attendance ? hours(attendance.regular_hours) : null,
-      overtimeHours: attendance ? hours(attendance.overtime_hours) : null,
-      wage: attendance?.final_wage === null || attendance?.final_wage === undefined ? null : hours(attendance.final_wage),
-      wageRate: attendance?.wage_rate === null || attendance?.wage_rate === undefined ? null : hours(attendance.wage_rate),
-      wageType: attendance?.wage_type ?? "daily",
+      quantity: peopleOf(attendance.headcount),
+      wageScope: attendance.wage_scope === "all" ? "all" as const : "each" as const,
+      status: shownStatus(attendance.status ?? null, remarks),
+      timeIn: clock(attendance.time_in),
+      timeOut: clock(attendance.time_out),
+      regularHours: hours(attendance.regular_hours),
+      overtimeHours: hours(attendance.overtime_hours),
+      wage: attendance.final_wage === null || attendance.final_wage === undefined ? null : hours(attendance.final_wage),
+      wageRate: attendance.wage_rate === null || attendance.wage_rate === undefined ? null : hours(attendance.wage_rate),
+      wageType: attendance.wage_type ?? "daily",
       remarks,
-      supervisorNote: attendance?.supervisor_note ?? null,
-    };
-  });
+      supervisorNote: attendance.supervisor_note ?? null,
+    }];
+  }).sort((a, b) => a.name.localeCompare(b.name));
 
   const trades = [...new Set(rows.map((row) => row.trade).filter((trade): trade is string => Boolean(trade)))].sort();
-  const dayCounts = tallyStatus(rows.map((row) => ({ status: row.status ?? "", remarks: row.remarks })));
   const counts = {
-    total: rows.length,
-    ...dayCounts,
-    unmarked: rows.filter((row) => !row.status).length,
+    lines: rows.length,
+    headcount: rows.reduce((sum, row) => sum + (onSite(row.status) ? row.quantity : 0), 0),
   };
 
   const monthData = monthRows.data ?? [];
-  const monthCounts = tallyStatus(monthData.map((row) => ({ status: row.status, remarks: row.remarks })));
   const wageValues = monthData.map((row) => row.final_wage).filter((value) => value !== null && value !== undefined);
   const month = {
     label: bounds.label,
     rows: monthData.length,
-    ...monthCounts,
+    headcount: monthData.reduce((sum, row) => sum + (onSite(shownStatus(row.status, row.remarks)) ? peopleOf(row.headcount) : 0), 0),
     wage: canSeeWages && wageValues.length > 0 ? wageValues.reduce((sum, value) => sum + Number(value), 0) : null,
   };
 

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AdminDelete } from "@/components/admin-delete";
+import { DataTable } from "@/components/studio-table";
 import { loadMaterialCentre } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,21 +28,22 @@ export default async function SuppliersPage() {
         ) : null}
       </div>
       {error ? <p className="mt-4 text-sm text-[#8a4032]">{error.message}</p> : null}
-      {(rows ?? []).length === 0 ? (
-        <p className="mt-6 text-sm text-[#8a857c]">No suppliers have been saved.</p>
-      ) : (
-        <ul className="mt-5 grid gap-3 md:grid-cols-2">
-          {(rows ?? []).map((supplier) => (
-            <li key={supplier.id} className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
-              <p className="font-semibold">{supplier.name}</p>
-              <p className="mt-2 text-sm text-[#6f6b64]">
-                {supplier.phone || "No phone"} · {supplier.email || "No email"}
-              </p>
-              {supplier.notes ? <p className="mt-2 text-sm text-[#8a857c]">{supplier.notes}</p> : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-5">
+        <DataTable
+          columns={["Supplier", "Phone", "Email", "Notes", ...(data.access.admin ? ["Delete"] : [])]}
+          empty="No suppliers have been saved."
+          rows={(rows ?? []).map((supplier) => ({
+            key: supplier.id,
+            cells: [
+              supplier.name,
+              supplier.phone || "—",
+              supplier.email || "—",
+              supplier.notes || "—",
+              ...(data.access.admin ? [<AdminDelete key="delete" id={supplier.id} kind="supplier" name={supplier.name} />] : []),
+            ],
+          }))}
+        />
+      </div>
       <Link href="/materials" className="mt-5 inline-block text-sm underline-offset-4 hover:underline">Back to materials</Link>
     </section>
   );

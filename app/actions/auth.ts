@@ -2,6 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { appOrigin } from "@/lib/origin";
+
+function passwordBack(kind: "error" | "notice", message: string): never {
+  redirect(`/settings?section=password&${kind}=${encodeURIComponent(message)}`);
+}
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -18,28 +23,39 @@ export async function signIn(formData: FormData) {
 
 export async function updateSignIn(formData: FormData) {
   const supabase = await createClient();
-  if (!supabase) redirect("/settings?error=Supabase%20is%20not%20connected.");
+  if (!supabase) passwordBack("error", "Supabase is not connected.");
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user) redirect("/login");
 
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? user.email ?? "").trim().toLowerCase();
+  const currentPassword = String(formData.get("currentPassword") ?? "");
   const password = String(formData.get("password") ?? "");
-  if (!email) redirect("/settings?error=Enter%20an%20email.");
-  if (password && password.length < 8) redirect("/settings?error=Use%20a%20password%20of%20at%20least%208%20characters.");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+  if (!email) passwordBack("error", "Enter an email.");
+  if (password.length < 8) passwordBack("error", "Use a password of at least 8 characters.");
+  if (password !== confirmPassword) passwordBack("error", "The new password and the confirmation do not match.");
+  if (!currentPassword) passwordBack("error", "Enter your current password to confirm the change.");
+  const check = await supabase.auth.signInWithPassword({ email: user.email ?? email, password: currentPassword });
+  if (check.error) passwordBack("error", "The current password was not accepted.");
 
-  const changes: { email?: string; password?: string } = {};
-  if (email !== (user.email ?? "").toLowerCase()) changes.email = email;
-  if (password) changes.password = password;
-  if (!changes.email && !changes.password) redirect("/settings?notice=account");
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) passwordBack("error", error.message);
+  passwordBack("notice", "Password updated. Sign in next time with this email and the new password.");
+}
 
-  const { error } = await supabase.auth.updateUser(changes);
-  if (error) redirect(`/settings?error=${encodeURIComponent(error.message)}`);
-
-  const notice = changes.email
-    ? "Confirm the message sent to the new email. The password is updated now. After you confirm, sign in with the new email."
-    : "Password updated. Sign in next time with this email and the new password.";
-  redirect(`/settings?notice=${encodeURIComponent(notice)}`);
+export async function requestPasswordReset() {
+  const supabase = await createClient();
+  if (!supabase) passwordBack("error", "Supabase is not connected.");
+  const { data } = await supabase.auth.getUser();
+  const email = data.user?.email;
+  if (!email) passwordBack("error", "This account has no email for a reset message.");
+  const origin = await appOrigin();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: origin ? `${origin}/auth/accept` : undefined,
+  });
+  if (error) passwordBack("error", error.message);
+  passwordBack("notice", "A reset message was sent to your email. Open it and set the new password from that link.");
 }
 
 export async function signOut() {

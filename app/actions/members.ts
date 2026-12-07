@@ -46,7 +46,7 @@ async function saveInvitation(
   const values = {
     ...row,
     status: "pending" as const,
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   };
   if (pending?.[0]) return admin.from("invitations").update(values).eq("id", pending[0].id);
   return admin.from("invitations").insert(values);
@@ -112,7 +112,7 @@ async function emailInvitation(
 }
 
 export async function addMember(formData: FormData) {
-  const { supabase, admin, error } = await adminGate();
+  const { session, supabase, admin, error } = await adminGate();
   if (error || !supabase) return { error };
   if (!admin) return { error: "Account creation is not switched on. Add the server key in the hosting environment. No email was sent and no account was created." };
 
@@ -137,7 +137,7 @@ export async function addMember(formData: FormData) {
   });
   if (profileError) return { error: profileError.message };
 
-  const invitedBy = (await supabase.auth.getUser()).data.user?.id ?? null;
+  const invitedBy = session.userId;
   const { error: invitationError } = await saveInvitation(admin, {
     email,
     full_name: name,
@@ -174,7 +174,7 @@ export async function resendInvitation(formData: FormData) {
   if (issued.error) return { error: issued.error };
   const { error: updateError } = await admin.from("invitations").update({
     status: "pending",
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     manual_link: null,
     auth_user_id: issued.userId,
   }).eq("id", id);
@@ -204,16 +204,41 @@ export async function revokeInvitation(formData: FormData) {
 }
 
 export async function deleteMember(userId: string) {
-  const { supabase, admin, error } = await adminGate();
-  if (error || !supabase) return { error };
-  if (!admin) return { error: "The server key is missing, so the member was not deleted." };
-  if (!userId) return { error: "Choose a member to delete." };
-  const { data: auth } = await supabase.auth.getUser();
-  if (auth.user?.id === userId) return { error: "You cannot delete the account you are signed in with." };
+  const { session, admin, error } = await adminGate();
+  if (error) return { error };
+  if (!admin) return { error: "The server key is missing, so the member was not removed." };
+  if (!userId) return { error: "Choose a member to remove." };
+  if (session.userId === userId) return { error: "You cannot remove the account you are signed in with." };
+
+  const { error: membershipError } = await admin.from("project_members").delete().eq("user_id", userId);
+  if (membershipError) return { error: membershipError.message };
   await admin.from("invitations").update({ status: "revoked", auth_user_id: null }).eq("auth_user_id", userId);
+  const closed = await admin.from("profiles").update({ active: false }).eq("id", userId);
+  if (closed.error) return { error: closed.error.message };
+  await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+
   const deleted = await admin.auth.admin.deleteUser(userId);
-  if (deleted.error) return { error: deleted.error.message };
+  if (deleted.error) {
+    revalidatePath("/people");
+    revalidatePath(`/people/${userId}`);
+    return { error: null };
+  }
   revalidatePath("/people");
+  return { error: null };
+}
+
+export async function restoreMember(userId: string) {
+  const { admin, error } = await adminGate();
+  if (error) return { error };
+  if (!admin) return { error: "The server key is missing, so the member was not restored." };
+  if (!userId) return { error: "Choose a member to restore." };
+  const opened = await admin.from("profiles").update({ active: true }).eq("id", userId);
+  if (opened.error) return { error: opened.error.message };
+  const { data: person } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (person) await assignUserToEveryProject(admin, userId, person.role);
+  await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+  revalidatePath("/people");
+  revalidatePath(`/people/${userId}`);
   return { error: null };
 }
 
@@ -241,13 +266,12 @@ export async function assignEveryProject(userId: string) {
 }
 
 export async function updateMember(formData: FormData) {
-  const { supabase, error } = await adminGate();
+  const { session, supabase, error } = await adminGate();
   if (error || !supabase) return { error };
   const userId = String(formData.get("userId") ?? "");
   const role = roleOf(String(formData.get("role") ?? ""));
   if (!userId || !role) return { error: "Choose a member and a role." };
-  const { data: auth } = await supabase.auth.getUser();
-  if (auth.user?.id === userId && role !== "admin") {
+  if (session.userId === userId && role !== "admin") {
     return { error: "Keep your own account as Owner / Admin, or ask another admin to change it." };
   }
   const { error: updateError } = await supabase

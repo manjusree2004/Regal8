@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export const createClient = cache(async function createClient() {
@@ -8,8 +8,11 @@ export const createClient = cache(async function createClient() {
   if (!env) return null;
 
   const cookieStore = await cookies();
+  const headerList = await headers();
+  const secure = headerList.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
 
   return createServerClient(env.url, env.anonKey, {
+    cookieOptions: { path: "/", sameSite: "lax", secure },
     cookies: {
       getAll() {
         return cookieStore.getAll();

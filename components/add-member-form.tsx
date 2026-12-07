@@ -53,7 +53,7 @@ export function AddMemberForm() {
         {pending ? "Sending invitation..." : "Send invitation"}
       </button>
       <p className="text-sm leading-6 text-[#6f6b64]">
-        Type the name and the email. Send invitation emails that address. The link opens in Chrome, Safari, Brave, or any other browser. On a phone, join the same Wi-Fi as this computer, then open the newest email. They set a new password, confirm it, and then use the application. No password is entered here.
+        Type the name and the email. Send invitation emails that address. On an iPhone they open the link in Safari, set a password, and can then add REGAL 8 to the home screen. No password is entered here.
       </p>
     </form>
   );

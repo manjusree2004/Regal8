@@ -57,7 +57,7 @@ const profileCache = new Map<string, { at: number; profile: CachedProfile | null
 
 async function profileFor(supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>, userId: string) {
   const hit = profileCache.get(userId);
-  if (hit && Date.now() - hit.at < 20_000) return hit.profile;
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.profile;
   const { data } = await supabase.from("profiles").select("full_name, role, active").eq("id", userId).maybeSingle();
   const profile = data ? { full_name: data.full_name, role: data.role, active: data.active !== false } : null;
   profileCache.set(userId, { at: Date.now(), profile });

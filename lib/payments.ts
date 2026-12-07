@@ -63,8 +63,7 @@ export async function loadPayments(filters: {
 
   const supabase = await createClient();
   if (!supabase) return { ...empty, error: "Supabase is not connected." };
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id ?? "";
+  const userId = session.userId ?? "";
 
   const baseColumns = "id, code, amount, reason, project_id, requester_id, recipient_id, due_on, status, decision_note, paid_amount, paid_on, payment_method, payment_reference, proof_path, payer_id, confirmed_by, confirmed_at, decided_by, decided_at, created_at";
   const detailColumns = `${baseColumns}, title, expense_category, request_on, attachment_path`;
@@ -149,27 +148,25 @@ export async function loadPayment(id: string) {
   const supabase = await createClient();
   if (!supabase || !request) return { ...list, request, history: [], proofUrl: null as string | null, attachmentUrl: null as string | null, userId: "" };
 
-  const { data: userData } = await supabase.auth.getUser();
-  const history = await supabase
+  const historyQuery = supabase
     .from("payment_request_history")
     .select("id, action, from_status, to_status, note, created_at, actor_name")
     .eq("request_id", id)
     .order("created_at");
-  let proofUrl: string | null = null;
-  let attachmentUrl: string | null = null;
-  if (request.proof_path) {
-    const signed = await supabase.storage.from("payment-proofs").createSignedUrl(request.proof_path, 600);
-    proofUrl = signed.data?.signedUrl ?? null;
-  }
-  if (request.attachment_path) {
-    const signed = await supabase.storage.from("payment-proofs").createSignedUrl(request.attachment_path, 600);
-    attachmentUrl = signed.data?.signedUrl ?? null;
-  }
-  await supabase
-    .from("notifications")
-    .update({ read_at: new Date().toISOString() })
-    .is("read_at", null)
-    .eq("link", `/finance/payments/${id}`);
+  const proofQuery = request.proof_path
+    ? supabase.storage.from("payment-proofs").createSignedUrl(request.proof_path, 600)
+    : Promise.resolve({ data: null });
+  const attachmentQuery = request.attachment_path
+    ? supabase.storage.from("payment-proofs").createSignedUrl(request.attachment_path, 600)
+    : Promise.resolve({ data: null });
+  const [history, proof, attachment] = await Promise.all([
+    historyQuery,
+    proofQuery,
+    attachmentQuery,
+    supabase.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null).eq("link", `/finance/payments/${id}`),
+  ]);
+  const proofUrl = proof.data?.signedUrl ?? null;
+  const attachmentUrl = attachment.data?.signedUrl ?? null;
 
   return {
     ...list,
@@ -177,7 +174,7 @@ export async function loadPayment(id: string) {
     history: history.data ?? [],
     proofUrl,
     attachmentUrl,
-    userId: userData.user?.id ?? "",
+    userId: list.userId,
     historyError: history.error?.message ?? null,
   };
 }

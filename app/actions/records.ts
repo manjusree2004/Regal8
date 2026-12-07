@@ -1,6 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { notifyAssignee } from "@/lib/alerts";
+import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -33,22 +36,28 @@ const stageMoves: Record<string, string[]> = {
   archived: [],
 };
 
-export async function moveProjectStage(_prev: { error: string } | null, formData: FormData) {
+export async function moveProjectStage(projectId: string, next: string) {
   const { supabase, error } = await gate(true);
   if (error || !supabase) return { error: error ?? "Nothing was saved." };
-  const projectId = String(formData.get("projectId") ?? "");
-  const next = String(formData.get("status") ?? "");
   if (!projectId || !stageOrder.includes(next as (typeof stageOrder)[number])) {
     return { error: "Choose a saved project and a stage." };
   }
   const { data: current, error: readError } = await supabase.from("projects").select("status").eq("id", projectId).single();
   if (readError) return { error: readError.message };
-  if (!(stageMoves[current.status] ?? []).includes(next)) {
+  const from = String(current.status ?? "");
+  if (from === next) {
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    return { error: null };
+  }
+  if (!(stageMoves[from] ?? []).includes(next)) {
     return { error: "That stage change is not the next step for this project." };
   }
   const { error: updateError } = await supabase.from("projects").update({ status: next }).eq("id", projectId);
   if (updateError) return { error: updateError.message };
-  redirect(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/projects");
+  return { error: null };
 }
 
 export async function setProjectCover(formData: FormData) {
@@ -75,12 +84,22 @@ export async function deleteProject(formData: FormData) {
   redirect("/projects");
 }
 
+function readOptionalAmount(value: FormDataEntryValue | null) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const amount = Number(text);
+  if (!Number.isFinite(amount) || amount < 0) return undefined;
+  return Math.round(amount * 100) / 100;
+}
+
 export async function createProject(formData: FormData) {
   const { supabase, error } = await gate(true);
   if (error || !supabase) return { error };
   const name = String(formData.get("name") ?? "").trim();
   const client = String(formData.get("client") ?? "").trim();
+  const budget = readOptionalAmount(formData.get("budget"));
   if (!name || !client) return { error: "Enter a project name and a client name." };
+  if (budget === undefined) return { error: "Enter the budget as an amount of zero or more." };
   const { data: clientRow, error: clientError } = await supabase.from("clients").insert({ name: client }).select("id").single();
   if (clientError) return { error: clientError.message };
   const requested = String(formData.get("status") ?? "planning");
@@ -96,6 +115,7 @@ export async function createProject(formData: FormData) {
       location: String(formData.get("location") ?? "").trim() || null,
       expected_completion: String(formData.get("deadline") ?? "") || null,
       building_config: building,
+      budget,
     })
     .select("id")
     .single();
@@ -127,8 +147,7 @@ export async function createTask(formData: FormData) {
     if (member.error) return { error: member.error.message };
     if (!member.data) return { error: "That person is not on the selected project. Nothing was saved." };
   }
-  const { data: authData } = await supabase.auth.getUser();
-  const { error: taskError } = await supabase
+  const { data: created, error: taskError } = await supabase
     .from("tasks")
     .insert({
       project_id: projectId,
@@ -136,9 +155,12 @@ export async function createTask(formData: FormData) {
       assignee_id: assigneeId || null,
       deadline,
       priority: String(formData.get("priority") ?? "medium"),
-      created_by: authData.user?.id ?? null,
-    });
-  if (taskError) return { error: taskError.message };
+      created_by: session.userId,
+    })
+    .select("id, title, assignee_id")
+    .single();
+  if (taskError || !created) return { error: taskError?.message ?? "The task was not saved." };
+  await notifyAssignee(created, session.userId);
   redirect(`/projects/${projectId}?tab=tasks`);
 }
 
@@ -159,15 +181,18 @@ export async function assignTask(formData: FormData) {
     if (member.error) return { error: member.error.message };
     if (!member.data) return { error: "That person is not on the selected project. Nothing was saved." };
   }
-  const { error: taskError } = await supabase
+  const { data: task, error: taskError } = await supabase
     .from("tasks")
     .update({
       project_id: projectId,
       assignee_id: assigneeId || null,
       deadline,
     })
-    .eq("id", taskId);
-  if (taskError) return { error: taskError.message };
+    .eq("id", taskId)
+    .select("id, title, assignee_id")
+    .single();
+  if (taskError || !task) return { error: taskError?.message ?? "The task was not updated." };
+  await notifyAssignee(task, session.userId);
   redirect(`/tasks/${taskId}`);
 }
 
@@ -199,17 +224,28 @@ export async function createExpense(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const amount = Number(formData.get("amount"));
   if (!projectId || !Number.isFinite(amount) || amount < 0) return { error: "Choose a project and enter an amount." };
+  const proof = String(formData.get("proof") ?? "");
+  let receiptPath: string | null = null;
+  if (proof) {
+    const image = proof.startsWith("data:image/jpeg") || proof.startsWith("data:image/png") || proof.startsWith("data:image/webp");
+    if (!image || proof.length > 1_600_000) return { error: "This proof is heavier than the studio can hold." };
+    receiptPath = proof;
+  }
   const { error: expenseError } = await supabase.from("expenses").insert({
     project_id: projectId,
     expense_date: String(formData.get("date") ?? new Date().toISOString().slice(0, 10)),
     category: String(formData.get("category") ?? "miscellaneous"),
     amount_net: amount,
     description: String(formData.get("description") ?? "").trim() || null,
+    receipt_path: receiptPath,
     vat_applicable: formData.get("vat") === "on",
     approval_status: "approved",
   });
   if (expenseError) return { error: expenseError.message };
-  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance");
+  revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
+  revalidatePath(`/projects/${projectId}`);
+  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance#transactions");
 }
 
 export async function recordPayment(formData: FormData) {
@@ -229,7 +265,62 @@ export async function recordPayment(formData: FormData) {
     reference: String(formData.get("reference") ?? "").trim() || null,
   });
   if (receiptError) return { error: receiptError.message };
-  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance");
+  revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
+  revalidatePath(`/projects/${projectId}`);
+  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance#transactions");
+}
+
+export async function saveProjectBooks(formData: FormData) {
+  const { supabase, error } = await gate(true);
+  if (error || !supabase) return { error: error ?? "Nothing was saved." };
+  const projectId = String(formData.get("projectId") ?? "");
+  const spent = Number(formData.get("spent"));
+  const received = Number(formData.get("received"));
+  const budget = readOptionalAmount(formData.get("budget"));
+  if (!projectId || !Number.isFinite(spent) || spent < 0 || !Number.isFinite(received) || received < 0 || budget === undefined) {
+    return { error: "Enter the budget, spend, and received as amounts of zero or more." };
+  }
+  const receiptRef = encodeOwnerBooks(Math.round(spent * 100) / 100, Math.round(received * 100) / 100);
+  const { data: existing, error: readError } = await supabase
+    .from("expenses")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("description", ownerBooksDescription)
+    .is("daily_report_id", null);
+  if (readError) return { error: readError.message };
+  const today = new Date().toISOString().slice(0, 10);
+  if (existing && existing.length > 0) {
+    const { error: updateError } = await supabase
+      .from("expenses")
+      .update({
+        amount_net: 0,
+        vat_applicable: false,
+        receipt_ref: receiptRef,
+        expense_date: today,
+        approval_status: "approved",
+        category: "miscellaneous",
+      })
+      .in("id", existing.map((row) => row.id));
+    if (updateError) return { error: updateError.message };
+  } else {
+    const { error: insertError } = await supabase.from("expenses").insert({
+      project_id: projectId,
+      expense_date: today,
+      category: "miscellaneous",
+      amount_net: 0,
+      vat_applicable: false,
+      description: ownerBooksDescription,
+      receipt_ref: receiptRef,
+      approval_status: "approved",
+    });
+    if (insertError) return { error: insertError.message };
+  }
+  const { error: budgetError } = await supabase.from("projects").update({ budget }).eq("id", projectId);
+  if (budgetError) return { error: budgetError.message };
+  revalidatePath("/finance");
+  revalidatePath(`/projects/${projectId}`);
+  return { error: null };
 }
 
 const assignments = ["supervisor", "employee", "client_rep"] as const;
@@ -336,8 +427,8 @@ export async function saveProjectFile(formData: FormData) {
   if (!projectId || !title || !fileCategories.includes(category as (typeof fileCategories)[number])) {
     return { error: "Enter a name and choose a file type." };
   }
-  if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 1_400_000) {
-    return { error: "Choose a PDF or photo under 900 KB. Nothing was saved." };
+  if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 3_800_000) {
+    return { error: "This one is heavier than the studio can hold." };
   }
   const { data: auth } = await supabase.auth.getUser();
   const { data: document, error: documentError } = await supabase
@@ -357,7 +448,28 @@ export async function saveProjectFile(formData: FormData) {
     await supabase.from("documents").delete().eq("id", document.id);
     return { error: versionError.message };
   }
-  redirect(`/projects/${projectId}?tab=files`);
+  const back = String(formData.get("returnTo") ?? "");
+  redirect(back === "/resources" ? "/resources" : `/projects/${projectId}?tab=files`);
+}
+
+export async function saveEquipment(formData: FormData) {
+  const { supabase, error } = await gate();
+  if (error || !supabase) return { error };
+  const projectId = String(formData.get("projectId") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const ownership = formData.get("ownership") === "rented" ? "rented" : "owned";
+  if (!projectId || !name) return { error: "Choose a project and name the equipment." };
+  const { data: auth } = await supabase.auth.getUser();
+  const { error: insertError } = await supabase.from("equipment_items").insert({
+    project_id: projectId,
+    name,
+    category: String(formData.get("category") ?? "").trim() || null,
+    ownership,
+    provider: String(formData.get("provider") ?? "").trim() || null,
+    created_by: auth.user?.id ?? null,
+  });
+  if (insertError) return { error: insertError.message };
+  redirect("/resources");
 }
 
 export async function removeProjectFile(formData: FormData) {
@@ -366,7 +478,8 @@ export async function removeProjectFile(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const fileId = String(formData.get("fileId") ?? "");
   if (formData.get("confirm") !== "remove") return { error: "Confirm before removing this file." };
-  const { error: updateError } = await supabase.from("documents").update({ archived: true }).eq("id", fileId).eq("project_id", projectId);
-  if (updateError) return { error: updateError.message };
+  const { error: deleteError } = await supabase.from("documents").delete().eq("id", fileId).eq("project_id", projectId);
+  if (deleteError) return { error: deleteError.message };
+  revalidatePath("/resources");
   redirect(`/projects/${projectId}?tab=files`);
 }

@@ -50,6 +50,7 @@ export type CommandCentre = {
   projectsCompleted: number;
   tasksPending: number;
   tasksInProgress: number;
+  tasksDelayed: number;
   presentToday: number;
   absentToday: number;
   unmarkedToday: number;
@@ -142,6 +143,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     projectsCompleted: 0,
     tasksPending: 0,
     tasksInProgress: 0,
+    tasksDelayed: 0,
     presentToday: 0,
     absentToday: 0,
     unmarkedToday: 0,
@@ -174,35 +176,57 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   if (!supabase) return blank;
 
   const today = new Date().toISOString().slice(0, 10);
-  const { data: memberships, error: memberError } = await supabase
-    .from("project_members")
-    .select("can_edit, can_upload, can_view_costs");
+  const canViewMaterials = session.role === "admin" || session.role === "supervisor" || session.role === "employee";
+  const [
+    membershipsResult,
+    projectsResult,
+    tasksResult,
+    peopleResult,
+    attendanceResult,
+    reportsResult,
+    documentsResult,
+    updatesResult,
+    receiptsResult,
+    expenseRowsResult,
+    stockResult,
+    ledgerResult,
+  ] = await Promise.all([
+    supabase.from("project_members").select("can_edit, can_upload, can_view_costs"),
+    supabase.from("projects").select("id, name, status, expected_completion, budget, clients(name)"),
+    supabase.from("tasks").select("id, project_id, title, status, deadline, completion_percent, updated_at"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
+    supabase.from("attendance").select("worker_id, project_id, status, headcount").eq("work_date", today),
+    supabase.from("daily_reports").select("id, status").eq("report_date", today),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false),
+    supabase.from("task_updates").select("status, created_at").eq("status", "completed"),
+    supabase.from("client_receipts").select("project_id, total"),
+    supabase.from("expenses").select("total"),
+    canViewMaterials
+      ? supabase.from("material_stock").select("id, name, category, available_qty, minimum_qty, unit_cost, active")
+      : Promise.resolve({ data: null, error: null }),
+    canViewMaterials
+      ? supabase.from("material_ledger").select("id, material_item_id, material_name, kind, project_id, project_name, txn_date").order("txn_date", { ascending: false }).limit(8)
+      : Promise.resolve({ data: null, error: null }),
+  ]);
 
-  if (memberError) return { ...blank, error: memberError.message };
+  if (membershipsResult.error) return { ...blank, error: membershipsResult.error.message };
+  const memberships = membershipsResult.data ?? [];
+  const canEdit = session.role === "admin" || memberships.some((row) => row.can_edit);
+  const canUpload = session.role === "admin" || memberships.some((row) => row.can_upload);
+  const canSeeFinance = session.role === "admin" || memberships.some((row) => row.can_view_costs);
 
-  const canEdit = session.role === "admin" || (memberships ?? []).some((row) => row.can_edit);
-  const canUpload = session.role === "admin" || (memberships ?? []).some((row) => row.can_upload);
-  const canSeeFinance = session.role === "admin" || (memberships ?? []).some((row) => row.can_view_costs);
-
-  const [projectsResult, tasksResult, peopleResult, attendanceResult, workersResult, reportsResult, documentsResult, updatesResult] =
-    await Promise.all([
-      supabase.from("projects").select("id, name, status, expected_completion, budget, clients(name)"),
-      supabase.from("tasks").select("id, project_id, title, status, deadline, completion_percent, updated_at"),
-      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
-      supabase.from("attendance").select("worker_id, project_id, status").eq("work_date", today),
-      supabase.from("worker_projects").select("worker_id, project_id"),
-      supabase.from("daily_reports").select("id, status").eq("report_date", today),
-      supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false),
-      supabase.from("task_updates").select("status, created_at").eq("status", "completed"),
-    ]);
-
-  const firstError = [projectsResult.error, tasksResult.error, attendanceResult.error].find(Boolean);
+  let attendanceError = attendanceResult.error;
+  let attendance = attendanceResult.data ?? [];
+  if (attendanceError && /headcount/i.test(attendanceError.message)) {
+    const plain = await supabase.from("attendance").select("worker_id, project_id, status").eq("work_date", today);
+    attendanceError = plain.error;
+    attendance = (plain.data ?? []).map((row) => ({ ...row, headcount: 1 }));
+  }
+  const firstError = [projectsResult.error, tasksResult.error, attendanceError].find(Boolean);
   if (firstError) return { ...blank, error: firstError.message, canSeeFinance, actions: actionsFor(session.role, canEdit, canUpload, canSeeFinance) };
 
   const projects = projectsResult.data ?? [];
   const tasks = tasksResult.data ?? [];
-  const attendance = attendanceResult.data ?? [];
-  const workers = workersResult.data ?? [];
   const updates = updatesResult.data ?? [];
 
   const tasksByProject = new Map<string, typeof tasks>();
@@ -262,29 +286,22 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     count: updates.filter((row) => String(row.created_at).slice(0, 7) === key).length,
   }));
 
-  const marked = new Set(attendance.map((row) => `${row.project_id}:${row.worker_id}`));
-  const unmarkedToday = workers.filter((row) => !marked.has(`${row.project_id}:${row.worker_id}`)).length;
+  const crewLines = attendance.length;
 
   let received: number | null = null;
   let expenses: number | null = null;
   let outstanding: number | null = null;
-  if (canSeeFinance) {
-    const [receipts, expenseRows] = await Promise.all([
-      supabase.from("client_receipts").select("project_id, total"),
-      supabase.from("expenses").select("total"),
-    ]);
-    if (!receipts.error && !expenseRows.error) {
-      received = (receipts.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
-      expenses = (expenseRows.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
-      const receivedByProject = new Map<string, number>();
-      for (const row of receipts.data ?? []) {
-        receivedByProject.set(row.project_id, (receivedByProject.get(row.project_id) ?? 0) + Number(row.total ?? 0));
-      }
-      outstanding = projects.reduce((sum, project) => {
-        if (project.budget == null) return sum;
-        return sum + Math.max(0, Number(project.budget) - (receivedByProject.get(project.id) ?? 0));
-      }, 0);
+  if (canSeeFinance && !receiptsResult.error && !expenseRowsResult.error) {
+    received = (receiptsResult.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
+    expenses = (expenseRowsResult.data ?? []).reduce((sum, row) => sum + Number(row.total ?? 0), 0);
+    const receivedByProject = new Map<string, number>();
+    for (const row of receiptsResult.data ?? []) {
+      receivedByProject.set(row.project_id, (receivedByProject.get(row.project_id) ?? 0) + Number(row.total ?? 0));
     }
+    outstanding = projects.reduce((sum, project) => {
+      if (project.budget == null) return sum;
+      return sum + Math.max(0, Number(project.budget) - (receivedByProject.get(project.id) ?? 0));
+    }, 0);
   }
 
   const dueToday = tasks
@@ -308,8 +325,8 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     ...overdue.slice(0, 3).map((task) => ({ id: task.id, title: `Overdue: ${task.title}`, href: `/tasks/${task.id}` })),
     ...upcoming.slice(0, 3).map((task) => ({ id: `up-${task.id}`, title: `Deadline: ${task.title}`, href: `/tasks/${task.id}` })),
   ];
-  if (canEdit && unmarkedToday > 0) {
-    notices.push({ id: "attendance", title: "Attendance still needs to be marked today", href: `/attendance?date=${today}` });
+  if (canEdit && projects.length > 0 && crewLines === 0) {
+    notices.push({ id: "attendance", title: "No crew saved for today", href: `/attendance?date=${today}` });
   }
   if (canSeeFinance && outstanding && outstanding > 0) {
     notices.push({ id: "payments", title: "Some project budgets are not fully received", href: "/finance?tab=Money+received" });
@@ -340,9 +357,14 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     projectsCompleted: projects.filter((project) => project.status === "completed").length,
     tasksPending: tasks.filter((task) => task.status === "pending").length,
     tasksInProgress: tasks.filter((task) => task.status === "in_progress").length,
-    presentToday: attendance.filter((row) => row.status === "present" || row.status === "half_day").length,
+    tasksDelayed: tasks.filter((task) => task.status === "delayed").length,
+    presentToday: attendance.reduce((sum, row) => {
+      if (row.status !== "present" && row.status !== "half_day") return sum;
+      const count = Number(row.headcount);
+      return sum + (Number.isFinite(count) && count >= 1 ? count : 1);
+    }, 0),
     absentToday: attendance.filter((row) => row.status === "absent" || row.status === "leave" || row.status === "sick_leave").length,
-    unmarkedToday,
+    unmarkedToday: crewLines,
     reportsToday: (reportsResult.data ?? []).length,
     people: peopleResult.count ?? 0,
     documents: documentsResult.count ?? 0,
@@ -357,12 +379,13 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     notices,
     actions: actionsFor(session.role, canEdit, canUpload, canSeeFinance),
     canSeeFinance,
-    ...(await materialSnapshot(supabase, session.role, canSeeFinance)),
+    ...summarizeMaterials(stockResult, ledgerResult, session.role, canSeeFinance),
   };
 }
 
-async function materialSnapshot(
-  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+function summarizeMaterials(
+  stock: { data: { id: string; name: string; category: string | null; available_qty: number | null; minimum_qty: number | null; unit_cost: number | null; active: boolean | null }[] | null; error: { message: string } | null },
+  ledger: { data: { id: string; material_item_id: string; material_name: string; kind: string; project_id: string | null; project_name: string | null; txn_date: string }[] | null; error: { message: string } | null },
   role: string | null,
   canSeeFinance: boolean,
 ) {
@@ -378,10 +401,6 @@ async function materialSnapshot(
   };
   if (!canViewMaterials) return empty;
 
-  const [stock, ledger] = await Promise.all([
-    supabase.from("material_stock").select("id, name, category, available_qty, minimum_qty, unit_cost, active"),
-    supabase.from("material_ledger").select("id, material_item_id, material_name, kind, project_id, project_name, txn_date").order("txn_date", { ascending: false }).limit(8),
-  ]);
   if (stock.error || ledger.error) {
     return { ...empty, materialsError: stock.error?.message ?? ledger.error?.message ?? "Materials could not be read." };
   }

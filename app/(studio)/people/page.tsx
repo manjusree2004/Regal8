@@ -1,9 +1,8 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import Link from "next/link";
-import { DeleteMemberButton } from "@/components/member-actions";
+import { DataTable } from "@/components/studio-table";
+import { DeleteMemberButton, RestoreMemberButton } from "@/components/member-actions";
 import { InvitationActions } from "@/components/invitation-actions";
-import { assignUserToEveryProject } from "@/lib/project-access";
+import { StatusPill } from "@/components/status-mark";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { loadStudioSession } from "@/lib/studio";
@@ -23,20 +22,20 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   if (!session.signedIn) return <p className="text-sm text-[#6f6b64]">Sign in to see members.</p>;
 
   const supabase = await createClient();
-  if (session.role === "admin" && supabase) await assignCurrentMembersOnce(supabase);
-  const [{ data, error }, invitations, auth] = await Promise.all([
+  const [{ data, error }, invitations] = await Promise.all([
     supabase!.from("profiles").select("id, full_name, email, role, active").order("full_name"),
     session.role === "admin"
       ? supabase!.from("invitations").select("id, email, full_name, role, status, expires_at, manual_link").order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
-    supabase!.auth.getUser(),
   ]);
-  const currentUserId = auth.data.user?.id ?? "";
+  const currentUserId = session.userId ?? "";
   const missingInvites = Boolean(invitations.error && (invitations.error.message.includes("schema cache") || invitations.error.message.includes("invitations")));
   const pendingEmails = new Set(
     (invitations.data ?? []).filter((invitation) => invitation.status === "pending").map((invitation) => invitation.email.toLowerCase()),
   );
-  const members = (data ?? []).filter((person) => !pendingEmails.has((person.email ?? "").toLowerCase()));
+  const visible = (data ?? []).filter((person) => !pendingEmails.has((person.email ?? "").toLowerCase()));
+  const members = visible.filter((person) => person.active !== false);
+  const removed = visible.filter((person) => person.active === false);
   const sqlEditor = sqlEditorUrl();
 
   return (
@@ -56,33 +55,25 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       {notice === "created" ? <Note text="Member added. They sign in with that email and password. The role is active. They can change the email and password in Settings." /> : null}
       {notice === "resent" ? <Note text="Invitation emailed again." /> : null}
       {notice === "revoked" ? <Note text="Invitation revoked." /> : null}
-      {notice === "deleted" ? <Note text="Member deleted. Their access has been removed." /> : null}
+      {notice === "deleted" ? <Note text="Access removed. Their past records stay. They can no longer sign in." /> : null}
+      {notice === "restored" ? <Note text="Access restored. They can sign in again and are on every project." /> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error.message}</p> : null}
-      {members.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#8a857c]">No members are visible to this account.</p>
-      ) : (
-        <ul className="divide-y divide-[#f0ece6] rounded-[22px] border border-[#e6e1d8] bg-white px-5">
-          {members.map((person) => (
-            <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                {session.role === "admin" ? (
-                  <Link href={`/people/${person.id}`} className="font-medium underline-offset-4 hover:underline">{person.full_name}</Link>
-                ) : (
-                  <p className="font-medium">{person.full_name}</p>
-                )}
-                <p className="text-sm text-[#6f6b64]">{person.email || "No email saved"}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <p className="text-sm text-[#6f6b64]">
-                  {roleLabel[person.role] ?? person.role}
-                  {person.active ? "" : " · Inactive"}
-                </p>
-                {session.role === "admin" && person.id !== currentUserId ? <DeleteMemberButton userId={person.id} name={person.full_name} /> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable
+        columns={["Name", "Email", "Role", ...(session.role === "admin" ? ["Access"] : [])]}
+        empty="No members are visible to this account."
+        rows={members.map((person) => ({
+          key: person.id,
+          href: session.role === "admin" ? `/people/${person.id}` : undefined,
+          cells: [
+            person.full_name,
+            person.email || "No email saved",
+            `${roleLabel[person.role] ?? person.role}${person.active ? "" : " · Inactive"}`,
+            ...(session.role === "admin"
+              ? [person.id === currentUserId ? "You" : <DeleteMemberButton key={person.id} userId={person.id} name={person.full_name} />]
+              : []),
+          ],
+        }))}
+      />
 
       {session.role === "admin" ? (
         <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
@@ -100,7 +91,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <p className="font-medium">{invitation.full_name}</p>
                       <p className="text-[#6f6b64]">{invitation.email} · {roleLabel[invitation.role] ?? invitation.role}</p>
                     </div>
-                    <p className="capitalize text-[#6f6b64]">{invitation.status}</p>
+                    <StatusPill status={invitation.status} />
                   </div>
                   <InvitationActions id={invitation.id} status={invitation.status} />
                 </li>
@@ -109,24 +100,25 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           )}
         </article>
       ) : null}
+
+      {session.role === "admin" && removed.length > 0 ? (
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <h2 className="text-lg font-semibold">Removed access</h2>
+          <ul className="mt-3 divide-y divide-[#f0ece6]">
+            {removed.map((person) => (
+              <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <p className="font-medium">{person.full_name}</p>
+                  <p className="text-[#6f6b64]">{person.email || "No email saved"}</p>
+                </div>
+                <RestoreMemberButton userId={person.id} name={person.full_name} />
+              </li>
+            ))}
+          </ul>
+        </article>
+      ) : null}
     </section>
   );
-}
-
-async function assignCurrentMembersOnce(supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>) {
-  const marker = path.join(process.cwd(), ".data", "members-on-every-project");
-  try {
-    await access(marker);
-    return;
-  } catch {
-    // The first visit places every current member on every project. Later removals stay removed.
-  }
-  const { data: people } = await supabase.from("profiles").select("id, role").eq("active", true);
-  for (const person of people ?? []) {
-    await assignUserToEveryProject(supabase, person.id, person.role);
-  }
-  await mkdir(path.dirname(marker), { recursive: true });
-  await writeFile(marker, new Date().toISOString());
 }
 
 function sqlEditorUrl() {

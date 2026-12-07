@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { assignTask } from "@/app/actions/records";
+import { AdminDelete } from "@/components/admin-delete";
 import { RecordForm } from "@/components/record-form";
+import { StatusPill } from "@/components/status-mark";
+import { SpecTable } from "@/components/studio-table";
 import { TaskFields, type TaskPerson } from "@/components/task-fields";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -22,7 +24,17 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     .maybeSingle();
 
   if (error) return <p className="text-sm text-[#8a4032]">{error.message}</p>;
-  if (!data) notFound();
+  if (!data) {
+    return (
+      <section className="max-w-xl">
+        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Task not available</h1>
+        <p className="mt-2 text-sm leading-6 text-[#6f6b64]">
+          This task is not on your account, or it was removed. Open the task list and choose one that is still there.
+        </p>
+        <Link href="/tasks" className="mt-4 inline-block text-sm underline-offset-4 hover:underline">All tasks</Link>
+      </section>
+    );
+  }
 
   const [project, assignee, projects, members, profiles] = await Promise.all([
     supabase!.from("projects").select("name, code").eq("id", data.project_id).maybeSingle(),
@@ -52,14 +64,23 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     <section className="max-w-3xl space-y-5">
       <div>
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{data.title}</h1>
-        <p className="mt-2 text-sm text-[#6f6b64]">
-          {projectLabel} · {assignee.data?.full_name?.trim() || "Unassigned"} · {data.status} · {data.priority}
-          {data.deadline ? ` · Due ${data.deadline}` : ""} · {data.completion_percent}%
-        </p>
-        {data.remarks ? <p className="mt-4 text-sm leading-6">{data.remarks}</p> : null}
-        <div className="mt-4 flex gap-3 text-sm">
+        <div className="mt-4">
+          <SpecTable
+            rows={[
+              { label: "Project", value: projectLabel },
+              { label: "Assigned", value: assignee.data?.full_name?.trim() || "Unassigned" },
+              { label: "Status", value: <StatusPill status={data.status} /> },
+              { label: "Priority", value: data.priority },
+              { label: "Due", value: data.deadline || "Not set" },
+              { label: "Complete", value: `${data.completion_percent}%` },
+              { label: "Notes", value: data.remarks || "" },
+            ]}
+          />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
           <Link href={`/projects/${data.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">Open project</Link>
           <Link href="/tasks" className="underline-offset-4 hover:underline">All tasks</Link>
+          {session.role === "admin" ? <AdminDelete id={data.id} kind="task" name={data.title} redirectTo="/tasks" /> : null}
         </div>
       </div>
       {canManage ? (

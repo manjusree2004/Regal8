@@ -114,6 +114,7 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
     access,
     error: null as string | null,
     items: [] as MaterialRow[],
+    catalog: [] as MaterialRow[],
     categories: [] as string[],
     categoryOptions: [] as string[],
     lowCount: 0,
@@ -156,6 +157,7 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
     ...items.map((item) => item.category).filter((value): value is string => Boolean(value)),
   ])].sort((a, b) => a.localeCompare(b));
   const lowCount = items.filter((item) => item.active && item.available_qty <= item.minimum_qty).length;
+  const catalog = items.slice();
   const q = filters?.q?.trim().toLowerCase() ?? "";
   if (q) {
     items = items.filter((item) =>
@@ -173,6 +175,7 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
     access: allowed,
     error,
     items,
+    catalog,
     categories,
     categoryOptions: categories,
     lowCount,

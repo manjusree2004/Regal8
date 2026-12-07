@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { assignEveryProject, deleteMember, removeMemberProject } from "@/app/actions/members";
+import { assignEveryProject, deleteMember, removeMemberProject, restoreMember } from "@/app/actions/members";
 
 export function DeleteMemberButton({ userId, name }: { userId: string; name: string }) {
   const router = useRouter();
@@ -12,7 +12,7 @@ export function DeleteMemberButton({ userId, name }: { userId: string; name: str
   return (
     <form
       action={async () => {
-        if (!window.confirm(`Delete ${name}? This removes their access.`)) return;
+        if (!window.confirm(`Remove ${name}? They will not be able to sign in. Past records stay.`)) return;
         setPending(true);
         const result = await deleteMember(userId);
         setPending(false);
@@ -25,7 +25,35 @@ export function DeleteMemberButton({ userId, name }: { userId: string; name: str
       }}
     >
       <button disabled={pending} className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm text-[#8a4032] disabled:opacity-60">
-        {pending ? "Deleting..." : "Delete"}
+        {pending ? "Removing..." : "Remove access"}
+      </button>
+      {error ? <p className="mt-1 text-sm text-[#8a4032]">{error}</p> : null}
+    </form>
+  );
+}
+
+export function RestoreMemberButton({ userId, name }: { userId: string; name: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  return (
+    <form
+      action={async () => {
+        if (!window.confirm(`Restore ${name}? They can sign in again.`)) return;
+        setPending(true);
+        const result = await restoreMember(userId);
+        setPending(false);
+        if (result?.error) {
+          setError(result.error);
+          return;
+        }
+        router.push("/people?notice=restored");
+        router.refresh();
+      }}
+    >
+      <button disabled={pending} className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm disabled:opacity-60">
+        {pending ? "Restoring..." : "Restore"}
       </button>
       {error ? <p className="mt-1 text-sm text-[#8a4032]">{error}</p> : null}
     </form>

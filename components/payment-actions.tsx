@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { confirmPayment, decidePaymentRequest, savePaymentProof } from "@/app/actions/payments";
+import { FileField } from "@/components/file-field";
 import { todayIso } from "@/lib/format";
 
 export function PaymentDecision({ id, actions }: { id: string; actions: string[] }) {
@@ -88,10 +89,7 @@ export function PaymentProofForm({ id, amount }: { id: string; amount: number })
         Reference
         <input name="reference" className="mt-1 h-12 w-full rounded-xl border border-[#e6e1d8] px-3" />
       </label>
-      <label className="block text-sm text-[#6f6b64]">
-        Screenshot
-        <input name="proof" type="file" accept="image/jpeg,image/png,image/webp" required className="mt-1 block w-full text-sm" />
-      </label>
+      <FileField name="proof" accept="image/jpeg,image/png,image/webp" required label="Upload screenshot" />
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
       <button disabled={pending} className="h-12 w-full rounded-full bg-[#1c1c1a] text-sm text-white disabled:opacity-60">
         {pending ? "Uploading..." : "Save proof"}

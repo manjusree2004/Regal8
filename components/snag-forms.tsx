@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addSnagComment, updateSnagStatus, uploadSnagEvidence } from "@/app/actions/snags";
-import { snagStatusLabel } from "@/lib/snags";
+import { FileField } from "@/components/file-field";
+import { statusTone } from "@/lib/status-tone";
+import { snagStatusLabel } from "@/lib/snag-labels";
 
 const nextStatus: Record<string, string[]> = {
   reported: ["assigned"],
@@ -59,7 +61,7 @@ export function SnagStatusForm({
       </label>
       <div className="flex flex-wrap gap-2">
         {options.map((item) => (
-          <button key={item} name="status" value={item} disabled={pending} className="h-11 rounded-full border border-[#e6e1d8] bg-[#f7f4ee] px-4 text-sm capitalize disabled:opacity-60">
+          <button key={item} name="status" value={item} disabled={pending} className={`h-11 rounded-full px-4 text-sm disabled:opacity-60 ${statusTone(item).soft}`}>
             {pending ? "Saving..." : snagStatusLabel(item)}
           </button>
         ))}
@@ -105,8 +107,8 @@ export function SnagUploadForm({ id, projectId, kind }: { id: string; projectId:
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="kind" value={kind} />
-      <input name="files" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple className="block w-full text-sm" />
-      <button className="h-10 rounded-full border border-[#e6e1d8] px-4 text-sm">Upload</button>
+      <FileField name="files" accept="image/jpeg,image/png,image/webp,application/pdf" multiple label="Upload photos or documents" />
+      <button className="h-10 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Upload</button>
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
     </form>
   );

@@ -1,39 +1,38 @@
 import nextDynamic from "next/dynamic";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { OverviewBars } from "@/components/overview-bars";
 import { money, shortDate } from "@/lib/format";
 import { loadReports } from "@/lib/reports";
 
 const AttendanceChart = nextDynamic(() => import("@/components/report-charts").then((mod) => mod.AttendanceChart));
+const HoursChart = nextDynamic(() => import("@/components/report-charts").then((mod) => mod.HoursChart));
 const LabourChart = nextDynamic(() => import("@/components/report-charts").then((mod) => mod.LabourChart));
 const MaterialChart = nextDynamic(() => import("@/components/report-charts").then((mod) => mod.MaterialChart));
 const ExpenseChart = nextDynamic(() => import("@/components/report-charts").then((mod) => mod.ExpenseChart));
 
 export const dynamic = "force-dynamic";
 
-const categories = [
-  { href: "#overview", label: "Overview" },
-  { href: "#attendance", label: "Attendance" },
-  { href: "#materials", label: "Materials" },
-  { href: "#expenses", label: "Expenses" },
-  { href: "#finance", label: "Finance" },
-  { href: "#snags", label: "Snags" },
-  { href: "#projects", label: "Projects" },
-];
+const views = [
+  { id: "summary", label: "Summary", blurb: "The totals, and how far the work has moved." },
+  { id: "people", label: "People", blurb: "Attendance, hours, and wages." },
+  { id: "materials", label: "Materials", blurb: "Material movement and equipment." },
+  { id: "money", label: "Money", blurb: "Budget, money received, spending, and expenses." },
+  { id: "site", label: "Site", blurb: "Snags, grouped by status." },
+  { id: "files", label: "Files", blurb: "Download this range, or one saved day." },
+] as const;
+
+type ReportView = (typeof views)[number]["id"];
 
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; project?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; project?: string; view?: string }>;
 }) {
   const filters = await searchParams;
   const data = await loadReports(filters);
   const exportQuery = new URLSearchParams({ from: data.from, to: data.to });
   if (data.projectId) exportQuery.set("project", data.projectId);
   const query = exportQuery.toString();
-  const dayQuery = new URLSearchParams({ from: data.to, to: data.to });
-  if (data.projectId) dayQuery.set("project", data.projectId);
 
   const marks = data.attendance.reduce((sum, row) => sum + row.present + row.absent + row.halfDay + row.sickLeave + row.leave, 0);
   const materialQty = data.materials.reduce((sum, row) => sum + row.quantity, 0);
@@ -46,6 +45,13 @@ export default async function ReportsPage({
   const remaining = Math.max(budget - spent, 0);
   const present = data.attendance.reduce((sum, row) => sum + row.present, 0);
   const absent = data.attendance.reduce((sum, row) => sum + row.absent, 0);
+  const view: ReportView = views.some((item) => item.id === filters.view) ? filters.view as ReportView : "summary";
+  const current = views.find((item) => item.id === view) ?? views[0];
+  function viewHref(id: ReportView) {
+    const next = new URLSearchParams({ from: data.from, to: data.to, view: id });
+    if (data.projectId) next.set("project", data.projectId);
+    return `/reports?${next.toString()}`;
+  }
 
   return (
     <section className="space-y-5">
@@ -56,39 +62,41 @@ export default async function ReportsPage({
           </span>
           <div>
             <h1 className="text-[32px] font-semibold leading-none tracking-[-0.03em]">Reports</h1>
-            <p className="mt-1 text-sm text-[#6f6b64]">Insights and reports from your projects and operations.</p>
+            <p className="mt-1 text-sm text-[#6f6b64]">Choose one area. The dates and project stay with you.</p>
           </div>
         </div>
-        <form action="/reports" className="flex flex-wrap items-center gap-2">
-          <label className="flex h-11 items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-3 text-sm">
-            <span className="sr-only">From</span>
-            <input type="date" name="from" defaultValue={data.from} className="bg-transparent" />
-            <span className="text-[#8a857c]">–</span>
-            <span className="sr-only">To</span>
-            <input type="date" name="to" defaultValue={data.to} className="bg-transparent" />
-          </label>
-          <select name="project" defaultValue={data.projectId} className="h-11 rounded-full border border-[#e6e1d8] bg-white px-3 text-sm">
+        <form action="/reports" className="grid w-full grid-cols-1 gap-2 lg:w-auto lg:grid-cols-[auto_auto_auto] lg:items-center">
+          <input type="hidden" name="view" value={view} />
+          <div className="grid grid-cols-1 gap-2 rounded-[22px] border border-[#e6e1d8] bg-white p-2 sm:grid-cols-2 sm:rounded-full sm:px-3">
+            <label className="min-w-0 text-xs text-[#8a857c]">
+              From
+              <input type="date" name="from" defaultValue={data.from} className="mt-1 h-11 w-full min-w-0 bg-transparent text-sm text-[#1c1c1a]" />
+            </label>
+            <label className="min-w-0 text-xs text-[#8a857c]">
+              To
+              <input type="date" name="to" defaultValue={data.to} className="mt-1 h-11 w-full min-w-0 bg-transparent text-sm text-[#1c1c1a]" />
+            </label>
+          </div>
+          <select name="project" defaultValue={data.projectId} className="h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-sm">
             <option value="">All projects</option>
             {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
-          <button className="h-11 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Update</button>
-          <a className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?${query}`}>
-            <DownloadIcon /> Export report
-          </a>
+          <button className="h-11 w-full rounded-full bg-[#1c1c1a] px-4 text-sm text-white lg:w-auto">Update</button>
         </form>
       </div>
 
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
 
-      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Report categories">
-        {categories.map((item, index) => (
-          <a key={item.href} href={item.href} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm ${index === 0 ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white"}`}>
+      <nav className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" aria-label="Report areas">
+        {views.map((item) => (
+          <a key={item.id} href={viewHref(item.id)} className={`inline-flex h-11 items-center justify-center rounded-full px-3 text-sm ${item.id === view ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white"}`}>
             {item.label}
           </a>
         ))}
       </nav>
+      <p className="text-sm text-[#6f6b64]">{current.blurb}</p>
 
-      {data.signedIn ? (
+      {data.signedIn && view === "summary" ? (
         <>
           <div id="overview" className="grid scroll-mt-24 grid-cols-2 gap-3 xl:grid-cols-4">
             <Metric icon={<PeopleIcon />} tint="bg-[#e7f6ee] text-[#2f7d57]" label="People marked" value={marks === 0 ? "0" : String(marks)} />
@@ -103,8 +111,8 @@ export default async function ReportsPage({
               <Ring percent={progressPct} completed={completed} inProgress={inProgress} pending={pending} />
               <ul className="w-full max-w-sm space-y-3 text-sm">
                 <Legend swatch="#2f7d57" label="Completed" value={String(completed)} />
-                <Legend swatch="#e7d7be" label="In progress" value={String(inProgress)} />
-                <Legend swatch="#d9d4cc" label="Pending" value={String(pending)} />
+                <Legend swatch="#c9896e" label="In progress" value={String(inProgress)} />
+                <Legend swatch="#e6cc7a" label="Pending" value={String(pending)} />
               </ul>
             </div>
             {data.progress.length > 0 ? (
@@ -127,14 +135,20 @@ export default async function ReportsPage({
               </ul>
             ) : null}
           </article>
+        </>
+      ) : null}
 
+      {data.signedIn && view === "money" ? (
           <article id="finance" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="flex items-center gap-2 text-lg font-semibold"><TrendIcon /> Financial overview</h2>
             <div className="mt-4">
               <OverviewBars budget={budget} received={received} spent={spent} remaining={remaining} />
             </div>
           </article>
+      ) : null}
 
+      {data.signedIn && view === "people" ? (
+        <>
           <article id="attendance" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Attendance</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -144,33 +158,99 @@ export default async function ReportsPage({
               <Mini label="Leave" value={String(data.attendance.reduce((sum, row) => sum + row.sickLeave + row.leave, 0))} />
             </div>
             <div className="mt-4">{data.attendance.length > 0 ? <AttendanceChart rows={data.attendance} /> : <Empty>No attendance marks in this range.</Empty>}</div>
+            {data.attendance.length > 0 ? (
+              <Table headers={["Date", "Present", "Absent", "Half day", "Leave"]}>
+                {data.attendance.map((row) => (
+                  <tr key={row.date} className="border-t border-[#f0ece6]">
+                    <td className="py-2 pr-3">{shortDate(row.date)}</td>
+                    <td className="py-2 text-right">{row.present}</td>
+                    <td className="py-2 text-right">{row.absent}</td>
+                    <td className="py-2 text-right">{row.halfDay}</td>
+                    <td className="py-2 text-right">{row.sickLeave + row.leave}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : null}
           </article>
 
           <article id="labour" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
-            <h2 className="text-lg font-semibold">Labour wages</h2>
+            <h2 className="text-lg font-semibold">Labour</h2>
             <div className="mt-4">
-              {data.wagesHidden ? <Empty>Wage totals are hidden for this account.</Empty> : data.labour.length > 0 ? (
-                <>
-                  <p className="mb-3 text-sm text-[#6f6b64]">{money(data.labourTotal ?? 0, data.currency)} in this range.</p>
-                  <LabourChart rows={data.labour} />
-                </>
-              ) : <Empty>No wage totals were saved in this range.</Empty>}
+              {data.hours.length > 0 ? <HoursChart rows={data.hours} /> : <Empty>No hours were saved in this range.</Empty>}
+              {!data.wagesHidden && data.labour.length > 0 ? <div className="mt-4"><LabourChart rows={data.labour} /></div> : null}
             </div>
+            {data.hours.length > 0 || data.labour.length > 0 ? (
+              <Table headers={["Date", "Hours", "Wages"]}>
+                {data.hours.map((row) => (
+                  <tr key={row.date} className="border-t border-[#f0ece6]">
+                    <td className="py-2 pr-3">{shortDate(row.date)}</td>
+                    <td className="py-2 text-right">{row.hours}</td>
+                    <td className="py-2 text-right">{data.wagesHidden ? "—" : money(data.labour.find((item) => item.date === row.date)?.wage ?? 0, data.currency)}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : null}
           </article>
+        </>
+      ) : null}
 
+      {data.signedIn && view === "materials" ? (
+        <>
           <article id="materials" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Materials</h2>
-            <div className="mt-4">
-              {data.materials.length > 0 ? <MaterialChart rows={data.materials} /> : <Empty>No material was issued or returned in this range.</Empty>}
-              <Link href="/materials/consumption" className="mt-3 inline-block text-sm underline-offset-4 hover:underline">Open material use</Link>
-            </div>
+            <div className="mt-4">{data.materials.length > 0 ? <MaterialChart rows={data.materials} /> : <Empty>No material was issued or returned in this range.</Empty>}</div>
+            {data.materials.length > 0 ? (
+              <Table headers={["Project", "Quantity"]}>
+                {data.materials.map((row) => (
+                  <tr key={row.project} className="border-t border-[#f0ece6]">
+                    <td className="py-2 pr-3">{row.project}</td>
+                    <td className="py-2 text-right">{row.quantity}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : null}
           </article>
 
+          <article id="equipment" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+            <h2 className="text-lg font-semibold">Equipment</h2>
+            {data.equipment.length === 0 ? <p className="mt-4 text-sm text-[#8a857c]">No equipment hours or hire cost in this range.</p> : (
+              <Table headers={["Item", "Hours", "Cost"]}>
+                {data.equipment.map((row) => (
+                  <tr key={row.label} className="border-t border-[#f0ece6]">
+                    <td className="py-2 pr-3">
+                      <span className="block">{row.label}</span>
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[#f3efe8]">
+                        <span className="block h-full rounded-full bg-[#3d4f3a]" style={{ width: `${Math.min(100, row.hours)}%` }} />
+                      </span>
+                    </td>
+                    <td className="py-2 text-right">{row.hours}</td>
+                    <td className="py-2 text-right">{money(row.cost, data.currency)}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </article>
+        </>
+      ) : null}
+
+      {data.signedIn && view === "money" ? (
           <article id="expenses" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Expenses</h2>
             <div className="mt-4">{data.expenses.length > 0 ? <ExpenseChart rows={data.expenses} /> : <Empty>No expenses were saved in this range.</Empty>}</div>
+            {data.expenses.length > 0 ? (
+              <Table headers={["Category", "Amount"]}>
+                {data.expenses.map((row) => (
+                  <tr key={row.category} className="border-t border-[#f0ece6]">
+                    <td className="py-2 pr-3 capitalize">{row.category.replaceAll("_", " ")}</td>
+                    <td className="py-2 text-right">{money(row.total, data.currency)}</td>
+                  </tr>
+                ))}
+              </Table>
+            ) : null}
           </article>
+      ) : null}
 
+      {data.signedIn && view === "site" ? (
           <article id="snags" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Snags</h2>
             <div className="mt-4">
@@ -186,7 +266,20 @@ export default async function ReportsPage({
               )}
             </div>
           </article>
+      ) : null}
 
+      {data.signedIn && view === "files" ? (
+        <>
+          <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+            <h2 className="text-lg font-semibold">This range</h2>
+            <p className="mt-1 text-sm text-[#6f6b64]">One file for the dates and project selected above.</p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <a className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1c1c1a] px-4 text-sm text-white" href={`/reports/pdf?${query}`}>
+                <DownloadIcon /> PDF
+              </a>
+              <a className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] px-4 text-sm" href={`/reports/export?${query}`}>CSV</a>
+            </div>
+          </article>
           <article id="recent" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Recent reports</h2>
             {data.daily.length === 0 ? <p className="mt-4 text-sm text-[#8a857c]">No daily reports were filed in this range.</p> : (
@@ -210,16 +303,6 @@ export default async function ReportsPage({
               </ul>
             )}
           </article>
-
-          <article id="quick" className="scroll-mt-24 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
-            <h2 className="text-lg font-semibold">Quick access</h2>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <Quick href={`/reports/pdf?${dayQuery.toString()}`} label="Daily report" icon={<CalendarIcon />} />
-              <Quick href="#labour" label="Labour report" icon={<PeopleIcon />} />
-              <Quick href="#materials" label="Material report" icon={<BoxIcon />} />
-              <Quick href="#expenses" label="Expense report" icon={<WalletIcon />} />
-            </div>
-          </article>
         </>
       ) : null}
     </section>
@@ -234,6 +317,21 @@ function Metric({ icon, tint, label, value }: { icon: ReactNode; tint: string; l
         <span className="block text-xs text-[#8a857c]">{label}</span>
         <span className="mt-0.5 block truncate text-lg font-semibold tracking-[-0.03em]">{value}</span>
       </span>
+    </div>
+  );
+}
+
+function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs tracking-wide text-[#8a857c]">
+            {headers.map((header) => <th key={header} className={`py-2 font-medium ${header === headers[0] ? "" : "text-right"}`}>{header}</th>)}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
     </div>
   );
 }
@@ -266,7 +364,7 @@ function Ring({ percent, completed, inProgress, pending }: { percent: number; co
   const b = a + (inProgress / total) * 360;
   const paint = completed + inProgress + pending === 0
     ? "#efeae2"
-    : `conic-gradient(#2f7d57 0deg ${a}deg, #e7d7be ${a}deg ${b}deg, #d9d4cc ${b}deg 360deg)`;
+    : `conic-gradient(#2f7d57 0deg ${a}deg, #c9896e ${a}deg ${b}deg, #e6cc7a ${b}deg 360deg)`;
   return (
     <div className="grid h-44 w-44 shrink-0 place-items-center rounded-full" style={{ background: paint }}>
       <div className="grid h-28 w-28 place-items-center rounded-full bg-white text-center">
@@ -276,15 +374,6 @@ function Ring({ percent, completed, inProgress, pending }: { percent: number; co
         </div>
       </div>
     </div>
-  );
-}
-
-function Quick({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
-  return (
-    <a href={href} className="grid min-h-28 place-items-center gap-2 rounded-2xl bg-[#f6f1e8] px-4 py-5 text-center text-sm font-medium">
-      <span className="text-[#3d4f3a]">{icon}</span>
-      {label}
-    </a>
   );
 }
 
@@ -347,11 +436,3 @@ function CardIcon() {
   );
 }
 
-function CalendarIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="4" y="5" width="16" height="15" rx="2" />
-      <path d="M8 3v4M16 3v4M4 10h16" strokeLinecap="round" />
-    </svg>
-  );
-}

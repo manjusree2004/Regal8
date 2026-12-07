@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { deliverPushes } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -11,8 +12,7 @@ async function gate() {
   if (!session.signedIn) return { session, supabase: null, userId: null, error: "Sign in is required. Nothing was saved." };
   if (session.role === "client_rep") return { session, supabase: null, userId: null, error: "This account cannot change payment requests." };
   const supabase = await createClient();
-  const user = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  return { session, supabase, userId: user.data.user?.id ?? null, error: supabase ? null : "Supabase is not connected." };
+  return { session, supabase, userId: session.userId, error: supabase ? null : "Supabase is not connected." };
 }
 
 function amountOf(formData: FormData, name: string) {
@@ -58,6 +58,8 @@ export async function createPaymentRequest(formData: FormData) {
     if (attached.error) return { error: `The request was saved, but the document was not linked: ${attached.error.message}` };
   }
   revalidatePath("/finance/payments");
+  revalidatePath("/finance");
+  await deliverPushes();
   redirect(`/finance/payments/${data.id}`);
 }
 
@@ -76,6 +78,8 @@ export async function decidePaymentRequest(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance/payments");
+  revalidatePath("/finance");
+  await deliverPushes();
   return { error: null };
 }
 
@@ -125,6 +129,7 @@ export async function savePaymentProof(formData: FormData) {
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
   revalidatePath("/reports");
+  await deliverPushes();
   return { error: null };
 }
 
@@ -138,6 +143,7 @@ export async function confirmPayment(formData: FormData) {
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
   revalidatePath("/reports");
+  await deliverPushes();
   return { error: null };
 }
 

@@ -1,5 +1,10 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
+import { adjustMaterial, issueMaterial, receiveMaterial, recordLoss, returnMaterial } from "@/app/actions/materials";
+import { AdminDelete } from "@/components/admin-delete";
+import { MaterialProjects } from "@/components/material-projects";
+import { MovementForm } from "@/components/movement-form";
+import { ActionMenu, ModuleBar } from "@/components/module-nav";
+import { DataTable } from "@/components/studio-table";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { money, qty } from "@/lib/format";
 
@@ -8,11 +13,16 @@ export const dynamic = "force-dynamic";
 export default async function MaterialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; stock?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; stock?: string; record?: string; project?: string }>;
 }) {
   const filters = await searchParams;
+  const record = ["receive", "issue", "return", "loss", "adjust"].includes(filters.record ?? "") ? filters.record! : "";
   const data = await loadMaterialCentre(filters);
   const { access } = data;
+  const choices = data.catalog.map((item) => ({
+    id: item.id,
+    label: `${item.name} · ${qty(item.available_qty)} ${unitLabel(item.unit)} on hand`,
+  }));
 
   if (!access.session.configured) return <Blocked title="Materials" body="Supabase is not connected. Stock will appear here after the database is connected." />;
   if (!access.session.signedIn) return <Blocked title="Materials" body="Sign in to open studio stock." />;
@@ -23,106 +33,115 @@ export default async function MaterialsPage({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Materials</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            Studio stock, receipts, issues, returns, and losses. Prices stay hidden unless this account can see them.
-          </p>
+      <ModuleBar title="Materials" note="Add a material once. When it arrives, receive stock into that material. Issue, return, and waste stay under More.">
+        {access.admin ? (
+          <Link href="/materials/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
+            Add material
+          </Link>
+        ) : null}
+        {access.record ? (
+          <Link href="/materials?record=receive" className="inline-flex h-11 items-center rounded-full bg-[#2f7d57] px-4 text-sm text-white">
+            Receive stock
+          </Link>
+        ) : null}
+        {access.record ? (
+          <ActionMenu
+            label="More"
+            items={[
+              { href: "/materials?record=issue", label: "Issue to a project" },
+              { href: "/materials?record=return", label: "Return from a project" },
+              { href: "/materials?record=loss", label: "Damage or waste" },
+              ...(access.admin ? [{ href: "/materials?record=adjust", label: "Adjust stock" }] : []),
+              { href: "/materials/suppliers", label: "Suppliers" },
+              { href: "/materials/consumption", label: "Project use" },
+            ]}
+          />
+        ) : null}
+      </ModuleBar>
+      {record && access.record ? (
+        <div id="record-form">
+          {record === "receive" ? (
+            <MovementForm title="Receive stock" description="Choose a material that is already in the list, then enter how much arrived." action={receiveMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} />
+          ) : null}
+          {record === "issue" ? (
+            <MovementForm title="Issue to a project" description="Choose the material and the project, then enter how much left the store." action={issueMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
+          ) : null}
+          {record === "return" ? (
+            <MovementForm title="Return from a project" description="Choose the material coming back and the project it left." action={returnMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
+          ) : null}
+          {record === "loss" ? (
+            <MovementForm title="Damage or waste" description="Choose the material and say whether it was damaged or wasted." action={recordLoss} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} showProject showKind />
+          ) : null}
+          {record === "adjust" && access.admin ? (
+            <MovementForm title="Adjust stock" description="Choose the material and correct the quantity. Use a minus to reduce it." action={adjustMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} allowNegative />
+          ) : null}
+          {record === "adjust" && !access.admin ? <p className="text-sm text-[#6f6b64]">Only an admin can adjust stock.</p> : null}
         </div>
-        {access.admin ? <Link href="/materials/new" className="rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">Add material</Link> : null}
-      </div>
+      ) : null}
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <MaterialProjects />
+
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Stat label="Materials" value={String(data.items.length)} />
         <Stat label="Low stock" value={String(data.lowCount)} href="/materials?stock=low" />
         <Stat label="Categories" value={data.categories.length === 0 ? "None yet" : String(data.categories.length)} />
         {access.money ? <Stat label="Stock value" value={priced ? money(stockValue) : "No priced stock"} /> : <Stat label="Stock value" value="Hidden" />}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        <Chip href="/materials" current={!filters.category && filters.stock !== "low"}>All</Chip>
-        <Chip href="/materials?stock=low" current={filters.stock === "low"}>Low</Chip>
-        {data.categories.map((category) => (
-          <Chip key={category} href={`/materials?category=${encodeURIComponent(category)}`} current={filters.category === category}>{category}</Chip>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2 text-sm">
-        {access.record ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/receive">Receive</Link> : null}
-        {access.record ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/issue">Issue</Link> : null}
-        {access.record ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/return">Return</Link> : null}
-        {access.record ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/loss">Damage or waste</Link> : null}
-        {access.admin ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/adjust">Adjust</Link> : null}
-        {access.suppliers ? <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/suppliers">Suppliers</Link> : null}
-        <Link className="rounded-full border border-[#e6e1d8] bg-white px-4 py-2" href="/materials/consumption">Project use</Link>
-      </div>
-
-      <form action="/materials" className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-4 sm:grid-cols-[1fr_auto]">
+      <form action="/materials" className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto] lg:items-end">
+        {record ? <input type="hidden" name="record" value={record} /> : null}
         <label className="text-sm text-[#6f6b64]">
-          Search
-          <input name="q" defaultValue={filters.q ?? ""} placeholder="Name, code, location" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
+          Category
+          <select name="category" defaultValue={filters.category ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+            <option value="">All categories</option>
+            {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
         </label>
-        <button className="h-12 self-end rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Search</button>
+        <label className="text-sm text-[#6f6b64]">
+          Stock
+          <select name="stock" defaultValue={filters.stock === "low" ? "low" : ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+            <option value="">All stock</option>
+            <option value="low">Low stock</option>
+          </select>
+        </label>
+        <label className="text-sm text-[#6f6b64] sm:col-span-2 lg:col-span-1">
+          Search
+          <input name="q" defaultValue={filters.q ?? ""} placeholder="Name, code, location" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
+        </label>
+        <button className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Search</button>
       </form>
 
-      {data.items.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-12 text-sm text-[#8a857c]">
-          {data.error ? "Materials could not be read." : "No materials match. Add one when you are ready to track stock."}
-        </p>
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {data.items.map((item) => {
-            const level = item.minimum_qty > 0 ? Math.min(item.available_qty / (item.minimum_qty * 2), 1) : item.available_qty > 0 ? 1 : 0;
-            return (
-              <li key={item.id}>
-                <Link href={`/materials/${item.id}`} className="block rounded-[22px] border border-[#e6e1d8] bg-white p-5 hover:border-[#d9d3c8]">
-                  <span className="flex items-start justify-between gap-3">
-                    <span>
-                      <span className="text-xs tracking-[0.14em] text-[#8a857c]">{item.code}</span>
-                      <span className="mt-1 block text-lg font-semibold">{item.name}</span>
-                    </span>
-                    {isLowStock(item) ? <span className="rounded-full bg-[#f6e8e4] px-3 py-1 text-xs text-[#8a4032]">Low</span> : <span className="rounded-full bg-[#e7f2ec] px-3 py-1 text-xs text-[#2f7d57]">In stock</span>}
-                  </span>
-                  <span className="mt-4 block h-2 overflow-hidden rounded-full bg-[#f3f0ea]">
-                    <span className="block h-full rounded-full bg-[#a68456]" style={{ width: `${Math.max(level * 100, item.available_qty > 0 ? 8 : 0)}%` }} />
-                  </span>
-                  <span className="mt-3 block text-sm text-[#6f6b64]">
-                    {qty(item.available_qty)} {unitLabel(item.unit)} on hand · minimum {qty(item.minimum_qty)}
-                  </span>
-                  <span className="mt-1 block text-sm text-[#8a857c]">
-                    {item.category || "No category"}
-                    {item.storage_location ? ` · ${item.storage_location}` : ""}
-                    {item.unit_cost !== null ? ` · ${money(item.unit_cost)} each` : ""}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <DataTable
+        columns={["Material", "Category", "Location", "On hand", "Status", ...(access.money ? ["Value"] : []), ...(access.admin ? ["Delete"] : [])]}
+        empty={data.error ? "Materials could not be read." : "No materials match. Add one, then receive stock into it."}
+        rows={data.items.map((item) => ({
+          key: item.id,
+          href: `/materials/${item.id}`,
+          cells: [
+            item.name,
+            item.category || "—",
+            item.storage_location || "—",
+            `${qty(item.available_qty)} ${unitLabel(item.unit)}`,
+            isLowStock(item) ? <span className="text-[#8a4032]">Low</span> : <span className="text-[#2f7d57]">In stock</span>,
+            ...(access.money ? [item.unit_cost === null ? "—" : money(item.available_qty * item.unit_cost)] : []),
+            ...(access.admin ? [<AdminDelete key="delete" id={item.id} kind="material" name={item.name} />] : []),
+          ],
+        }))}
+      />
     </section>
   );
 }
 
 function Stat({ label, value, href }: { label: string; value: string; href?: string }) {
-  const className = "rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-4";
+  const className = "rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3";
   const body = (
     <>
-      <span className="block text-sm text-[#8a857c]">{label}</span>
-      <span className="mt-1 block text-xl font-semibold">{value}</span>
+      <span className="block text-xs text-[#8a857c]">{label}</span>
+      <span className="mt-1 block text-lg font-semibold">{value}</span>
     </>
   );
   return href ? <Link href={href} className={className}>{body}</Link> : <div className={className}>{body}</div>;
-}
-
-function Chip({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
-  return (
-    <Link href={href} className={`shrink-0 rounded-full px-4 py-2 text-sm ${current ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#6f6b64]"}`}>
-      {children}
-    </Link>
-  );
 }
 
 function Blocked({ title, body }: { title: string; body: string }) {

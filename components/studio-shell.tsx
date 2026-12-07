@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { markNoticeRead } from "@/app/actions/notices";
 import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
+import { PhoneApp } from "@/components/phone-app";
 import { Sidebar } from "@/components/sidebar";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -13,6 +15,46 @@ export type ShellNotice = {
   body: string | null;
   link?: string | null;
 };
+
+let noticeAudio: AudioContext | null = null;
+
+function unlockNoticeSound() {
+  const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return;
+  noticeAudio = noticeAudio ?? new Ctx();
+  void noticeAudio.resume();
+}
+
+function playNoticeSound() {
+  if (document.visibilityState !== "visible") return;
+  navigator.vibrate?.([180, 80, 180]);
+  if (!noticeAudio || noticeAudio.state !== "running") return;
+  const now = noticeAudio.currentTime;
+  [880, 1175].forEach((frequency, index) => {
+    const tone = noticeAudio!.createOscillator();
+    const level = noticeAudio!.createGain();
+    tone.type = "sine";
+    tone.frequency.value = frequency;
+    const start = now + index * 0.12;
+    level.gain.setValueAtTime(0.0001, start);
+    level.gain.exponentialRampToValueAtTime(0.07, start + 0.02);
+    level.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+    tone.connect(level);
+    level.connect(noticeAudio!.destination);
+    tone.start(start);
+    tone.stop(start + 0.18);
+  });
+}
+
+function noticeHref(link: string) {
+  if (link.startsWith("/") && !link.startsWith("//")) return link;
+  try {
+    const url = new URL(link);
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return `/${link.replace(/^\/+/, "")}`;
+  }
+}
 
 function HistoryArrows() {
   return (
@@ -46,6 +88,7 @@ export function StudioShell({
   roleLabel,
   initials,
   signedIn,
+  userId,
   notices,
   children,
 }: {
@@ -53,20 +96,24 @@ export function StudioShell({
   roleLabel: string;
   initials: string;
   signedIn?: boolean;
+  userId?: string | null;
   notices: ShellNotice[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   const [moving, setMoving] = useState(false);
   const [open, setOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [items, setItems] = useState(notices);
+  const [toast, setToast] = useState<ShellNotice | null>(null);
   const [today, setToday] = useState("");
+  const seen = useRef(new Set(notices.map((notice) => notice.id)));
   const alertsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMoving(false);
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
@@ -93,23 +140,73 @@ export function StudioShell({
   }, []);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !userId) return;
     const supabase = createBrowserSupabase();
     if (!supabase) return;
     let active = true;
-    void supabase
-      .from("notifications")
-      .select("id, title, body, link")
-      .is("read_at", null)
-      .order("created_at", { ascending: false })
-      .limit(12)
-      .then(({ data }) => {
-        if (active && data) setItems(data);
-      });
+    let chain: Promise<void> = Promise.resolve();
+
+    function load(announce: boolean) {
+      chain = chain.then(async () => {
+        if (!active || !userId) return;
+        const { data } = await supabase!
+          .from("notifications")
+          .select("id, title, body, link")
+          .eq("user_id", userId)
+          .is("read_at", null)
+          .order("created_at", { ascending: false })
+          .limit(12);
+        if (!active || !data) return;
+        const fresh = data.find((notice) => !seen.current.has(notice.id));
+        for (const notice of data) seen.current.add(notice.id);
+        setItems(data);
+        if (announce && fresh) {
+          setToast(fresh);
+          window.setTimeout(() => setToast((current) => (current?.id === fresh.id ? null : current)), 6000);
+        }
+      }).catch(() => undefined);
+    }
+
+    load(false);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") load(true);
+    }, 20000);
+    const onFocus = () => load(true);
+    document.addEventListener("visibilitychange", onFocus);
+    const onPush = (event: MessageEvent) => {
+      if (event.data?.type === "REGAL_NOTICE") load(true);
+    };
+    navigator.serviceWorker?.addEventListener("message", onPush);
+
+    const channel = supabase
+      .channel(`notices-${userId || "self"}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: userId ? `user_id=eq.${userId}` : undefined },
+        () => {
+          load(true);
+        },
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onFocus);
+      navigator.serviceWorker?.removeEventListener("message", onPush);
+      void supabase.removeChannel(channel);
     };
-  }, [signedIn]);
+  }, [signedIn, userId]);
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockNoticeSound);
+    return () => window.removeEventListener("pointerdown", unlockNoticeSound);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    playNoticeSound();
+  }, [toast]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -120,14 +217,14 @@ export function StudioShell({
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f3f0ea] text-[#1c1c1a]">
-      {moving ? <div className="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-[#2f7d57]" /> : null}
+    <div className="min-h-screen bg-transparent text-[#1c1c1a]">
+      {moving ? <div className="route-bar fixed inset-x-0 top-0 z-50" /> : null}
       <Sidebar
         name={name}
         roleLabel={roleLabel}
         initials={initials}
         signedIn={signedIn}
-        className="fixed inset-y-0 left-0 z-30 hidden lg:flex print:hidden"
+        className="fixed bottom-3 left-3 top-3 z-30 hidden overflow-hidden rounded-[28px] shadow-[0_20px_60px_rgba(28,28,26,0.18)] lg:flex print:hidden"
       />
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -141,14 +238,15 @@ export function StudioShell({
             roleLabel={roleLabel}
             initials={initials}
             signedIn={signedIn}
-            className="relative z-10 h-full w-[260px] shadow-xl"
+            className="nav-drawer relative z-10 h-full w-[260px] shadow-xl"
             onNavigate={() => setOpen(false)}
           />
         </div>
       ) : null}
 
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex items-center gap-3 bg-[#f3f0ea]/95 px-4 py-4 backdrop-blur print:hidden md:px-8">
+      <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
+        <div className="sticky top-0 z-20 bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
+        <header className="studio-bar flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
@@ -166,7 +264,7 @@ export function StudioShell({
             <input
               id="studio-search"
               name="q"
-              className="h-12 w-full rounded-full border border-[#e6e1d8] bg-white pl-11 pr-4 text-[15px] outline-none placeholder:text-[#a39e95] focus:border-[#1c1c1a]"
+              className="h-12 w-full rounded-full border border-[#e6e1d8] bg-white pl-11 pr-4 text-[15px] outline-none placeholder:text-[#a39e95] focus:border-[#c4a574]"
               placeholder="Search projects, tasks, people..."
             />
             <button type="submit" className="sr-only">
@@ -175,12 +273,17 @@ export function StudioShell({
           </form>
           <div className="relative" ref={alertsRef}>
             <button
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
+              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
               aria-label="Notifications"
               aria-expanded={alertsOpen}
               onClick={() => setAlertsOpen((value) => !value)}
             >
               <BellIcon className="h-5 w-5" />
+              {items.length > 0 ? (
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#8a4032] px-1 text-[11px] font-medium text-white">
+                  {items.length > 9 ? "9+" : items.length}
+                </span>
+              ) : null}
             </button>
             {alertsOpen ? (
               <div className="absolute right-0 top-14 z-30 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
@@ -199,7 +302,15 @@ export function StudioShell({
                     {items.map((notice) => (
                       <li key={notice.id} className="border-t border-[#f0ece6] pt-3 text-sm">
                         {notice.link ? (
-                          <Link href={notice.link} className="font-medium underline-offset-4 hover:underline" onClick={() => setAlertsOpen(false)}>
+                          <Link
+                            href={noticeHref(notice.link)}
+                            className="font-medium underline-offset-4 hover:underline"
+                            onClick={() => {
+                              setAlertsOpen(false);
+                              setItems((current) => current.filter((item) => item.id !== notice.id));
+                              void markNoticeRead(notice.id);
+                            }}
+                          >
                             {notice.title}
                           </Link>
                         ) : (
@@ -215,8 +326,25 @@ export function StudioShell({
           </div>
           <p className="hidden shrink-0 text-sm text-[#6f6b64] sm:block">{today}</p>
         </header>
-        <main className="px-4 pb-10 md:px-8">{children}</main>
+        </div>
+        <main className="px-4 pb-28 pt-4 md:px-8 md:pb-10">
+          <div key={`${pathname}?${search}`} className="page-rise">
+            {children}
+          </div>
+        </main>
       </div>
+      {toast ? (
+        <div className="fixed inset-x-3 bottom-24 z-40 rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 shadow-lg md:left-auto md:right-6 md:w-80">
+          <p className="text-sm font-medium">{toast.title}</p>
+          {toast.body ? <p className="mt-1 text-sm text-[#6f6b64]">{toast.body}</p> : null}
+          {toast.link ? (
+            <Link href={noticeHref(toast.link)} className="mt-2 inline-block text-sm underline-offset-4 hover:underline" onClick={() => setToast(null)}>
+              Open
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {signedIn ? <PhoneApp /> : null}
     </div>
   );
 }

@@ -1,9 +1,12 @@
 import Link from "next/link";
-import { loadProjectSnags, snagStatusLabel } from "@/lib/snags";
+import { AdminDelete } from "@/components/admin-delete";
+import { StatusPill } from "@/components/status-mark";
+import { loadProjectSnags } from "@/lib/snags";
+import { statusTone } from "@/lib/status-tone";
 
 const openStatuses = new Set(["reported", "assigned", "in_progress", "rectification_submitted", "under_review", "rework_required"]);
 
-export async function SnagBoard({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+export async function SnagBoard({ projectId, canManage, canDelete = false }: { projectId: string; canManage: boolean; canDelete?: boolean }) {
   const data = await loadProjectSnags(projectId);
   if (data.missing) {
     return (
@@ -37,12 +40,12 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
       {data.error ? <p className="text-sm text-[#8a4032]">{data.error}</p> : null}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         <Count label="Total" value={counts.total} />
-        <Count label="Open" value={counts.open} />
-        <Count label="In progress" value={counts.progress} />
-        <Count label="Review" value={counts.review} />
-        <Count label="Rework" value={counts.rework} />
-        <Count label="Resolved" value={counts.resolved} />
-        <Count label="Overdue" value={counts.overdue} />
+        <Count label="Open" value={counts.open} status="reported" />
+        <Count label="In progress" value={counts.progress} status="in_progress" />
+        <Count label="Review" value={counts.review} status="under_review" />
+        <Count label="Rework" value={counts.rework} status="rework_required" />
+        <Count label="Resolved" value={counts.resolved} status="resolved" />
+        <Count label="Overdue" value={counts.overdue} status="delayed" />
       </div>
       {data.snags.length === 0 ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#8a857c]">No snags are saved on this project. A completed project stays completed when a snag is added later.</p>
@@ -52,12 +55,17 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
             <li key={snag.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
                 <Link href={`/projects/${projectId}/snags/${snag.id}`} className="font-medium underline-offset-4 hover:underline">{snag.title}</Link>
-                <p className="mt-1 text-sm capitalize text-[#6f6b64]">
-                  {snag.code} · {snagStatusLabel(snag.status)} · {snag.priority}
-                  {snag.location ? ` · ${snag.location}` : ""}
-                  {snag.target_date ? ` · Due ${snag.target_date}` : ""}
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#6f6b64]">
+                  <span>{snag.code}</span>
+                  <StatusPill status={snag.status} />
+                  <span>
+                    {snag.priority}
+                    {snag.location ? ` · ${snag.location}` : ""}
+                    {snag.target_date ? ` · Due ${snag.target_date}` : ""}
+                  </span>
                 </p>
               </div>
+              {canDelete ? <AdminDelete id={snag.id} kind="snag" name={snag.title} /> : null}
             </li>
           ))}
         </ul>
@@ -66,9 +74,13 @@ export async function SnagBoard({ projectId, canManage }: { projectId: string; c
   );
 }
 
-function Count({ label, value }: { label: string; value: number }) {
+function Count({ label, value, status }: { label: string; value: number; status?: string }) {
+  const tone = status ? statusTone(status) : null;
   return (
-    <div className="rounded-2xl border border-[#e6e1d8] bg-white px-3 py-2">
+    <div
+      className="rounded-2xl border border-[#e6e1d8] bg-white px-3 py-2"
+      style={tone ? { boxShadow: `inset 0 3px 0 ${tone.hex}` } : undefined}
+    >
       <p className="text-[11px] text-[#8a857c]">{label}</p>
       <p className="text-lg font-semibold">{value}</p>
     </div>

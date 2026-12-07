@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { updateTask } from "@/app/actions/records";
+import { AdminDelete } from "@/components/admin-delete";
+import { StatusChip, StatusPill } from "@/components/status-mark";
+import { TaskStatusForm } from "@/components/task-status-form";
+import { ProjectStacks } from "@/components/project-stacks";
+import { DataTable } from "@/components/studio-table";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -12,13 +16,6 @@ const filters = [
   { id: "delayed", label: "Delayed" },
   { id: "completed", label: "Completed" },
 ] as const;
-
-const statusLabel: Record<string, string> = {
-  pending: "Pending",
-  in_progress: "In progress",
-  delayed: "Delayed",
-  completed: "Completed",
-};
 
 export default async function TasksPage({
   searchParams,
@@ -61,6 +58,7 @@ export default async function TasksPage({
     return text ? `/tasks?${text}` : "/tasks";
   };
   const canManage = session.role === "admin" || session.role === "supervisor";
+  const canDelete = session.role === "admin";
 
   return (
     <section className="space-y-5">
@@ -68,7 +66,7 @@ export default async function TasksPage({
         <div>
           <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Tasks</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            Work across the projects you can open. A task always belongs to one project.
+            Projects are listed first. Open a project to see the tasks assigned to it.
           </p>
         </div>
         {canManage ? (
@@ -83,15 +81,14 @@ export default async function TasksPage({
           const scoped = tasks.filter((task) => (!project || task.project_id === project) && (!assignee || task.assignee_id === assignee));
           const count = item.id === "all" ? scoped.length : scoped.filter((task) => task.status === item.id).length;
           return (
-            <Link
+            <StatusChip
               key={item.id}
               href={queryFor(item.id)}
-              className={`rounded-full px-4 py-2 text-sm ${
-                selected === item.id ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#6f6b64]"
-              }`}
-            >
-              {item.label} ({count})
-            </Link>
+              status={item.id}
+              label={item.label}
+              count={count}
+              active={selected === item.id}
+            />
           );
         })}
       </div>
@@ -120,44 +117,40 @@ export default async function TasksPage({
       </form>
 
       {error ? <p className="text-sm text-[#8a4032]">{error.message}</p> : null}
-      {visible.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-6 py-16 text-center text-sm text-[#8a857c]">
-          {tasks.length === 0 ? "No tasks have been created. Add one on a project, or use New task." : "No tasks match this status."}
-        </p>
-      ) : (
-        <ul className="divide-y divide-[#f0ece6] rounded-[22px] border border-[#e6e1d8] bg-white px-5">
-          {visible.map((task) => {
-            const project = task.projects as { name?: string } | { name?: string }[] | null;
-            const projectName = Array.isArray(project) ? project[0]?.name : project?.name;
-            return (
-              <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div>
-                  <Link href={`/tasks/${task.id}`} className="font-medium underline-offset-4 hover:underline">{task.title}</Link>
-                  <p className="mt-1 text-sm text-[#6f6b64]">
-                    <Link href={`/projects/${task.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">{projectName || "Project"}</Link>
-                    {" · "}
-                    {statusLabel[task.status] ?? task.status}
-                    {` · ${task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned"}`}
-                    {task.deadline ? ` · Due ${task.deadline}` : ""}
-                  </p>
-                </div>
-                {canManage ? (
-                  <form action={updateTask} className="flex items-center gap-2">
-                    <input type="hidden" name="taskId" value={task.id} />
-                    <select name="status" defaultValue={task.status} className="h-10 rounded-xl border border-[#e6e1d8] bg-white px-2 text-sm">
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In progress</option>
-                      <option value="delayed">Delayed</option>
-                      <option value="completed">Completed</option>
-                    </select>
-                    <button className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm">Update</button>
-                  </form>
-                ) : null}
-              </li>
-            );
+      <ProjectStacks
+        initialOpen={project || null}
+        empty="No projects yet. Create a project before assigning tasks."
+        groups={(projectResult.data ?? [])
+          .filter((item) => !project || item.id === project)
+          .map((item) => {
+            const history = visible.filter((task) => task.project_id === item.id);
+            return {
+              id: item.id,
+              name: item.code ? `${item.code} · ${item.name}` : item.name,
+              count: history.length,
+              note: `${history.length} ${history.length === 1 ? "task" : "tasks"}`,
+              href: `/projects/${item.id}?tab=tasks`,
+              panel: (
+                <DataTable
+                  columns={["Task", "Status", "Assigned", "Due", ...(canManage ? ["Update"] : []), ...(canDelete ? ["Delete"] : [])]}
+                  empty={tasks.some((task) => task.project_id === item.id) ? "No tasks match this filter." : "No tasks are assigned to this project yet."}
+                  rows={history.map((task) => ({
+                    key: task.id,
+                    href: `/tasks/${task.id}`,
+                    cells: [
+                      task.title,
+                      <StatusPill key="status" status={task.status} />,
+                      task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned",
+                      task.deadline || "—",
+                      ...(canManage ? [<TaskStatusForm key="update" taskId={task.id} status={task.status} />] : []),
+                      ...(canDelete ? [<AdminDelete key="delete" id={task.id} kind="task" name={task.title} />] : []),
+                    ],
+                  }))}
+                />
+              ),
+            };
           })}
-        </ul>
-      )}
+      />
     </section>
   );
 }

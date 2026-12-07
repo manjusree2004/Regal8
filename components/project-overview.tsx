@@ -2,28 +2,24 @@
 
 import { useState } from "react";
 import { PinIcon } from "@/components/icons";
+import { StatusPill } from "@/components/status-mark";
 import type { DashboardProject } from "@/lib/dashboard";
+import { statusTone } from "@/lib/status-tone";
 
 const tabs = ["Active", "Planning", "Completed"] as const;
-
-const pills: Record<DashboardProject["status"], string> = {
-  active: "bg-[#e7f6ee] text-[#2f7d57]",
-  planning: "bg-[#f3ead7] text-[#8a6232]",
-  on_hold: "bg-[#f3ead7] text-[#8a6232]",
-  completed: "bg-[#eceae4] text-[#4d4a45]",
-  archived: "bg-[#eceae4] text-[#4d4a45]",
-};
-
-const labels: Record<DashboardProject["status"], string> = {
-  active: "Active",
-  planning: "Planning",
-  on_hold: "On hold",
-  completed: "Completed",
-  archived: "Archived",
+const tabStatus: Record<(typeof tabs)[number], string> = {
+  Active: "active",
+  Planning: "planning",
+  Completed: "completed",
 };
 
 export function ProjectOverview({ projects }: { projects: DashboardProject[] }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Active");
+  const opening = projects.some((project) => project.status === "active" || project.status === "on_hold")
+    ? "Active"
+    : projects.some((project) => project.status === "planning")
+      ? "Planning"
+      : "Completed";
+  const [tab, setTab] = useState<(typeof tabs)[number]>(opening);
   const visible = projects.filter((project) => {
     if (tab === "Active") return project.status === "active" || project.status === "on_hold";
     if (tab === "Planning") return project.status === "planning";
@@ -39,7 +35,7 @@ export function ProjectOverview({ projects }: { projects: DashboardProject[] }) 
             <button
               key={item}
               onClick={() => setTab(item)}
-              className={`rounded-full px-3 py-1.5 ${item === tab ? "bg-[#1c1c1a] text-white" : "text-[#6f6b64]"}`}
+              className={`rounded-full px-3 py-1.5 ${item === tab ? statusTone(tabStatus[item]).solid : "text-[#6f6b64]"}`}
             >
               {item}
             </button>
@@ -73,9 +69,7 @@ export function ProjectOverview({ projects }: { projects: DashboardProject[] }) 
                   {project.progress === null ? "—" : `${project.progress}%`}
                 </span>
               </span>
-              <span className={`rounded-full px-3 py-1 text-xs ${pills[project.status]}`}>
-                {labels[project.status]}
-              </span>
+              <StatusPill status={project.status} />
             </li>
           ))}
         </ul>

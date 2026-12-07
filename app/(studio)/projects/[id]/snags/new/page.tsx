@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createSnag } from "@/app/actions/snags";
+import { FileField } from "@/components/file-field";
 import { Field, RecordForm } from "@/components/record-form";
 import { snagCategories } from "@/lib/snags";
 import { createClient } from "@/lib/supabase/server";
@@ -61,10 +62,7 @@ export default async function NewSnagPage({ params }: { params: Promise<{ id: st
           </label>
           <Field label="Target completion" name="targetDate" type="date" />
           <Field label="Remarks" name="remarks" />
-          <label className="block text-sm text-[#6f6b64]">
-            Reference photos or documents
-            <input name="files" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple className="mt-2 block w-full text-sm" />
-          </label>
+          <FileField name="files" accept="image/jpeg,image/png,image/webp,application/pdf" multiple label="Upload reference photos or documents" />
         </RecordForm>
       </div>
     </div>

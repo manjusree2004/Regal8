@@ -11,6 +11,7 @@ export default function AcceptInvitePage() {
   const [message, setMessage] = useState("Checking the invitation link...");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     const supabase = createBrowserSupabase();
@@ -71,7 +72,16 @@ export default function AcceptInvitePage() {
         <p className="text-[11px] tracking-[0.22em] text-[#8a857c]">REGAL 8</p>
         <h1 className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">Accept invitation</h1>
         <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{message}</p>
-        {ready ? (
+        {saved ? (
+          <div className="mt-6 space-y-4 text-sm leading-6 text-[#6f6b64]">
+            <p>The password is saved. Sign in, then add REGAL 8 to the home screen if you want the icon.</p>
+            <p>On Android, use the browser menu and choose Install app. On iPhone, open this address in Safari, tap Share, then Add to Home Screen. The site itself works in Chrome, Safari, and other browsers.</p>
+            <button type="button" className="h-11 w-full rounded-full bg-[#1c1c1a] text-sm text-white" onClick={() => router.push("/")}>
+              Continue
+            </button>
+          </div>
+        ) : null}
+        {ready && !saved ? (
           <form
             className="mt-6 space-y-4"
             action={async (formData) => {
@@ -98,6 +108,14 @@ export default function AcceptInvitePage() {
               if (accepted?.error) {
                 setPending(false);
                 setError(accepted.error);
+                return;
+              }
+              const iphone = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+              const nav = navigator as Navigator & { standalone?: boolean };
+              const installed = window.matchMedia("(display-mode: standalone)").matches || Boolean(nav.standalone);
+              if (iphone && !installed) {
+                setSaved(true);
+                setPending(false);
                 return;
               }
               router.push("/");

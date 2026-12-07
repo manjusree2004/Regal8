@@ -8,8 +8,8 @@ export default function LoginPage() {
   const [pending, setPending] = useState(false);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f3f0ea] px-4">
-      <section className="w-full max-w-md rounded-[28px] border border-[#e6e1d8] bg-white p-8">
+    <main className="grid min-h-screen place-items-center bg-transparent px-4">
+      <section className="page-rise w-full max-w-md rounded-[28px] border border-white/80 bg-white/90 p-8 shadow-[0_24px_70px_rgba(28,28,26,0.08)] backdrop-blur">
         <p className="text-[11px] tracking-[0.22em] text-[#8a857c]">REGAL 8</p>
         <h1 className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">Sign in</h1>
         <p className="mt-2 text-sm leading-6 text-[#6f6b64]">
@@ -19,9 +19,17 @@ export default function LoginPage() {
           className="mt-6 space-y-4"
           action={async (formData) => {
             setPending(true);
-            const result = await signIn(formData);
-            setPending(false);
-            setError(result?.error ?? null);
+            setError(null);
+            try {
+              const result = await signIn(formData);
+              setError(result?.error ?? null);
+            } catch (error) {
+              const digest = typeof error === "object" && error && "digest" in error ? String(error.digest) : "";
+              if (digest.startsWith("NEXT_REDIRECT")) throw error;
+              setError("Sign-in did not complete. Stay on this page and try again.");
+            } finally {
+              setPending(false);
+            }
           }}
         >
           <label className="block text-sm text-[#6f6b64]">

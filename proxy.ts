@@ -29,7 +29,9 @@ export async function proxy(request: NextRequest) {
   if (!url || !anonKey || url.includes("YOUR-PROJECT") || anonKey.includes("your-anon")) return response;
   if (sessionStillValid(request)) return response;
 
+  const secure = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https" || request.nextUrl.protocol === "https:";
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: { path: "/", sameSite: "lax", secure },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -47,5 +49,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

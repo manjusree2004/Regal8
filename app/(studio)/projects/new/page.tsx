@@ -21,6 +21,7 @@ export default function NewProjectPage() {
       </label>
       <Field label="Custom configuration, if needed" name="buildingCustom" />
       <Field label="Expected completion" name="deadline" type="date" />
+      <Field label="Budget (AED), if known" name="budget" type="number" step="0.01" />
       <label className="block text-sm text-[#6f6b64]">
         Status
         <select name="status" defaultValue="planning" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">

@@ -6,5 +6,8 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 export function createBrowserSupabase() {
   const env = getSupabaseEnv();
   if (!env) return null;
-  return createBrowserClient(env.url, env.anonKey);
+  const secure = typeof window !== "undefined" && window.location.protocol === "https:";
+  return createBrowserClient(env.url, env.anonKey, {
+    cookieOptions: { path: "/", sameSite: "lax", secure },
+  });
 }

@@ -1,0 +1,15 @@
+---
+description: Publish app changes to the Vercel production site and localhost
+alwaysApply: true
+---
+
+# Publish to Vercel and localhost
+
+After changing this app, both places must show the same result:
+
+- Local: `http://127.0.0.1:3000` (the dev server already running for this project).
+- Production: `https://express-juniper-lt8mvzz.vercel.app`
+
+The Vercel project `express-juniper-lt8mvzz` is not connected to git. Publish the current working tree with `vercel deploy --prod --yes` from the project root. Do not wait to be asked again after a change that should be visible in the app.
+
+Leave Vercel environment variables and `.env.local` as they are. Do not print secrets. Do not commit or push unless the user asks.

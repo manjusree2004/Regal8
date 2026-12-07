@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPaymentRequest } from "@/app/actions/payments";
+import { FileField } from "@/components/file-field";
 
 export function PaymentRequestForm({
   projects,
@@ -72,10 +73,7 @@ export function PaymentRequestForm({
         Due date
         <input name="dueOn" type="date" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3" />
       </label>
-      <label className="block text-sm text-[#6f6b64]">
-        Supporting document or photo
-        <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-2 block w-full text-sm" />
-      </label>
+      <FileField name="attachment" accept="image/jpeg,image/png,image/webp,application/pdf" label="Upload a document or photo" />
       <p className="text-sm leading-6 text-[#6f6b64]">
         {selfApproval
           ? "This studio allows a person to decide their own request."

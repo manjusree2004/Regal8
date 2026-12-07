@@ -1,5 +1,7 @@
-import Link from "next/link";
+import { ProjectStacks } from "@/components/project-stacks";
+import { DataTable } from "@/components/studio-table";
 import { kindLabel, loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -8,47 +10,54 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
   const data = await loadMaterialCentre({ includeLedger: true });
   if (!data.access.view) return <p className="text-sm text-[#6f6b64]">This account cannot open project material use.</p>;
 
-  const issues = data.ledger.filter((row) => row.kind === "issue" && (!project || row.project_id === project));
-  const groups = new Map<string, typeof issues>();
-  for (const row of issues) {
-    const key = row.project_id ?? "none";
-    groups.set(key, [...(groups.get(key) ?? []), row]);
+  const names = new Map(data.projects.map((item) => [item.id, item.name]));
+  for (const row of data.ledger) {
+    if (row.project_id && !names.has(row.project_id)) names.set(row.project_id, row.project_name || "Project");
   }
+  const projects = [...names.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .filter((item) => !project || item.id === project)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const issues = data.ledger.filter((row) => row.project_id && row.kind !== "receipt" && row.kind !== "adjustment");
 
   return (
     <section className="space-y-4">
       <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Project material use</h1>
       <p className="max-w-2xl text-sm leading-6 text-[#6f6b64]">
-        Only materials issued from studio stock are listed. Damaged and wasted quantities stay out of project use.
+        Projects are listed first. Open a project to see materials issued, returned, damaged, or wasted on that project.
       </p>
       {data.error ? <p className="text-sm text-[#8a4032]">{data.error}</p> : null}
-      {issues.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-12 text-sm text-[#8a857c]">No material has been issued to a project yet.</p>
-      ) : (
-        [...groups.entries()].map(([projectId, rows]) => (
-          <article key={projectId} className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
-            <h2 className="text-lg font-semibold">
-              {projectId === "none" ? "No project" : (
-                <Link href={`/projects/${projectId}`} className="underline-offset-4 hover:underline">{rows[0]?.project_name || "Project"}</Link>
-              )}
-            </h2>
-            <ul className="mt-3 divide-y divide-[#f0ece6]">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <Link href={`/materials/${row.material_item_id}`} className="block py-3 text-sm">
-                    <span className="font-medium">{row.material_name}</span>
-                    <span className="text-[#6f6b64]">
-                      {" "}· {row.quantity} {unitLabel(row.unit)} · {row.txn_date}
-                      {data.access.money && row.amount !== null ? ` · AED ${row.amount}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))
-      )}
-      <p className="text-sm text-[#8a857c]">{kindLabel("issue")} records only.</p>
+      <ProjectStacks
+        initialOpen={project || null}
+        empty="No projects yet."
+        groups={projects.map((item) => {
+          const history = issues.filter((row) => row.project_id === item.id);
+          return {
+            id: item.id,
+            name: item.name,
+            count: history.length,
+            note: `${history.length} ${history.length === 1 ? "movement" : "movements"}`,
+            href: `/projects/${item.id}?tab=materials`,
+            panel: (
+              <DataTable
+                columns={["Material", "Movement", "Quantity", "Date", ...(data.access.money ? ["Amount"] : [])]}
+                empty="No materials have been recorded on this project yet."
+                rows={history.map((row) => ({
+                  key: row.id,
+                  href: `/materials/${row.material_item_id}`,
+                  cells: [
+                    row.material_name,
+                    kindLabel(row.kind),
+                    `${row.quantity} ${unitLabel(row.unit)}`,
+                    row.txn_date,
+                    ...(data.access.money ? [row.amount === null ? "—" : money(row.amount)] : []),
+                  ],
+                }))}
+              />
+            ),
+          };
+        })}
+      />
     </section>
   );
 }

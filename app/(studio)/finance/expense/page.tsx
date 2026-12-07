@@ -1,4 +1,5 @@
 import { createExpense } from "@/app/actions/records";
+import { ExpenseProofField } from "@/components/expense-proof-field";
 import { Field, RecordForm } from "@/components/record-form";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -12,7 +13,7 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
   const { data } = supabase ? await supabase.from("projects").select("id, name") : { data: [] };
 
   return (
-    <RecordForm title="Add expense" description="Running costs only. Labour, materials used, and rental are counted in their own records." action={createExpense}>
+    <RecordForm title="Add expense" description="Running costs, with a transfer screenshot when you have one. Labour, materials used, and rental stay in their own records." action={createExpense}>
       {project ? <input type="hidden" name="back" value="project" /> : null}
       <ProjectSelect projects={data ?? []} project={project} />
       <label className="block text-sm text-[#6f6b64]">
@@ -28,6 +29,7 @@ export default async function ExpensePage({ searchParams }: { searchParams: Prom
       <Field label="Amount before VAT (AED)" name="amount" type="number" required />
       <Field label="Date" name="date" type="date" required />
       <Field label="Description" name="description" />
+      <ExpenseProofField />
       <label className="flex items-center gap-2 text-sm text-[#6f6b64]">
         <input name="vat" type="checkbox" defaultChecked />
         Apply VAT

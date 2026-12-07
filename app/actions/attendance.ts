@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clockMinutes } from "@/lib/crew-pay";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -12,16 +13,21 @@ function siteCode() {
   return `SW-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
-function hoursOf(value: unknown) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 24) return null;
-  return Math.round(parsed * 100) / 100;
-}
-
 function moneyOf(value: unknown) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1_000_000) return null;
   return Math.round(parsed * 100) / 100;
+}
+
+function countOf(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 500) return null;
+  return parsed;
+}
+
+function clockOf(value: unknown) {
+  if (typeof value !== "string" || clockMinutes(value) === null) return null;
+  return value;
 }
 
 async function gate() {
@@ -197,7 +203,7 @@ export async function saveAttendanceDay(formData: FormData) {
   const workDate = String(formData.get("workDate") ?? "");
   if (!projectId || !/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return { error: "Choose a project and a date." };
 
-  let marks: { workerId?: string; name?: string; trade?: string; status?: string; regularHours?: number; overtimeHours?: number; wageType?: string; wageRate?: number }[] = [];
+  let marks: { workerId?: string; name?: string; trade?: string; quantity?: number; wageScope?: string; timeIn?: string; timeOut?: string; wageType?: string; wageRate?: number }[] = [];
   try {
     const parsed = JSON.parse(String(formData.get("marks") ?? "[]"));
     if (!Array.isArray(parsed)) throw new Error("invalid");
@@ -205,8 +211,23 @@ export async function saveAttendanceDay(formData: FormData) {
   } catch {
     return { error: "The attendance list could not be read. Nothing was saved." };
   }
-  const chosen = marks.filter((mark) => typeof mark.status === "string" && statuses.has(mark.status));
-  if (chosen.length === 0) return { error: "Mark at least one worker before saving." };
+
+  const prepared: { workerId?: string; name?: string; trade?: string; quantity: number; wageScope: "each" | "all"; timeIn: string; timeOut: string; wageType: string; wageRate: number; hasRate: boolean }[] = [];
+  for (const mark of marks) {
+    const label = mark.name?.trim() || mark.trade?.trim() || "that line";
+    const quantity = countOf(mark.quantity ?? 1);
+    if (quantity === null) return { error: `Quantity for ${label} must be a whole number from 1 to 500.` };
+    const timeIn = clockOf(mark.timeIn);
+    const timeOut = clockOf(mark.timeOut);
+    if (!timeIn || !timeOut) return { error: `Enter in and out time for ${label}.` };
+    if ((clockMinutes(timeOut) ?? 0) <= (clockMinutes(timeIn) ?? 0)) return { error: `Out time must be after in time for ${label}.` };
+    const wageScope = mark.wageScope === "all" ? "all" : "each";
+    const hasRate = typeof mark.wageRate === "number";
+    const wageType = wageTypes.has(String(mark.wageType)) ? String(mark.wageType) : "daily";
+    const wageRate = moneyOf(hasRate ? mark.wageRate : 0);
+    if (wageRate === null) return { error: `Enter a wage of 0 or more for ${label}.` };
+    prepared.push({ ...mark, quantity, wageScope, timeIn, timeOut, wageType, wageRate, hasRate });
+  }
 
   const { data: authData } = await supabase.auth.getUser();
   const actorId = authData.user?.id;
@@ -228,57 +249,58 @@ export async function saveAttendanceDay(formData: FormData) {
     if (session.role !== "admin") return { error: "This day is submitted. An admin can change it with a reason." };
     if (!editReason) return { error: "Add a reason before changing a submitted day." };
   }
-  if (!reportId) {
+  if (!reportId && prepared.length > 0) {
     const created = await supabase.from("daily_reports").insert({ project_id: projectId, report_date: workDate, status: "draft" }).select("id").single();
     if (created.error) return { error: created.error.message };
     reportId = created.data.id;
   }
 
   const wageNote: string[] = [];
-  for (const mark of chosen) {
-    const regularHours = hoursOf(mark.regularHours ?? 0);
-    const overtimeHours = hoursOf(mark.overtimeHours ?? 0);
-    if (regularHours === null || overtimeHours === null) return { error: "Hours must be a number from 0 to 24." };
-    const wageType = wageTypes.has(String(mark.wageType)) ? String(mark.wageType) : "daily";
-    const wageRate = moneyOf(mark.wageRate ?? 0);
-    if (wageRate === null) return { error: "Enter a wage rate of 0 or more." };
-    const worker = await ensureWorker(supabase, actorId, projectId, { ...mark, wageType, wageRate });
+  const kept = new Set<string>();
+  for (const mark of prepared) {
+    const worker = await ensureWorker(supabase, actorId, projectId, mark);
     if ("error" in worker) return { error: worker.error };
-    if (typeof mark.wageRate === "number") {
-      const rated = await supabase.from("workers").update({ wage_type: wageType, wage_rate: wageRate }).eq("id", worker.id);
-      if (rated.error) wageNote.push(rated.error.message);
+    kept.add(worker.id);
+    if (mark.hasRate || mark.trade?.trim()) {
+      const rated = await supabase.from("workers").update({
+        ...(mark.hasRate ? { wage_type: mark.wageType, wage_rate: mark.wageRate } : {}),
+        ...(mark.trade?.trim() ? { trade: mark.trade.trim() } : {}),
+      }).eq("id", worker.id);
+      if (rated.error && mark.hasRate) wageNote.push(rated.error.message);
     }
-    let status = String(mark.status);
-    let remarks: string | null = null;
-    const closed = status === "absent" || status === "leave" || status === "sick_leave";
     const payload = {
       daily_report_id: reportId,
       project_id: projectId,
       worker_id: worker.id,
       work_date: workDate,
-      status,
-      time_in: null,
-      time_out: null,
-      wage_type: wageType,
-      wage_rate: wageRate,
-      regular_hours: closed ? 0 : regularHours,
-      overtime_hours: closed ? 0 : overtimeHours,
+      status: "present",
+      time_in: mark.timeIn,
+      time_out: mark.timeOut,
+      headcount: mark.quantity,
+      wage_scope: mark.wageScope,
+      wage_type: mark.wageType,
+      wage_rate: mark.wageRate,
+      regular_hours: 0,
+      overtime_hours: 0,
       edit_reason: editReason || null,
     };
     const existing = await supabase.from("attendance").select("id").eq("project_id", projectId).eq("worker_id", worker.id).eq("work_date", workDate).maybeSingle();
     if (existing.error) return { error: existing.error.message };
-    let saved = existing.data
+    const saved = existing.data
       ? await supabase.from("attendance").update(payload).eq("id", existing.data.id)
       : await supabase.from("attendance").insert(payload);
-    if (saved.error && status === "sick_leave" && /sick_leave|invalid input value for enum/i.test(saved.error.message)) {
-      status = "leave";
-      remarks = "Sick leave";
-      const fallback = { ...payload, status, remarks };
-      saved = existing.data
-        ? await supabase.from("attendance").update(fallback).eq("id", existing.data.id)
-        : await supabase.from("attendance").insert(fallback);
+    if (saved.error && /headcount|wage_scope/i.test(saved.error.message)) {
+      return { error: "Apply the latest database migration (0010_attendance_crews.sql), then save again." };
     }
     if (saved.error) return { error: saved.error.message };
+  }
+
+  const dayRows = await supabase.from("attendance").select("id, worker_id").eq("project_id", projectId).eq("work_date", workDate);
+  if (dayRows.error) return { error: dayRows.error.message };
+  for (const row of dayRows.data ?? []) {
+    if (kept.has(row.worker_id)) continue;
+    const removed = await supabase.from("attendance").delete().eq("id", row.id);
+    if (removed.error) return { error: removed.error.message };
   }
   revalidatePath("/attendance", "layout");
   revalidatePath("/reports");

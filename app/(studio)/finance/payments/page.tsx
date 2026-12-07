@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { AdminDelete } from "@/components/admin-delete";
 import { loadPayments, paymentStatusLabel } from "@/lib/payments";
-import { money } from "@/lib/format";
+import { money, shortDate } from "@/lib/format";
+import { StatusChip, StatusPill } from "@/components/status-mark";
+import { DataTable } from "@/components/studio-table";
 
 export const dynamic = "force-dynamic";
 
@@ -47,15 +50,22 @@ export default async function PaymentsPage({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {boxes.map((item) => (
-          <Link
-            key={item.id}
-            href={item.id === "all" ? "/finance/payments" : `/finance/payments?box=${item.id}`}
-            className={`rounded-full px-4 py-2 text-sm ${box === item.id ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#6f6b64]"}`}
-          >
-            {item.label}
-          </Link>
-        ))}
+        {boxes.map((item) => {
+          const active = box === item.id;
+          const href = item.id === "all" ? "/finance/payments" : `/finance/payments?box=${item.id}`;
+          if (item.id === "pending" || item.id === "paid") {
+            return <StatusChip key={item.id} href={href} status={item.id} label={item.label} active={active} />;
+          }
+          return (
+            <Link
+              key={item.id}
+              href={href}
+              className={`rounded-full px-4 py-2 text-sm ${active ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#6f6b64]"}`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </div>
       <form action="/finance/payments" className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-4 md:grid-cols-3">
         <input type="hidden" name="box" value={box === "all" ? "" : box} />
@@ -90,31 +100,26 @@ export default async function PaymentsPage({
         </label>
         <button className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white md:col-span-3">Filter</button>
       </form>
-      {data.session.signedIn && !data.error && data.requests.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-12 text-sm text-[#8a857c]">No payment requests match. Nothing here is a sample.</p>
-      ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
-          {data.requests.map((request) => (
-            <li key={request.id}>
-              <Link href={`/finance/payments/${request.id}`} className="block rounded-[22px] border border-[#e6e1d8] bg-white p-5 hover:border-[#d9d3c8]">
-                <span className="flex items-start justify-between gap-3">
-                  <span>
-                    <span className="block text-xs tracking-[0.14em] text-[#8a857c]">{request.code}</span>
-                    <span className="mt-1 block text-lg font-semibold">{money(request.amount)}</span>
-                  </span>
-                  <span className="rounded-full bg-[#f3f0ea] px-3 py-1 text-xs capitalize text-[#6f6b64]">{paymentStatusLabel(request.status)}</span>
-                </span>
-                <span className="mt-3 block text-sm leading-6 text-[#6f6b64]">{request.reason}</span>
-                <span className="mt-2 block text-sm text-[#8a857c]">
-                  To {request.recipient_name || "a colleague"}
-                  {request.project_name ? ` · ${request.project_name}` : ""}
-                  {request.due_on ? ` · due ${request.due_on}` : ""}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {data.session.signedIn && !data.error ? (
+        <DataTable
+          columns={["Request", "Amount", "To", "Project", "Due", "Status", "Proof", ...(data.session.role === "admin" ? ["Delete"] : [])]}
+          empty="No payment requests match."
+          rows={data.requests.map((request) => ({
+            key: request.id,
+            href: `/finance/payments/${request.id}`,
+            cells: [
+              request.title || request.code,
+              money(request.amount),
+              request.recipient_name || "A colleague",
+              request.project_name || "—",
+              request.due_on ? shortDate(request.due_on) : "—",
+              <StatusPill key="status" status={request.status} />,
+              request.proof_path ? <Link href={`/finance/payments/${request.id}`}>Open</Link> : "—",
+              ...(data.session.role === "admin" ? [<AdminDelete key="delete" id={request.id} kind="payment" name={request.title || request.code} />] : []),
+            ],
+          }))}
+        />
+      ) : null}
       <p className="text-sm text-[#6f6b64]">
         <Link href="/finance" className="underline-offset-4 hover:underline">Back to finance</Link>
         {" · "}

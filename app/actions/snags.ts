@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { deliverPushes, notifyAssignee } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { snagCategories } from "@/lib/snags";
@@ -11,8 +12,7 @@ async function gate() {
   if (!session.configured || !session.signedIn) return { session, supabase: null, userId: null, error: "Sign in is required. Nothing was saved." };
   if (session.role === "client_rep") return { session, supabase: null, userId: null, error: "This account cannot change snags." };
   const supabase = await createClient();
-  const user = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  return { session, supabase, userId: user.data.user?.id ?? null, error: supabase ? null : "Supabase is not connected." };
+  return { session, supabase, userId: session.userId, error: supabase ? null : "Supabase is not connected." };
 }
 
 function taskPriority(priority: string) {
@@ -85,11 +85,13 @@ export async function createSnag(formData: FormData) {
       .single();
     if (!taskError && task) {
       await supabase.from("snags").update({ task_id: task.id }).eq("id", snag.id).is("task_id", null);
+      await notifyAssignee({ id: task.id, title: `Snag: ${title}`, assignee_id: assigneeId }, userId);
     }
   }
 
   const fileNote = await storeSnagFiles(supabase, snag.id, userId, formData.getAll("files"), "reference");
   revalidatePath(`/projects/${projectId}`);
+  await deliverPushes();
   if (fileNote) return { error: `The snag was saved, but a file was not: ${fileNote}` };
   redirect(`/projects/${projectId}/snags/${snag.id}`);
 }
@@ -109,6 +111,7 @@ export async function updateSnagStatus(formData: FormData) {
   const taskError = await syncTask(supabase, current.task_id, status);
   revalidatePath(`/projects/${projectId || current.project_id}`);
   revalidatePath(`/projects/${projectId || current.project_id}/snags/${id}`);
+  await deliverPushes();
   if (taskError) return { error: `The snag was updated. The linked task could not be updated: ${taskError}` };
   return { error: null };
 }
