@@ -84,17 +84,19 @@ export async function deleteProject(formData: FormData) {
   // Deleting a project also erases everything saved under it (the database cascades), with no
   // undo. So a project that holds any work is never deleted: it is set to Completed or Archived
   // instead. Only an empty project (made by mistake) can be removed.
-  const held: [string, string][] = [
-    ["tasks", "tasks"], ["attendance", "attendance lines"], ["daily_reports", "daily reports"],
-    ["expenses", "expenses"], ["client_receipts", "client receipts"], ["payment_requests", "payment requests"],
-    ["snags", "snags"], ["documents", "documents"], ["work_progress", "progress updates"],
+  const held: [string, string, string][] = [
+    ["tasks", "task", "tasks"], ["attendance", "attendance line", "attendance lines"],
+    ["daily_reports", "daily report", "daily reports"], ["expenses", "expense", "expenses"],
+    ["client_receipts", "client receipt", "client receipts"], ["payment_requests", "payment request", "payment requests"],
+    ["snags", "snag", "snags"], ["documents", "document", "documents"], ["work_progress", "progress update", "progress updates"],
   ];
   const counts = await Promise.all(
     held.map(([table]) => supabase.from(table).select("id", { count: "exact", head: true }).eq("project_id", projectId)),
   );
   if (counts.some((result) => result.error)) return { error: "The project's records could not be checked, so nothing was removed." };
   const found = held
-    .map(([, label], index) => ({ label, count: counts[index].count ?? 0 }))
+    .map(([, one, many], index) => ({ count: counts[index].count ?? 0, one, many }))
+    .map((item) => ({ count: item.count, label: item.count === 1 ? item.one : item.many }))
     .filter((item) => item.count > 0);
   if (found.length > 0) {
     return {

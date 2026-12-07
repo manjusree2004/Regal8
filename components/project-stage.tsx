@@ -175,7 +175,7 @@ export function ProjectStage({
     ) : null}
     {ask ? (
       <div className="fixed inset-0 z-50 grid place-items-center bg-[#1c1c1a]/40 p-4" role="dialog" aria-modal="true">
-        <div className={`w-full max-w-[340px] rounded-2xl border bg-white p-3 text-[#1c1c1a] shadow-lg ${ask.kind === "delete" ? "border-[#f0c9c4]" : "border-[#e6e1d8]"}`}>
+        <div className={`w-full max-w-[340px] rounded-2xl border !bg-white p-3 text-[#1c1c1a] shadow-lg ${ask.kind === "delete" ? "border-[#f0c9c4]" : "border-[#e6e1d8]"}`}>
           <p className="text-[11px] tracking-[0.14em] text-[#8a857c]">{ask.kind === "delete" ? "DELETE" : "STAGE"}</p>
           <h2 className="mt-1 text-sm font-medium">{ask.kind === "delete" ? `Delete ${name}?` : ask.title}</h2>
           <p className="mt-1 text-xs leading-5 text-[#6f6b64]">
