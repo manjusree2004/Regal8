@@ -23,6 +23,9 @@ export function RecordForm({
       <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{description}</p>
       <form
         className={`save-sheet relative mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 ${pending ? "is-saving" : ""}`}
+        // Shows "Saving" at the tap itself; a state change made inside the action only appears
+        // when the whole save is over, which on a slow line looked like nothing was happening.
+        onSubmit={() => setPending(true)}
         action={async (formData) => {
           setPending(true);
           setError(null);
@@ -32,7 +35,7 @@ export function RecordForm({
           } catch (caught) {
             const digest = typeof caught === "object" && caught && "digest" in caught ? String(caught.digest) : "";
             if (digest.startsWith("NEXT_REDIRECT")) throw caught;
-            setError("That was not saved.");
+            setError("The save did not finish. Your entries are kept below.");
           } finally {
             setPending(false);
           }

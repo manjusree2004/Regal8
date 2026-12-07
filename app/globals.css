@@ -56,6 +56,13 @@ body {
   display: none;
 }
 
+/* A save on its way over a slow line (set by components/weak-signal.tsx): its buttons dim and
+   ignore taps until the studio answers, so one tap = one record. */
+form[data-saving] button {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .save-sheet.is-saving {
   box-shadow: 0 0 0 3px rgba(47, 125, 87, 0.35);
   animation: save-pulse 1s ease-in-out infinite;

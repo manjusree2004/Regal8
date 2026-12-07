@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { InviteHandoff } from "@/components/invite-handoff";
 import { StudioAtmosphere } from "@/components/studio-atmosphere";
+import { WeakSignal } from "@/components/weak-signal";
 import "./globals.css";
 
 const inter = Inter({
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full antialiased" suppressHydrationWarning>
         <StudioAtmosphere />
         <InviteHandoff />
+        <WeakSignal />
         {children}
       </body>
     </html>

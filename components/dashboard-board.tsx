@@ -50,7 +50,11 @@ export function DashboardBoard({
           <p className="mt-2 text-xs text-[#8a857c] sm:text-sm">Architecture · Planning · Execution</p>
         </div>
         <div className="hidden h-[132px] w-[min(46%,280px)] overflow-hidden rounded-[20px] sm:block">
-          <img src="/hero-studio.jpg" alt="" className="h-full w-full object-cover object-center" />
+          {/* Small copy (24 KB, was 356 KB): this box is hidden on phones, and lazy keeps a hidden image from downloading. */}
+          <picture className="block h-full w-full">
+            <source srcSet="/hero-studio-560.webp" type="image/webp" />
+            <img src="/hero-studio-560.jpg" alt="" width={560} height={264} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" />
+          </picture>
         </div>
       </header>
 
