@@ -5,10 +5,10 @@ alwaysApply: true
 
 # Host on GitHub
 
-The studio repository lives on GitHub:
+The studio repository is the existing Regal8 repo:
 
-https://github.com/manjusree2004/arch-firm
+https://github.com/manjusree2004/Regal8
 
-`main` tracks `github/main`. After a commit that should be kept, push it there with `git push`. This computer is a working copy, not the host.
+Push `main` there. Do not create or use a separate arch-firm repository. This computer is a working copy, not the host.
 
-Leave the private repository private. Do not print tokens or `.env` files. Do not put secrets in the repo.
+Leave the repository private. Do not print tokens or `.env` files. Do not put secrets in the repo.
