@@ -24,7 +24,7 @@ export function DeleteMemberButton({ userId, name }: { userId: string; name: str
         router.refresh();
       }}
     >
-      <button disabled={pending} className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm text-[#8a4032] disabled:opacity-60">
+      <button disabled={pending} className="h-10 shrink-0 whitespace-nowrap rounded-full border border-[#e6e1d8] px-4 text-sm text-[#8a4032] disabled:opacity-60">
         {pending ? "Removing..." : "Remove access"}
       </button>
       {error ? <p className="mt-1 text-sm text-[#8a4032]">{error}</p> : null}
