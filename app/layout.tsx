@@ -26,11 +26,18 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#f7f4ee",
+  // The studio is designed light only. "only light" stops Chrome/Edge auto dark mode from
+  // repainting it (dark boxes inside light cards, unreadable date fields).
+  colorScheme: "only light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} h-full`} suppressHydrationWarning>
+      <head>
+        {/* Same for the Dark Reader extension. */}
+        <meta name="darkreader-lock" />
+      </head>
       <body className="min-h-full antialiased" suppressHydrationWarning>
         <StudioAtmosphere />
         <InviteHandoff />

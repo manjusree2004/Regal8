@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: only light;
+}
+
 @theme inline {
   --font-sans: var(--font-inter), sans-serif;
   --color-ivory: #f3f0ea;

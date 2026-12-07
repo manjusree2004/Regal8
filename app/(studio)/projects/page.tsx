@@ -233,15 +233,14 @@ export default async function ProjectsPage({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-[11px] tracking-[0.12em] text-[#8a857c]">
-                        <span>{project.code}</span>
+                        {project.code && project.code !== project.name ? <span>{project.code}</span> : null}
                         {view === "list" ? <StatusPill status={project.status} /> : null}
                       </p>
                       <h2 className="truncate text-lg font-semibold">{project.name}</h2>
-                      <p className="truncate text-xs text-[#6f6b64]">
-                        {project.client}
-                        {project.location ? ` · ${project.location}` : ""}
-                        {project.building ? ` · ${project.building}` : ""}
-                      </p>
+                      {(() => {
+                        const detail = [project.client !== project.name ? project.client : "", project.location, project.building].filter(Boolean).join(" · ");
+                        return detail ? <p className="truncate text-xs text-[#6f6b64]">{detail}</p> : null;
+                      })()}
                     </div>
                     <Ring percent={project.progress} />
                   </div>
@@ -290,10 +289,14 @@ function Mini({ label, value, icon }: { label: string; value: string; icon: Reac
 function Ring({ percent }: { percent: number | null }) {
   const angle = percent === null ? 0 : percent * 3.6;
   return (
-    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#2f7d57 ${angle}deg, #e7e2d8 0deg)` }}>
-      <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-center leading-none">
-        <span className="text-[11px] font-semibold">{percent === null ? "—" : `${percent}%`}</span>
-        <span className="text-[8px] text-[#8a857c]">Progress</span>
+    <span
+      className="grid h-14 w-14 shrink-0 place-items-center rounded-full"
+      style={{ background: `conic-gradient(#2f7d57 ${angle}deg, #e7e2d8 0deg)` }}
+      title="Progress"
+      aria-label={percent === null ? "Progress not recorded" : `Progress ${percent}%`}
+    >
+      <span className="grid h-11 w-11 place-items-center rounded-full !bg-white text-center text-xs font-semibold leading-none">
+        {percent === null ? "—" : `${percent}%`}
       </span>
     </span>
   );

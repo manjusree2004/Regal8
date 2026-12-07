@@ -71,21 +71,22 @@ export default async function ReportsPage({
         </div>
         <form action="/reports" className="grid w-full grid-cols-1 gap-2 lg:w-auto lg:grid-cols-[auto_auto_auto] lg:items-center">
           <input type="hidden" name="view" value={view} />
-          <div className="grid grid-cols-1 gap-2 rounded-[22px] border border-[#e6e1d8] bg-white p-2 sm:grid-cols-2 sm:rounded-full sm:px-3">
-            <label className="min-w-0 text-xs text-[#8a857c]">
+          <div className="grid grid-cols-1 gap-1 rounded-[22px] border border-[#e6e1d8] !bg-white px-4 py-1 sm:flex sm:h-11 sm:items-center sm:gap-4 sm:rounded-full sm:py-0">
+            <label className="flex h-10 min-w-0 items-center justify-between gap-2 text-xs text-[#8a857c] sm:h-full">
               From
-              <input type="date" name="from" defaultValue={data.from} className="mt-1 h-11 w-full min-w-0 bg-transparent text-sm text-[#1c1c1a]" />
+              <input type="date" name="from" defaultValue={data.from} className="h-9 min-w-0 border-0 !bg-transparent text-sm text-[#1c1c1a] !shadow-none" />
             </label>
-            <label className="min-w-0 text-xs text-[#8a857c]">
+            <span className="hidden h-5 w-px bg-[#e6e1d8] sm:block" aria-hidden="true" />
+            <label className="flex h-10 min-w-0 items-center justify-between gap-2 text-xs text-[#8a857c] sm:h-full">
               To
-              <input type="date" name="to" defaultValue={data.to} className="mt-1 h-11 w-full min-w-0 bg-transparent text-sm text-[#1c1c1a]" />
+              <input type="date" name="to" defaultValue={data.to} className="h-9 min-w-0 border-0 !bg-transparent text-sm text-[#1c1c1a] !shadow-none" />
             </label>
           </div>
-          <select name="project" defaultValue={data.projectId} className="h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-sm">
+          <select name="project" defaultValue={data.projectId} className="h-11 w-full rounded-full border border-[#e6e1d8] !bg-white px-4 text-sm lg:w-auto">
             <option value="">All projects</option>
             {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
-          <button className="h-11 w-full rounded-full bg-[#1c1c1a] px-4 text-sm text-white lg:w-auto">Update</button>
+          <button className="h-11 w-full rounded-full bg-[#1c1c1a] px-5 text-sm text-white lg:w-auto">Update</button>
         </form>
       </div>
 
