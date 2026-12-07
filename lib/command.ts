@@ -53,6 +53,7 @@ export type CommandCentre = {
   projectsCompleted: number;
   tasksPending: number;
   tasksInProgress: number;
+  tasksDelayed: number;
   presentToday: number;
   absentToday: number;
   unmarkedToday: number;
@@ -154,6 +155,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     projectsCompleted: 0,
     tasksPending: 0,
     tasksInProgress: 0,
+    tasksDelayed: 0,
     presentToday: 0,
     absentToday: 0,
     unmarkedToday: 0,
@@ -362,6 +364,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     projectsCompleted: projects.filter((project) => project.status === "completed").length,
     tasksPending: tasks.filter((task) => task.status === "pending").length,
     tasksInProgress: tasks.filter((task) => task.status === "in_progress").length,
+    tasksDelayed: tasks.filter((task) => task.status === "delayed").length,
     presentToday: attendance.reduce((sum, row) => {
       if (row.status !== "present" && row.status !== "half_day") return sum;
       const count = Number(row.headcount);

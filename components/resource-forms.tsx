@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { saveEquipment, saveProjectFile } from "@/app/actions/records";
+import { SaveButton } from "@/components/save-button";
+import { prepareStudioFile } from "@/lib/prepare-studio-file";
 
 const categories = [
   ["drawings", "Drawings"],
@@ -28,22 +30,13 @@ export function ResourceUpload({ projects }: { projects: { id: string; name: str
     setFile(null);
     setFileName(null);
     if (!chosen) return;
-    if (chosen.size > 900_000) {
-      setError("Choose a PDF or photo under 900 KB.");
+    const prepared = await prepareStudioFile(chosen);
+    if ("error" in prepared) {
+      setError(prepared.error);
       return;
     }
-    const body = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("That file could not be read."));
-      reader.readAsDataURL(chosen);
-    }).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : "That file could not be read.");
-      return null;
-    });
-    if (!body) return;
-    setFile(body);
-    setFileName(chosen.name);
+    setFile(prepared.body);
+    setFileName(prepared.name);
   }
 
   return (
@@ -85,9 +78,7 @@ export function ResourceUpload({ projects }: { projects: { id: string; name: str
           onChange={(event) => onFile(event.target.files?.[0])}
         />
       </label>
-      <button disabled={pending || !file || projects.length === 0} className="h-12 rounded-full bg-[#1c1c1a] text-sm text-white disabled:opacity-40">
-        {pending ? "Saving..." : "Upload"}
-      </button>
+      <SaveButton pending={pending} idle="Upload" disabled={!file || projects.length === 0} className="h-12" />
       {projects.length === 0 ? <p className="text-sm text-[#8a857c]">Add a project before uploading a file.</p> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
     </form>
@@ -134,9 +125,7 @@ export function EquipmentForm({ projects }: { projects: { id: string; name: stri
         Provider
         <input name="provider" placeholder="Studio or hire company" className="mt-1 h-12 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
       </label>
-      <button disabled={pending || projects.length === 0} className="h-12 rounded-full bg-[#1c1c1a] px-5 text-sm text-white disabled:opacity-40 sm:col-span-2">
-        {pending ? "Saving..." : "Save equipment"}
-      </button>
+      <SaveButton pending={pending} idle="Save equipment" disabled={projects.length === 0} className="h-12 sm:col-span-2" />
       {error ? <p className="text-sm text-[#8a4032] sm:col-span-2">{error}</p> : null}
     </form>
   );

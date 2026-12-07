@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { assignProjectMember, removeProjectFile, removeProjectMember, saveProjectFile, updateProjectDescription } from "@/app/actions/records";
+import { SaveButton } from "@/components/save-button";
+import { prepareStudioFile } from "@/lib/prepare-studio-file";
 
 const buildings = ["G", "G+1", "G+2", "G+3", "G+4"];
 
@@ -46,10 +48,8 @@ export function DescriptionForm({
         <textarea name="description" defaultValue={description ?? ""} rows={3} className="mt-1 w-full rounded-xl border border-[#e6e1d8] px-3 py-2 text-sm text-[#1c1c1a]" />
       </label>
       <input type="hidden" name="projectId" value={projectId} />
-      <button disabled={pending} className="mt-2 h-8 rounded-full bg-[#c4a574] px-3 text-xs font-medium text-[#1c1c1a] disabled:opacity-60">
-        {pending ? "Saving…" : "Save project details"}
-      </button>
-      {error ? <p className="mt-2 text-xs text-[#8a4032]">{error}</p> : null}
+      <SaveButton pending={pending} idle="Save project details" tone="gold" className="mt-2 h-8 px-3 text-xs" />
+      {error ? <p className="mt-2 text-xs text-[#b42318]">{error}</p> : null}
     </form>
   );
 }
@@ -95,9 +95,7 @@ export function TeamForm({
         </select>
       </label>
       <div className="flex items-end">
-        <button disabled={pending || people.length === 0} className="h-8 rounded-full bg-[#1c1c1a] px-3 text-xs text-white disabled:opacity-40">
-          {pending ? "Saving…" : "Add to team"}
-        </button>
+        <SaveButton pending={pending} idle="Add to team" disabled={people.length === 0} className="h-8 px-3 text-xs" />
       </div>
       <label className="flex items-center gap-2 text-xs text-[#6f6b64] sm:col-span-3">
         <input name="costs" type="checkbox" />
@@ -142,27 +140,13 @@ export function FileForm({ projectId }: { projectId: string }) {
     setFile(null);
     setFileName(null);
     if (!chosen) return;
-    if (chosen.size > 900_000) {
-      setError("Choose a PDF or photo under 900 KB.");
+    const prepared = await prepareStudioFile(chosen);
+    if ("error" in prepared) {
+      setError(prepared.error);
       return;
     }
-    const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowed.includes(chosen.type)) {
-      setError("Choose a PDF or a photo.");
-      return;
-    }
-    const body = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("That file could not be read."));
-      reader.readAsDataURL(chosen);
-    }).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : "That file could not be read.");
-      return null;
-    });
-    if (!body) return;
-    setFile(body);
-    setFileName(chosen.name);
+    setFile(prepared.body);
+    setFileName(prepared.name);
   }
 
   return (
@@ -203,10 +187,8 @@ export function FileForm({ projectId }: { projectId: string }) {
           onChange={(event) => onFile(event.target.files?.[0])}
         />
       </label>
-      <button disabled={pending || !file} className="h-8 w-fit rounded-full bg-[#1c1c1a] px-3 text-xs text-white disabled:opacity-40">
-        {pending ? "Saving…" : "Save file"}
-      </button>
-      {error ? <p className="text-xs text-[#8a4032]">{error}</p> : null}
+      <SaveButton pending={pending} idle="Save file" disabled={!file} className="h-8 w-fit px-3 text-xs" />
+      {error ? <p className="text-xs text-[#b42318]">{error}</p> : null}
     </form>
   );
 }

@@ -1,6 +1,8 @@
 import Link from "@/components/intent-link";
+import { DataTable } from "@/components/studio-table";
 import { DeleteMemberButton, RestoreMemberButton } from "@/components/member-actions";
 import { InvitationActions } from "@/components/invitation-actions";
+import { StatusPill } from "@/components/status-mark";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { loadStudioSession } from "@/lib/studio";
@@ -56,31 +58,22 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       {notice === "deleted" ? <Note text="Access removed. Their past records stay. They can no longer sign in." /> : null}
       {notice === "restored" ? <Note text="Access restored. They can sign in again and are on every project." /> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error.message}</p> : null}
-      {members.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#8a857c]">No members are visible to this account.</p>
-      ) : (
-        <ul className="divide-y divide-[#f0ece6] rounded-[22px] border border-[#e6e1d8] bg-white px-5">
-          {members.map((person) => (
-            <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                {session.role === "admin" ? (
-                  <Link href={`/people/${person.id}`} className="font-medium underline-offset-4 hover:underline">{person.full_name}</Link>
-                ) : (
-                  <p className="font-medium">{person.full_name}</p>
-                )}
-                <p className="text-sm text-[#6f6b64]">{person.email || "No email saved"}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <p className="text-sm text-[#6f6b64]">
-                  {roleLabel[person.role] ?? person.role}
-                  {person.active ? "" : " · Inactive"}
-                </p>
-                {session.role === "admin" && person.id !== currentUserId ? <DeleteMemberButton userId={person.id} name={person.full_name} /> : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable
+        columns={["Name", "Email", "Role", ...(session.role === "admin" ? ["Access"] : [])]}
+        empty="No members are visible to this account."
+        rows={members.map((person) => ({
+          key: person.id,
+          href: session.role === "admin" ? `/people/${person.id}` : undefined,
+          cells: [
+            person.full_name,
+            person.email || "No email saved",
+            `${roleLabel[person.role] ?? person.role}${person.active ? "" : " · Inactive"}`,
+            ...(session.role === "admin"
+              ? [person.id === currentUserId ? "You" : <DeleteMemberButton key={person.id} userId={person.id} name={person.full_name} />]
+              : []),
+          ],
+        }))}
+      />
 
       {session.role === "admin" ? (
         <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
@@ -98,7 +91,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <p className="font-medium">{invitation.full_name}</p>
                       <p className="text-[#6f6b64]">{invitation.email} · {roleLabel[invitation.role] ?? invitation.role}</p>
                     </div>
-                    <p className="capitalize text-[#6f6b64]">{invitation.status}</p>
+                    <StatusPill status={invitation.status} />
                   </div>
                   <InvitationActions id={invitation.id} status={invitation.status} link={invitation.status === "pending" ? invitation.manual_link : null} name={invitation.full_name} />
                 </li>

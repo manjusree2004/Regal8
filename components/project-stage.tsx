@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { deleteProject, moveProjectStage } from "@/app/actions/records";
+import { StatusPill } from "@/components/status-mark";
+import { statusTone } from "@/lib/status-tone";
 
 const label: Record<string, string> = {
   planning: "Planning",
@@ -52,6 +55,7 @@ export function ProjectStage({
   status: string;
   canChange: boolean;
 }) {
+  const router = useRouter();
   const [ask, setAsk] = useState<Ask | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -59,25 +63,73 @@ export function ProjectStage({
   const canHold = status === "planning" || status === "active";
   const reached = status === "completed" ? 2 : status === "active" || status === "on_hold" ? 1 : 0;
 
+  function requestStage(to: string) {
+    if (!canChange || pending || to === status) return;
+    if (!(to === next?.status || (canHold && to === "on_hold") || (status === "on_hold" && to === "active"))) {
+      setError("That stage change is not the next step for this project.");
+      return;
+    }
+    setError(null);
+    setAsk({ kind: "stage", status: to, ...stageAsk(status, to) });
+  }
+
+  async function confirmAsk() {
+    if (!ask) return;
+    setPending(true);
+    setError(null);
+    let result: { error: string | null } | undefined;
+    try {
+      result = ask.kind === "delete"
+        ? await deleteProject(projectForm("delete"))
+        : await moveProjectStage(projectId, ask.status);
+    } catch (caught) {
+      const digest = typeof caught === "object" && caught && "digest" in caught ? String(caught.digest) : "";
+      if (digest.startsWith("NEXT_REDIRECT")) throw caught;
+      setPending(false);
+      setError("That stage was not saved.");
+      setAsk(null);
+      return;
+    }
+    setPending(false);
+    if (result?.error) {
+      setError(result.error);
+      setAsk(null);
+      return;
+    }
+    setAsk(null);
+    router.refresh();
+  }
+
+  function projectForm(kind: "delete" | "stage") {
+    const formData = new FormData();
+    formData.set("projectId", projectId);
+    if (kind === "delete") formData.set("confirm", "delete");
+    return formData;
+  }
+
   return (
     <>
     <section className="rounded-2xl bg-[#1c1c1a] px-4 py-3 text-white">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[11px] tracking-[0.16em] text-[#9c978e]">STAGE</p>
-        <p className="text-sm font-medium">{label[status] ?? status}</p>
+        <StatusPill status={status} />
       </div>
       <ol className="mt-3 grid grid-cols-3 gap-2">
         {steps.map((step, index) => {
           const current = status === step;
           const done = index < reached && status !== "on_hold";
           return (
-            <li
-              key={step}
-              className={`rounded-xl px-2 py-2 text-center text-xs ${
-                current ? "bg-white text-[#1c1c1a]" : done ? "bg-[#3a3a36] text-white" : "bg-[#2a2926] text-[#9c978e]"
-              }`}
-            >
-              {label[step]}
+            <li key={step}>
+              <button
+                type="button"
+                disabled={!canChange || pending || current}
+                onClick={() => requestStage(step)}
+                className={`w-full rounded-xl px-2 py-2 text-center text-xs disabled:cursor-default ${
+                  current ? statusTone(step).solid : done ? "bg-[#3a3a36] text-white" : "bg-[#2a2926] text-[#9c978e]"
+                }`}
+              >
+                {label[step]}
+              </button>
             </li>
           );
         })}
@@ -96,7 +148,7 @@ export function ProjectStage({
               <button
                 type="button"
                 className="h-8 rounded-full bg-[#c4a574] px-3 text-xs font-medium text-[#1c1c1a]"
-                onClick={() => setAsk({ kind: "stage", status: next.status, ...stageAsk(status, next.status) })}
+                onClick={() => requestStage(next.status)}
               >
                 {next.label}
               </button>
@@ -105,7 +157,7 @@ export function ProjectStage({
               <button
                 type="button"
                 className="h-8 rounded-full border border-[#d9d3c8] bg-[#f7f4ef] px-3 text-xs text-[#1c1c1a]"
-                onClick={() => setAsk({ kind: "stage", status: "on_hold", ...stageAsk(status, "on_hold") })}
+                onClick={() => requestStage("on_hold")}
               >
                 Put on hold
               </button>
@@ -127,32 +179,20 @@ export function ProjectStage({
           <p className="text-[11px] tracking-[0.14em] text-[#8a857c]">{ask.kind === "delete" ? "DELETE" : "STAGE"}</p>
           <h2 className="mt-1 text-sm font-medium">{ask.kind === "delete" ? `Delete ${name}?` : ask.title}</h2>
           <p className="mt-1 text-xs leading-5 text-[#6f6b64]">
-            {ask.kind === "delete" ? `Removes ${name} (${code}), its tasks, and its records.` : ask.detail}
+            {ask.kind === "delete" ? `Only an empty project can be deleted. A project with tasks, attendance, expenses or other records is kept: set it to Completed or Archived instead.` : ask.detail}
           </p>
           <div className="mt-3 flex items-center justify-end gap-2">
             <button type="button" className="h-8 rounded-full border border-[#e6e1d8] px-3 text-xs text-[#1c1c1a]" onClick={() => setAsk(null)} disabled={pending}>
               Cancel
             </button>
-            <form
-              action={async (formData) => {
-                setPending(true);
-                const result = ask.kind === "delete" ? await deleteProject(formData) : await moveProjectStage(null, formData);
-                setPending(false);
-                if (result?.error) {
-                  setError(result.error);
-                  setAsk(null);
-                }
-              }}
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void confirmAsk()}
+              className={`h-8 rounded-full px-3 text-xs disabled:opacity-60 ${ask.kind === "delete" ? "bg-[#b42318] text-white" : "bg-[#c4a574] text-[#1c1c1a]"}`}
             >
-              <input type="hidden" name="projectId" value={projectId} />
-              {ask.kind === "delete" ? <input type="hidden" name="confirm" value="delete" /> : <input type="hidden" name="status" value={ask.status} />}
-              <button
-                disabled={pending}
-                className={`h-8 rounded-full px-3 text-xs disabled:opacity-60 ${ask.kind === "delete" ? "bg-[#b42318] text-white" : "bg-[#c4a574] text-[#1c1c1a]"}`}
-              >
-                {pending ? "Saving…" : ask.kind === "delete" ? "Delete" : "Confirm"}
-              </button>
-            </form>
+              {pending ? "Saving…" : ask.kind === "delete" ? "Delete" : "Confirm"}
+            </button>
           </div>
         </div>
       </div>

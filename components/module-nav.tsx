@@ -2,7 +2,8 @@
 
 import Link from "@/components/intent-link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export function ModuleBar({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   return (
@@ -17,40 +18,97 @@ export function ModuleBar({ title, note, children }: { title: string; note: stri
 }
 
 export function ActionMenu({ label, items }: { label: string; items: { href: string; label: string }[] }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  // On a phone the button sits at the left edge, and a menu that opens leftwards from its right
-  // side ran off the screen. Open towards whichever side has room.
-  const [fromLeft, setFromLeft] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    function position() {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      const menu = menuRef.current;
+      if (!rect || !menu) return;
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      const gap = 8;
+      const margin = 12;
+      const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+      const top = spaceBelow >= height || rect.top < height + gap
+        ? rect.bottom + gap
+        : Math.max(margin, rect.top - height - gap);
+      const left = Math.min(Math.max(margin, rect.right - width), window.innerWidth - width - margin);
+      setPlace({ top, left });
+    }
+
+    position();
+    function closeFromPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+    function closeFromKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("pointerdown", closeFromPointer);
+    window.addEventListener("keydown", closeFromKey);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("pointerdown", closeFromPointer);
+      window.removeEventListener("keydown", closeFromKey);
+    };
+  }, [open, items.length]);
+
   if (items.length === 0) return null;
 
   return (
-    <div className="relative">
+    <>
       <button
+        ref={buttonRef}
         type="button"
         aria-expanded={open}
-        onClick={(event) => {
-          setFromLeft(event.currentTarget.getBoundingClientRect().right < 232);
-          setOpen((value) => !value);
-        }}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
         className="h-11 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm shadow-sm"
       >
         {label}
       </button>
-      {open ? (
-        <div className={`absolute ${fromLeft ? "left-0" : "right-0"} z-20 mt-2 min-w-52 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#e6e1d8] bg-[#fffdf9] p-1 shadow-[0_16px_40px_rgba(28,28,26,0.12)]`}>
-          {items.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3 py-2.5 text-sm hover:bg-[#f6f1e8]"
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              className="studio-pop min-w-52 rounded-2xl border border-[#e6e1d8] bg-white p-1 shadow-[0_16px_40px_rgba(28,28,26,0.16)]"
+              style={{
+                position: "fixed",
+                zIndex: 80,
+                width: "max-content",
+                minWidth: 208,
+                top: place?.top ?? 0,
+                left: place?.left ?? 0,
+                visibility: place ? "visible" : "hidden",
+              }}
             >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-    </div>
+              {items.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3 py-2.5 text-sm hover:bg-[#f6f1e8]"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -115,8 +173,8 @@ export function JumpSelect({
   const router = useRouter();
 
   return (
-    <label className="text-xs text-[#6f6b64]">
-      {label}
+    <label className="inline-flex h-11 items-center gap-2 text-xs text-[#6f6b64]">
+      <span className="shrink-0">{label}</span>
       <select
         value={value}
         aria-label={label}
@@ -127,7 +185,7 @@ export function JumpSelect({
           const query = params.toString();
           router.push(query ? `${path}?${query}` : path);
         }}
-        className="mt-1 block h-11 min-w-40 rounded-full border border-[#e6e1d8] bg-white px-3 text-sm text-[#1c1c1a] shadow-sm"
+        className="h-11 min-w-40 rounded-full border border-[#e6e1d8] bg-white px-3 text-sm text-[#1c1c1a] shadow-sm"
       >
         {options.map((option) => (
           <option key={option.value || "all"} value={option.value}>{option.label}</option>

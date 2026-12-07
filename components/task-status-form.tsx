@@ -2,18 +2,18 @@
 
 import { useState } from "react";
 import { updateTask } from "@/app/actions/records";
-import { taskStatusColor } from "@/components/task-status-badge";
+import { SaveButton } from "@/components/save-button";
+import { statusTone } from "@/lib/status-tone";
 
 export function TaskStatusForm({ taskId, status }: { taskId: string; status: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [value, setValue] = useState(status);
+  const tone = statusTone(value);
 
   return (
-    // key: after Update, React resets the form, and a select resets to the status it was first
-    // drawn with. A new key draws a fresh form from the saved status, so the choice stays shown.
     <form
-      key={status}
-      className="flex flex-wrap items-center gap-2"
+      className="flex min-w-max flex-nowrap items-center gap-2"
       action={async (formData) => {
         setPending(true);
         setError(null);
@@ -31,15 +31,19 @@ export function TaskStatusForm({ taskId, status }: { taskId: string; status: str
       }}
     >
       <input type="hidden" name="taskId" value={taskId} />
-      <select name="status" defaultValue={status} aria-label="Task status" style={taskStatusColor[status]} className="h-10 rounded-xl border border-[#e6e1d8] bg-white px-2 text-sm font-medium">
+      <select
+        name="status"
+        value={value}
+        aria-label="Task status"
+        onChange={(event) => setValue(event.target.value)}
+        className={`status-select h-10 shrink-0 rounded-xl border border-transparent px-2 text-sm ${tone.soft}`}
+      >
         <option value="pending">Pending</option>
         <option value="in_progress">In progress</option>
         <option value="delayed">Delayed</option>
         <option value="completed">Completed</option>
       </select>
-      <button disabled={pending} className="h-10 rounded-full border border-[#e6e1d8] px-3 text-sm disabled:opacity-60">
-        {pending ? "Saving..." : "Update"}
-      </button>
+      <SaveButton pending={pending} idle="Update" tone="line" className="h-10 shrink-0 px-3" />
       {error ? <p className="w-full text-sm text-[#8a4032]">{error}</p> : null}
     </form>
   );

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addSnagComment, updateSnagStatus, uploadSnagEvidence } from "@/app/actions/snags";
 import { FileField } from "@/components/file-field";
+import { statusTone } from "@/lib/status-tone";
 import { snagStatusLabel } from "@/lib/snag-labels";
 
 const nextStatus: Record<string, string[]> = {
@@ -60,7 +61,7 @@ export function SnagStatusForm({
       </label>
       <div className="flex flex-wrap gap-2">
         {options.map((item) => (
-          <button key={item} name="status" value={item} disabled={pending} className="h-11 rounded-full border border-[#e6e1d8] bg-[#f7f4ee] px-4 text-sm capitalize disabled:opacity-60">
+          <button key={item} name="status" value={item} disabled={pending} className={`h-11 rounded-full px-4 text-sm disabled:opacity-60 ${statusTone(item).soft}`}>
             {pending ? "Saving..." : snagStatusLabel(item)}
           </button>
         ))}

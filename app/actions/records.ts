@@ -38,22 +38,28 @@ const stageMoves: Record<string, string[]> = {
   archived: [],
 };
 
-export async function moveProjectStage(_prev: { error: string } | null, formData: FormData) {
+export async function moveProjectStage(projectId: string, next: string) {
   const { supabase, error } = await gate(true);
   if (error || !supabase) return { error: error ?? "Nothing was saved." };
-  const projectId = String(formData.get("projectId") ?? "");
-  const next = String(formData.get("status") ?? "");
   if (!projectId || !stageOrder.includes(next as (typeof stageOrder)[number])) {
     return { error: "Choose a saved project and a stage." };
   }
   const { data: current, error: readError } = await supabase.from("projects").select("status").eq("id", projectId).single();
   if (readError) return { error: readError.message };
-  if (!(stageMoves[current.status] ?? []).includes(next)) {
+  const from = String(current.status ?? "");
+  if (from === next) {
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    return { error: null };
+  }
+  if (!(stageMoves[from] ?? []).includes(next)) {
     return { error: "That stage change is not the next step for this project." };
   }
   const { error: updateError } = await supabase.from("projects").update({ status: next }).eq("id", projectId);
   if (updateError) return { error: updateError.message };
-  redirect(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/projects");
+  return { error: null };
 }
 
 export async function setProjectCover(formData: FormData) {
@@ -75,9 +81,37 @@ export async function deleteProject(formData: FormData) {
   if (error || !supabase) return { error };
   const projectId = String(formData.get("projectId") ?? "");
   if (String(formData.get("confirm") ?? "") !== "delete") return { error: "Confirm the deletion. Nothing was removed." };
+  // Deleting a project also erases everything saved under it (the database cascades), with no
+  // undo. So a project that holds any work is never deleted: it is set to Completed or Archived
+  // instead. Only an empty project (made by mistake) can be removed.
+  const held: [string, string][] = [
+    ["tasks", "tasks"], ["attendance", "attendance lines"], ["daily_reports", "daily reports"],
+    ["expenses", "expenses"], ["client_receipts", "client receipts"], ["payment_requests", "payment requests"],
+    ["snags", "snags"], ["documents", "documents"], ["work_progress", "progress updates"],
+  ];
+  const counts = await Promise.all(
+    held.map(([table]) => supabase.from(table).select("id", { count: "exact", head: true }).eq("project_id", projectId)),
+  );
+  if (counts.some((result) => result.error)) return { error: "The project's records could not be checked, so nothing was removed." };
+  const found = held
+    .map(([, label], index) => ({ label, count: counts[index].count ?? 0 }))
+    .filter((item) => item.count > 0);
+  if (found.length > 0) {
+    return {
+      error: `This project holds ${found.map((item) => `${item.count} ${item.label}`).join(", ")}. Deleting it would erase them, so nothing was removed. Set its stage to Completed or Archived instead.`,
+    };
+  }
   const { error: deleteError } = await supabase.from("projects").delete().eq("id", projectId);
   if (deleteError) return { error: "This project could not be deleted. It may still have materials tied to it." };
   redirect("/projects");
+}
+
+function readOptionalAmount(value: FormDataEntryValue | null) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const amount = Number(text);
+  if (!Number.isFinite(amount) || amount < 0) return undefined;
+  return Math.round(amount * 100) / 100;
 }
 
 export async function createProject(formData: FormData) {
@@ -85,7 +119,9 @@ export async function createProject(formData: FormData) {
   if (error || !supabase) return { error };
   const name = String(formData.get("name") ?? "").trim();
   const client = String(formData.get("client") ?? "").trim();
+  const budget = readOptionalAmount(formData.get("budget"));
   if (!name || !client) return { error: "Enter a project name and a client name." };
+  if (budget === undefined) return { error: "Enter the budget as an amount of zero or more." };
   const { data: clientRow, error: clientError } = await supabase.from("clients").insert({ name: client }).select("id").single();
   if (clientError) return { error: clientError.message };
   const requested = String(formData.get("status") ?? "planning");
@@ -101,6 +137,7 @@ export async function createProject(formData: FormData) {
       location: String(formData.get("location") ?? "").trim() || null,
       expected_completion: String(formData.get("deadline") ?? "") || null,
       building_config: building,
+      budget,
     })
     .select("id")
     .single();
@@ -228,40 +265,28 @@ export async function createExpense(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const amount = Number(formData.get("amount"));
   if (!projectId || !Number.isFinite(amount) || amount < 0) return { error: "Choose a project and enter an amount." };
-  const upload = formData.get("document");
-  const attached = upload instanceof File && upload.size > 0 ? upload : null;
-  if (attached && attached.size > 4 * 1024 * 1024) return { error: "The document is over 4 MB. Nothing was saved." };
-  const { data: saved, error: expenseError } = await supabase.from("expenses").insert({
+  const proof = String(formData.get("proof") ?? "");
+  let receiptPath: string | null = null;
+  if (proof) {
+    const image = proof.startsWith("data:image/jpeg") || proof.startsWith("data:image/png") || proof.startsWith("data:image/webp");
+    if (!image || proof.length > 1_600_000) return { error: "This proof is heavier than the studio can hold." };
+    receiptPath = proof;
+  }
+  const { error: expenseError } = await supabase.from("expenses").insert({
     project_id: projectId,
     expense_date: String(formData.get("date") ?? studioToday()),
     category: String(formData.get("category") ?? "miscellaneous"),
     amount_net: amount,
     description: String(formData.get("description") ?? "").trim() || null,
+    receipt_path: receiptPath,
     vat_applicable: formData.get("vat") === "on",
     approval_status: "approved",
   }).select("id").single();
   if (expenseError) return { error: expenseError.message };
-  if (attached) {
-    // The bill or receipt goes to a private bucket under the expense's own id. If it cannot be
-    // stored, the expense is taken back out, so nothing is half saved.
-    const admin = createAdminClient();
-    const safe = attached.name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80) || "document";
-    const path = `${projectId}/${saved.id}/${safe}`;
-    const stored = admin
-      ? await admin.storage.from("expense-files").upload(path, new Uint8Array(await attached.arrayBuffer()), {
-          contentType: attached.type || "application/octet-stream",
-          upsert: true,
-        })
-      : { error: { message: "Storage is not connected." } };
-    const linked = stored.error ? stored : await supabase.from("expenses").update({ receipt_path: path }).eq("id", saved.id);
-    if (stored.error || linked.error) {
-      await (admin ?? supabase).from("expenses").delete().eq("id", saved.id);
-      return { error: "The document was not uploaded, so the expense was not saved. Try again." };
-    }
-  }
   revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
   revalidatePath(`/projects/${projectId}`);
-  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance");
+  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance#transactions");
 }
 
 export async function recordPayment(formData: FormData) {
@@ -281,7 +306,10 @@ export async function recordPayment(formData: FormData) {
     reference: String(formData.get("reference") ?? "").trim() || null,
   });
   if (receiptError) return { error: receiptError.message };
-  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance");
+  revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
+  revalidatePath(`/projects/${projectId}`);
+  redirect(formData.get("back") === "project" ? `/projects/${projectId}?tab=finance` : "/finance#transactions");
 }
 
 export async function saveProjectBooks(formData: FormData) {
@@ -290,8 +318,9 @@ export async function saveProjectBooks(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const spent = Number(formData.get("spent"));
   const received = Number(formData.get("received"));
-  if (!projectId || !Number.isFinite(spent) || spent < 0 || !Number.isFinite(received) || received < 0) {
-    return { error: "Enter spend and received as amounts of zero or more." };
+  const budget = readOptionalAmount(formData.get("budget"));
+  if (!projectId || !Number.isFinite(spent) || spent < 0 || !Number.isFinite(received) || received < 0 || budget === undefined) {
+    return { error: "Enter the budget, spend, and received as amounts of zero or more." };
   }
   const receiptRef = encodeOwnerBooks(Math.round(spent * 100) / 100, Math.round(received * 100) / 100);
   const { data: existing, error: readError } = await supabase
@@ -328,6 +357,8 @@ export async function saveProjectBooks(formData: FormData) {
     });
     if (insertError) return { error: insertError.message };
   }
+  const { error: budgetError } = await supabase.from("projects").update({ budget }).eq("id", projectId);
+  if (budgetError) return { error: budgetError.message };
   revalidatePath("/finance");
   revalidatePath(`/projects/${projectId}`);
   return { error: null };
@@ -437,8 +468,8 @@ export async function saveProjectFile(formData: FormData) {
   if (!projectId || !title || !fileCategories.includes(category as (typeof fileCategories)[number])) {
     return { error: "Enter a name and choose a file type." };
   }
-  if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 1_400_000) {
-    return { error: "Choose a PDF or photo under 900 KB. Nothing was saved." };
+  if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 3_800_000) {
+    return { error: "This one is heavier than the studio can hold." };
   }
   const { data: auth } = await supabase.auth.getUser();
   const { data: document, error: documentError } = await supabase
@@ -488,7 +519,8 @@ export async function removeProjectFile(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const fileId = String(formData.get("fileId") ?? "");
   if (formData.get("confirm") !== "remove") return { error: "Confirm before removing this file." };
-  const { error: updateError } = await supabase.from("documents").update({ archived: true }).eq("id", fileId).eq("project_id", projectId);
-  if (updateError) return { error: updateError.message };
+  const { error: deleteError } = await supabase.from("documents").delete().eq("id", fileId).eq("project_id", projectId);
+  if (deleteError) return { error: deleteError.message };
+  revalidatePath("/resources");
   redirect(`/projects/${projectId}?tab=files`);
 }

@@ -1,6 +1,9 @@
 import Link from "@/components/intent-link";
 import { assignTask } from "@/app/actions/records";
+import { AdminDelete } from "@/components/admin-delete";
 import { RecordForm } from "@/components/record-form";
+import { StatusPill } from "@/components/status-mark";
+import { SpecTable } from "@/components/studio-table";
 import { TaskFields, type TaskPerson } from "@/components/task-fields";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -66,21 +69,23 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     <section className="max-w-3xl space-y-5">
       <div>
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{data.title}</h1>
-        <p className="mt-2 text-sm text-[#6f6b64]">
-          {projectLabel} · {assignee.data?.full_name?.trim() || "Unassigned"} · <TaskStatusBadge status={data.status} /> · {data.priority ? `${data.priority[0].toUpperCase()}${data.priority.slice(1)} priority` : ""}
-          {data.deadline ? ` · Due ${displayDate(data.deadline)}` : ""}
-          {isOverdue(data) ? <span className="text-[#8a4032]"> · Overdue</span> : null} · {data.completion_percent}%
-        </p>
-        {data.remarks ? <p className="mt-4 text-sm leading-6">{data.remarks}</p> : null}
-        {canManage || data.assignee_id === session.userId ? (
-          <div className="mt-4">
-            <p className="mb-2 text-xs text-[#8a857c]">Status{canManage ? "" : " · the person who assigned this is told when you change it"}</p>
-            <TaskStatusForm taskId={data.id} status={data.status} />
-          </div>
-        ) : null}
-        <div className="mt-4 flex gap-3 text-sm">
+        <div className="mt-4">
+          <SpecTable
+            rows={[
+              { label: "Project", value: projectLabel },
+              { label: "Assigned", value: assignee.data?.full_name?.trim() || "Unassigned" },
+              { label: "Status", value: <StatusPill status={data.status} /> },
+              { label: "Priority", value: data.priority },
+              { label: "Due", value: data.deadline ? displayDate(data.deadline) : "Not set" },
+              { label: "Complete", value: `${data.completion_percent}%` },
+              { label: "Notes", value: data.remarks || "" },
+            ]}
+          />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
           <Link href={`/projects/${data.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">Open project</Link>
           <Link href="/tasks" className="underline-offset-4 hover:underline">All tasks</Link>
+          {session.role === "admin" ? <AdminDelete id={data.id} kind="task" name={data.title} redirectTo="/tasks" /> : null}
         </div>
       </div>
       {canManage ? (

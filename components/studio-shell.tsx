@@ -357,10 +357,8 @@ export function StudioShell({
       ) : null}
 
       <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
-        {/* Full width next to the menu on every screen. A 1440 px cap (5 Dec) left empty
-            bands on both sides of wide monitors and the client read it as the layout breaking. */}
-        <div className="w-full">
-        <header className="glass sticky top-3 z-20 mx-3 flex items-center gap-3 rounded-full border border-white/80 bg-white px-3 py-2 print:hidden md:mx-6">
+        <div className="sticky top-0 z-20 bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
+        <header className="studio-bar flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
@@ -378,7 +376,7 @@ export function StudioShell({
             <input
               id="studio-search"
               name="q"
-              className="h-12 w-full rounded-full border border-[#e6e1d8] bg-white pl-11 pr-4 text-[15px] outline-none placeholder:text-[#a39e95] focus:border-[#1c1c1a]"
+              className="h-12 w-full rounded-full border border-[#e6e1d8] bg-white pl-11 pr-4 text-[15px] outline-none placeholder:text-[#a39e95] focus:border-[#c4a574]"
               placeholder="Search projects, tasks, people..."
             />
             <button type="submit" className="sr-only">
@@ -441,11 +439,13 @@ export function StudioShell({
           </div>
           <p className="hidden shrink-0 text-sm text-[#6f6b64] sm:block">{today}</p>
         </header>
-        <main className="page-rise px-4 pb-28 pt-5 md:px-8 md:pb-10">
-          {signedIn ? <DeviceAlertsBar /> : null}
-          {children}
-        </main>
         </div>
+        <main className="px-4 pb-28 pt-4 md:px-8 md:pb-10">
+          {signedIn ? <DeviceAlertsBar /> : null}
+          <div key={`${pathname}?${search}`} className="page-rise">
+            {children}
+          </div>
+        </main>
       </div>
       {toast ? (
         <div className="fixed inset-x-3 bottom-24 z-40 rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 shadow-lg md:left-auto md:right-6 md:w-80">

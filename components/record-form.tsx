@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SaveButton } from "@/components/save-button";
 
 export function RecordForm({
   title,
@@ -21,7 +22,7 @@ export function RecordForm({
       <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{description}</p>
       <form
-        className="mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
+        className={`save-sheet relative mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 ${pending ? "is-saving" : ""}`}
         action={async (formData) => {
           setPending(true);
           setError(null);
@@ -39,9 +40,15 @@ export function RecordForm({
       >
         {children}
         {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
-        <button disabled={pending} className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white disabled:opacity-60">
-          {pending ? "Saving..." : "Save"}
-        </button>
+        <SaveButton pending={pending} />
+        {pending ? (
+          <div className="absolute inset-0 grid place-items-center rounded-[22px] bg-white/75">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#1c1c1a] px-4 py-2 text-sm text-white">
+              <span className="save-mark is-busy" aria-hidden="true" />
+              Saving
+            </span>
+          </div>
+        ) : null}
       </form>
     </section>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { setProjectCover } from "@/app/actions/records";
+import { SaveButton } from "@/components/save-button";
 
 export function SiteImageForm({ projectId, hasImage }: { projectId: string; hasImage: boolean }) {
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +62,7 @@ export function SiteImageForm({ projectId, hasImage }: { projectId: string; hasI
       {preview ? <img src={preview} alt="" className="h-40 w-full rounded-2xl object-cover" /> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button disabled={pending || !preview} className="h-10 rounded-full bg-[#c4a574] px-4 text-sm font-medium text-[#1c1c1a] disabled:opacity-40">
-          {pending ? "Saving..." : "Save site image"}
-        </button>
+        <SaveButton pending={pending} idle="Save site image" tone="gold" disabled={!preview} className="h-10" />
         {hasImage ? (
           <button
             type="button"

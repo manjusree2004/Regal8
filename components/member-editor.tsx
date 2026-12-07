@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { assignMemberProject, updateMember } from "@/app/actions/members";
+import { SaveButton } from "@/components/save-button";
 
 export function MemberAccessForm({
   userId,
@@ -45,9 +46,7 @@ export function MemberAccessForm({
         Active
       </label>
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
-      <button disabled={pending} className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white disabled:opacity-60">
-        {pending ? "Saving..." : "Save access"}
-      </button>
+      <SaveButton pending={pending} idle="Save access" />
     </form>
   );
 }
@@ -85,9 +84,7 @@ export function MemberProjectForm({ userId, projects }: { userId: string; projec
       <label className="flex items-center gap-2 text-sm text-[#6f6b64]"><input name="costs" type="checkbox" /> Can see project costs</label>
       <label className="flex items-center gap-2 text-sm text-[#6f6b64]"><input name="wages" type="checkbox" /> Can see wages</label>
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
-      <button disabled={pending} className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white disabled:opacity-60">
-        {pending ? "Saving..." : "Save project access"}
-      </button>
+      <SaveButton pending={pending} idle="Save project access" />
     </form>
   );
 }

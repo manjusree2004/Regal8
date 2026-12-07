@@ -57,7 +57,7 @@ async function saveInvitation(
   const values = {
     ...row,
     status: "pending" as const,
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   };
   if (pending?.[0]) return admin.from("invitations").update(values).eq("id", pending[0].id);
   return admin.from("invitations").insert(values);
@@ -229,7 +229,7 @@ export async function resendInvitation(formData: FormData) {
   if (!issued.userId) return { error: issued.error ?? "The invitation was not emailed." };
   const { error: updateError } = await admin.from("invitations").update({
     status: "pending",
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     manual_link: issued.link,
     auth_user_id: issued.userId,
   }).eq("id", id);

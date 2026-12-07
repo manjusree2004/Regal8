@@ -59,6 +59,7 @@ export async function createPaymentRequest(formData: FormData) {
     if (attached.error) return { error: `The request was saved, but the document was not linked: ${attached.error.message}` };
   }
   revalidatePath("/finance/payments");
+  revalidatePath("/finance");
   await deliverPushes();
   redirect(`/finance/payments/${data.id}`);
 }
@@ -78,6 +79,7 @@ export async function decidePaymentRequest(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance/payments");
+  revalidatePath("/finance");
   await deliverPushes();
   return { error: null };
 }

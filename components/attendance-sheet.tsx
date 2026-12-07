@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveAttendanceDay, submitAttendance } from "@/app/actions/attendance";
+import { SaveButton } from "@/components/save-button";
 import type { AttendanceWorker } from "@/lib/attendance";
 import { dayPay, shiftHours, type WageScope } from "@/lib/crew-pay";
 import { money } from "@/lib/format";
@@ -519,14 +520,14 @@ export function AttendanceSheet({
           </form>
         ) : null}
         {canMark ? (
-          <button
+          <SaveButton
             type="button"
+            pending={saving}
+            idle="Save attendance"
+            disabled={locked && !editReason}
             onClick={save}
-            disabled={saving || (locked && !editReason)}
-            className="h-12 w-full rounded-full bg-[#1c1c1a] px-6 text-sm font-medium text-white disabled:opacity-60 sm:w-auto"
-          >
-            {saving ? "Saving..." : "Save attendance"}
-          </button>
+            className="h-12 w-full px-6 sm:w-auto"
+          />
         ) : null}
       </div>
     </div>

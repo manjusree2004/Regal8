@@ -36,15 +36,18 @@ export type ReportBundle = {
   monthly: { month: string; cost: number; received: number }[];
 };
 
-function startOfMonth() {
-  return `${todayIso().slice(0, 7)}-01`;
+function defaultFrom() {
+  const today = todayIso();
+  const [year, month] = today.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1 - 14, 1));
+  return start.toISOString().slice(0, 10);
 }
 
 const reportCache = ((globalThis as { reportCache?: Map<string, { at: number; bundle: ReportBundle }> }).reportCache ??= new Map());
 
 export async function loadReports(filters: { from?: string; to?: string; project?: string }): Promise<ReportBundle> {
   const session = await loadStudioSession();
-  const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : startOfMonth();
+  const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : defaultFrom();
   const to = filters.to && /^\d{4}-\d{2}-\d{2}$/.test(filters.to) ? filters.to : todayIso();
   const cacheKey = `${session.userId ?? "signed-out"}|${from}|${to}|${filters.project ?? ""}`;
   const cached = reportCache.get(cacheKey);
@@ -92,7 +95,7 @@ export async function loadReports(filters: { from?: string; to?: string; project
     fetchAll(() => supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount", { count: "exact" }).gte("work_date", from).lte("work_date", to).order("id")),
     fetchAll(() => supabase.from("daily_reports").select("id, report_date, status, project_id", { count: "exact" }).gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }).order("id")),
     fetchAll(() => supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date", { count: "exact" }).gte("txn_date", from).lte("txn_date", to).order("id")),
-    fetchAll(() => supabase.from("expenses").select("expense_date, category, total, project_id, description", { count: "exact" }).gte("expense_date", from).lte("expense_date", to).order("id")),
+    fetchAll(() => supabase.from("expenses").select("expense_date, category, total, project_id, description, approval_status, daily_report_id", { count: "exact" }).gte("expense_date", from).lte("expense_date", to).order("id")),
     fetchAll(() => supabase.from("client_receipts").select("received_on, total, project_id", { count: "exact" }).gte("received_on", from).lte("received_on", to).order("id")),
     fetchAll(() => supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at", { count: "exact" }).gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).order("id")),
     supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, cash_in"),
@@ -171,13 +174,18 @@ export async function loadReports(filters: { from?: string; to?: string; project
 
   const summaryRows = summary.error ? [] : (summary.data ?? []).filter((row) => keep(row.project_id));
   const budgets = new Map(projectRows.map((project) => [project.id, project.budget === null || project.budget === undefined ? null : Number(project.budget)]));
+  const directSpend = new Map<string, number>();
+  for (const row of expenseRows) {
+    if (row.daily_report_id || row.approval_status !== "approved") continue;
+    directSpend.set(row.project_id, (directSpend.get(row.project_id) ?? 0) + Number(row.total ?? 0));
+  }
   const projectsCost = summaryRows.map((row) => ({
     projectId: row.project_id,
     project: names.get(row.project_id) ?? "Project",
     budget: budgets.get(row.project_id) ?? null,
     labour: Number(row.labour_cost ?? 0),
     materials: Number(row.material_cost ?? 0),
-    other: Number(row.other_cost ?? 0) + Number(row.equipment_cost ?? 0),
+    other: Number(row.other_cost ?? 0) + Number(row.equipment_cost ?? 0) + (directSpend.get(row.project_id) ?? 0),
     received: Number(row.cash_in ?? 0),
   }));
 

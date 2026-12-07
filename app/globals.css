@@ -20,6 +20,55 @@ body {
   font-family: var(--font-inter), sans-serif;
 }
 
+.save-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  opacity: 0.9;
+  position: relative;
+  flex: none;
+}
+
+.save-mark::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.save-mark.is-busy {
+  border-color: transparent;
+  border-top-color: currentColor;
+  animation: save-spin 0.7s linear infinite;
+}
+
+.save-mark.is-busy::after {
+  display: none;
+}
+
+.save-sheet.is-saving {
+  box-shadow: 0 0 0 3px rgba(47, 125, 87, 0.35);
+  animation: save-pulse 1s ease-in-out infinite;
+}
+
+@keyframes save-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(47, 125, 87, 0.12);
+  }
+}
+
+@keyframes save-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .studio-atmosphere {
   position: fixed;
   inset: 0;
@@ -109,9 +158,15 @@ body {
   animation: studio-float 16s ease-in-out infinite 1.2s;
 }
 
-body > :not(.studio-atmosphere) {
+body > :not(.studio-atmosphere):not(.studio-pop) {
   position: relative;
   z-index: 1;
+}
+
+.studio-bar {
+  background-color: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* Cards used to blur the animated background behind every one of them (backdrop-filter),
@@ -120,19 +175,19 @@ body > :not(.studio-atmosphere) {
    of the cost. Only the top bar keeps the real glass blur. */
 .glass,
 main [class*="bg-white"]:not(input):not(select):not(textarea):not(button),
-header[class*="bg-white"] {
+header[class*="bg-white"]:not(.studio-bar) {
   background-color: rgba(255, 255, 255, 0.74);
   border-color: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 10px 28px rgba(28, 28, 26, 0.1);
+  box-shadow: 0 10px 28px rgba(28, 28, 26, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.66);
 }
 
-header[class*="bg-white"] {
+header[class*="bg-white"]:not(.studio-bar) {
   -webkit-backdrop-filter: blur(16px) saturate(1.15);
   backdrop-filter: blur(16px) saturate(1.15);
 }
 
 main input,
-main select,
+main select:not(.status-select),
 main textarea {
   background-color: #fff;
   box-shadow: none;
@@ -147,7 +202,7 @@ textarea {
 }
 
 .page-rise {
-  animation: studio-rise 0.18s cubic-bezier(0.22, 0.8, 0.3, 1);
+  animation: studio-rise 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 
 .route-bar {
@@ -158,22 +213,45 @@ textarea {
 }
 
 .nav-link {
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 
-.nav-link:hover {
+.nav-link svg {
+  transition: transform 0.22s ease, color 0.22s ease;
+}
+
+.nav-link:hover:not(.is-current) {
   background-color: #242421;
 }
 
-main article,
-main section > .rounded-\[22px\] {
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+.nav-link:hover svg {
+  transform: translateX(2px);
 }
 
-main a article:hover,
-main article:has(> a):hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 40px rgba(28, 28, 26, 0.06);
+.nav-link.is-current,
+.nav-link.is-current:hover {
+  background-color: #322e29;
+  color: #f6efe4;
+  box-shadow: inset 3px 0 0 #c4a574;
+}
+
+.nav-link.is-current svg {
+  color: #e6d3b0;
+}
+
+main article,
+main section > .rounded-\[22px\],
+main section > a[class*="rounded-2xl"],
+main a[class*="rounded-[22px]"] {
+  transition: transform 0.32s cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow 0.32s ease, border-color 0.32s ease, background-color 0.32s ease;
+}
+
+main article:hover,
+main section > a[class*="rounded-2xl"]:hover,
+main a[class*="rounded-[22px]"]:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(28, 28, 26, 0.08);
+  border-color: rgba(196, 165, 116, 0.45);
 }
 
 @keyframes studio-drift {
@@ -207,7 +285,7 @@ main article:has(> a):hover {
 @keyframes studio-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -222,6 +300,30 @@ main article:has(> a):hover {
   to {
     background-position: 140% 0;
   }
+}
+
+main h1:not(.brand-title) {
+  background-image: linear-gradient(#c4a574, #c4a574);
+  background-repeat: no-repeat;
+  background-size: 2.25rem 2px;
+  background-position: left calc(100% - 1px);
+  padding-bottom: 0.45rem;
+}
+
+.draw-card {
+  position: relative;
+}
+
+.draw-card::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 42px;
+  height: 42px;
+  border-top: 1px solid rgba(196, 165, 116, 0.7);
+  border-right: 1px solid rgba(196, 165, 116, 0.7);
+  pointer-events: none;
 }
 
 @keyframes studio-drawer {
@@ -242,15 +344,8 @@ main article:has(> a):hover {
 @media (max-width: 900px) {
   .studio-orb,
   .studio-grid,
-  .studio-float-compass,
-  .page-rise,
-  .route-bar,
-  .nav-drawer,
-  .nav-link,
-  main article,
-  main section > .rounded-\[22px\] {
+  .studio-float-compass {
     animation: none;
-    transition: none;
   }
 
   .studio-float-plan,
@@ -266,12 +361,23 @@ main article:has(> a):hover {
   .studio-float,
   .page-rise,
   .route-bar,
-  .nav-drawer {
+  .nav-drawer,
+  .chart-enter,
+  .meter-fill,
+  .meter-col,
+  main :is([style^="width:"], [style*="; width:"])[class*="rounded-full"] {
     animation: none;
   }
 
   .nav-link:hover,
-  main article:hover {
+  .nav-link:hover svg,
+  main article:hover,
+  main section > a[class*="rounded-2xl"]:hover,
+  main a[class*="rounded-[22px]"]:hover,
+  :is(button, a, label)[class*="rounded-full"]:hover,
+  :is(button, a, label)[class*="rounded-full"]:active,
+  :is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:hover,
+  :is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:active {
     transform: none;
   }
 }
@@ -344,3 +450,173 @@ input[type="time"]::-webkit-datetime-edit-fields-wrapper {
 @media (min-width: 3600px) { html { zoom: 2.34; --zoom: 2.34; } }
 @media (min-width: 3840px) { html { zoom: 2.5; --zoom: 2.5; } }
 @media print { html { zoom: 1; --zoom: 1; } }
+
+:is(button, a, label)[class*="rounded-full"],
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"] {
+  transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow 0.22s ease, background-color 0.22s ease, border-color 0.22s ease, filter 0.22s ease;
+}
+
+:is(button, a, label)[class*="rounded-full"]:hover:not(:disabled),
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:hover {
+  transform: translateY(-1px);
+}
+
+:is(button, a, label)[class*="rounded-full"]:active:not(:disabled),
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#1c1c1a]"],
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"] {
+  background-image: linear-gradient(180deg, #343330 0%, #1c1c1a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(196, 165, 116, 0.32),
+    0 8px 18px rgba(28, 28, 26, 0.12);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#1c1c1a]"]:hover:not(:disabled),
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(212, 184, 138, 0.5),
+    0 12px 24px rgba(28, 28, 26, 0.16);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#1c1c1a]"]:active:not(:disabled),
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:active {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(196, 165, 116, 0.24);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#1c1c1a]"] svg,
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"] svg {
+  transition: transform 0.22s ease;
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#1c1c1a]"]:hover:not(:disabled) svg,
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:hover svg {
+  transform: translateX(1.5px);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#c4a574]"] {
+  background-image: linear-gradient(180deg, #dcc7a2 0%, #c4a574 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 8px 16px rgba(166, 132, 86, 0.18);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#c4a574]"]:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), 0 12px 22px rgba(166, 132, 86, 0.24);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#2f7d57]"] {
+  background-image: linear-gradient(180deg, #3d9470 0%, #2a7050 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 16px rgba(47, 125, 87, 0.16);
+}
+
+:is(button, a, label)[class*="rounded-full"][class*="bg-[#2f7d57]"]:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 12px 22px rgba(47, 125, 87, 0.22);
+}
+
+:is(button, a)[class*="rounded-full"][class*="border"]:not([class*="bg-[#1c1c1a]"]):not([class*="bg-[#2a2926]"]):not([class*="bg-[#2f7d57]"]):not([class*="bg-[#c4a574]"]):not([class*="bg-[#b42318]"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(246, 241, 232, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(28, 28, 26, 0.04);
+}
+
+:is(button, a)[class*="rounded-full"][class*="border"]:not([class*="bg-[#1c1c1a]"]):not([class*="bg-[#2a2926]"]):not([class*="bg-[#2f7d57]"]):not([class*="bg-[#c4a574]"]):not([class*="bg-[#b42318]"]):hover {
+  border-color: #d9cbb6;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 18px rgba(28, 28, 26, 0.07);
+}
+
+:is(button, a, label)[class*="rounded-full"]:disabled {
+  transform: none;
+  box-shadow: none;
+}
+
+:is(button, a, label)[class*="rounded-full"]:focus-visible,
+:is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:focus-visible {
+  outline: 2px solid #c4a574;
+  outline-offset: 2px;
+}
+
+header :is(button, a),
+header :is(button, a):hover,
+header :is(button, a):active {
+  transform: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]),
+select,
+textarea {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):focus,
+select:focus,
+textarea:focus,
+main input:focus,
+main select:focus,
+main textarea:focus,
+header input:focus {
+  border-color: #c4a574;
+  box-shadow: 0 0 0 3px rgba(196, 165, 116, 0.2);
+  outline: none;
+}
+
+.chart-enter {
+  animation: studio-rise 0.45s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.meter-fill,
+main :is([style^="width:"], [style*="; width:"])[class*="rounded-full"] {
+  transform-origin: left center;
+  animation: meter-in 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.meter-col {
+  transform-origin: bottom center;
+  animation: meter-up 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@keyframes meter-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes meter-up {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0.55;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-rise,
+  .chart-enter,
+  .meter-fill,
+  .meter-col,
+  .route-bar,
+  .nav-drawer,
+  main :is([style^="width:"], [style*="; width:"])[class*="rounded-full"] {
+    animation: none;
+  }
+
+  .nav-link:hover svg,
+  main article:hover,
+  main section > a[class*="rounded-2xl"]:hover,
+  main a[class*="rounded-[22px]"]:hover,
+  :is(button, a, label)[class*="rounded-full"]:hover:not(:disabled),
+  :is(button, a, label)[class*="rounded-full"]:active:not(:disabled),
+  :is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:hover,
+  :is(button, a)[class*="rounded-2xl"][class*="bg-[#2a2926]"]:active {
+    transform: none;
+  }
+}

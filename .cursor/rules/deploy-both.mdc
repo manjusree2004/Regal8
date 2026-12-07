@@ -1,0 +1,19 @@
+---
+description: Publish app changes through GitHub (Vercel deploys main automatically)
+alwaysApply: true
+---
+
+# Publish through GitHub only
+
+Two people change this app. The shared copy is `main` on https://github.com/manjusree2004/Regal8.
+The Vercel project `express-juniper-lt8mvzz` is connected to that repo: every push to `main`
+goes live at `https://express-juniper-lt8mvzz.vercel.app` in 1-2 minutes.
+
+1. Before changing anything, run `git pull` so this computer has the other person's latest work.
+2. Check the change on the local dev server: `http://127.0.0.1:3000`.
+3. Commit, run `git pull` again (it merges the other person's newer work), then `git push`.
+   Never force-push (`--force`): it erases the other person's commits.
+4. Never run `vercel deploy --prod` (or any `vercel deploy`). It publishes this computer's files
+   as they are and replaces the live site, erasing every change that is not on this computer.
+
+Leave Vercel environment variables and `.env.local` as they are. Do not print secrets.

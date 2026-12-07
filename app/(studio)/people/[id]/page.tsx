@@ -2,6 +2,7 @@ import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { AssignEveryProjectButton, DeleteMemberButton, RemoveProjectButton } from "@/components/member-actions";
 import { MemberAccessForm, MemberProjectForm } from "@/components/member-editor";
+import { DataTable, SpecTable } from "@/components/studio-table";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -34,28 +35,35 @@ export default async function MemberPage({
     <section className="max-w-2xl space-y-4">
       <Link href="/people" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All members</Link>
       <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{person.full_name}</h1>
-      <p className="text-sm text-[#6f6b64]">{person.email || "No email saved"}</p>
-      {notice ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#2f7d57]">Saved.</p> : null}
+      {notice ? <p className="rounded-2xl border border-[#d7eadf] bg-[#e7f3ec] px-4 py-3 text-sm text-[#2f7d57]">Saved. The table below is the current record.</p> : null}
+      <SpecTable
+        rows={[
+          { label: "Email", value: person.email || "No email saved" },
+          { label: "Role", value: person.role.replaceAll("_", " ") },
+          { label: "Access", value: person.active ? "Active" : "Inactive" },
+        ]}
+      />
       <MemberAccessForm userId={person.id} role={person.role} active={person.active} self={self} />
 
       <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
         <h2 className="text-lg font-semibold">Project access</h2>
-        {(memberships.data ?? []).length === 0 ? (
-          <p className="mt-3 text-sm text-[#8a857c]">Not assigned to a project yet.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-[#f0ece6] text-sm">
-            {(memberships.data ?? []).map((row) => (
-              <li key={row.project_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[#6f6b64]">
-                <span>
-                  {names.get(row.project_id) ?? "Project"} · {row.assignment}
-                  {row.can_view_wages ? " · wages" : ""}
-                  {row.can_view_costs ? " · costs" : ""}
-                </span>
-                <RemoveProjectButton userId={person.id} projectId={row.project_id} projectName={names.get(row.project_id) ?? "this project"} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mt-3">
+          <DataTable
+            columns={["Project", "Assignment", "Wages", "Costs", ""]}
+            empty="Not assigned to a project yet."
+            rows={(memberships.data ?? []).map((row) => ({
+              key: row.project_id,
+              href: `/projects/${row.project_id}`,
+              cells: [
+                names.get(row.project_id) ?? "Project",
+                row.assignment,
+                row.can_view_wages ? "Yes" : "No",
+                row.can_view_costs ? "Yes" : "No",
+                <RemoveProjectButton key={row.project_id} userId={person.id} projectId={row.project_id} projectName={names.get(row.project_id) ?? "this project"} />,
+              ],
+            }))}
+          />
+        </div>
         <div className="mt-4">
           <AssignEveryProjectButton userId={person.id} />
         </div>

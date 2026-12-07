@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "@/components/intent-link";
+import { CountUp } from "@/components/count-up";
 import { BoxIcon, CheckIcon, FinanceIcon, FolderIcon, PeopleIcon } from "@/components/icons";
+import { StatusChip, StatusPill } from "@/components/status-mark";
 import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -16,22 +18,6 @@ const filters = [
   { id: "on_hold", label: "On hold" },
   { id: "completed", label: "Completed" },
 ] as const;
-
-const statusLabel: Record<string, string> = {
-  planning: "Planning",
-  active: "Active",
-  on_hold: "On hold",
-  completed: "Completed",
-  archived: "Archived",
-};
-
-const badgeTone: Record<string, string> = {
-  planning: "bg-[#f3ead7] text-[#8a6232]",
-  active: "bg-[#e7f6ee] text-[#2f7d57]",
-  on_hold: "bg-white/90 text-[#4d4a45]",
-  completed: "bg-[#ece7f6] text-[#5c5670]",
-  archived: "bg-white/90 text-[#4d4a45]",
-};
 
 type ProjectCard = {
   id: string;
@@ -184,9 +170,9 @@ export default async function ProjectsPage({
 
       <div className="flex flex-wrap gap-2">
         <Summary href="/projects" tint="bg-[#f7f1e6]" label="Total projects" value={counts.all} icon={<FolderIcon className="h-4 w-4" />} />
-        <Summary href="/projects?status=active" tint="bg-[#eef6f1]" label="Active" value={counts.active} icon={<span className="text-sm text-[#2f7d57]">▶</span>} />
-        <Summary href="/projects?status=planning" tint="bg-[#f8f1ea]" label="Planning" value={counts.planning} icon={<span className="text-sm text-[#8a6232]">◷</span>} />
-        <Summary href="/projects?status=completed" tint="bg-[#f3f0f8]" label="Completed" value={counts.completed} icon={<CheckIcon className="h-4 w-4" />} />
+        <Summary href="/projects?status=active" tint="bg-[#f8ebe3]" label="Active" value={counts.active} icon={<span className="h-2.5 w-2.5 rounded-full bg-[#c9896e]" />} />
+        <Summary href="/projects?status=planning" tint="bg-[#f8f1ea]" label="Planning" value={counts.planning} icon={<span className="h-2.5 w-2.5 rounded-full bg-[#c4a574]" />} />
+        <Summary href="/projects?status=completed" tint="bg-[#e7f6ee]" label="Completed" value={counts.completed} icon={<span className="h-2.5 w-2.5 rounded-full bg-[#2f7d57]" />} />
       </div>
 
       <form className="flex flex-wrap items-center gap-2" action="/projects">
@@ -205,13 +191,14 @@ export default async function ProjectsPage({
         {filters.map((item) => {
           const on = item.id === selected;
           return (
-            <Link
+            <StatusChip
               key={item.id}
               href={path({ status: item.id })}
-              className={`rounded-full px-3 py-1.5 text-xs ${on ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#6f6b64]"}`}
-            >
-              {item.label} ({counts[item.id]})
-            </Link>
+              status={item.id}
+              label={item.label}
+              count={counts[item.id]}
+              active={on}
+            />
           );
         })}
         <span className="ml-auto flex items-center gap-1">
@@ -237,15 +224,18 @@ export default async function ProjectsPage({
                     {project.cover ? <img src={project.cover} alt="" className="h-full w-full object-cover" /> : (
                       <span className="grid h-full place-items-center text-xs text-[#8a857c]">No site image</span>
                     )}
-                    <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] ${badgeTone[project.status] ?? badgeTone.planning}`}>
-                      {statusLabel[project.status] ?? project.status}
+                    <span className="absolute left-3 top-3">
+                      <StatusPill status={project.status} />
                     </span>
                   </div>
                 ) : null}
                 <div className="p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] tracking-[0.12em] text-[#8a857c]">{project.code}</p>
+                      <p className="flex flex-wrap items-center gap-2 text-[11px] tracking-[0.12em] text-[#8a857c]">
+                        <span>{project.code}</span>
+                        {view === "list" ? <StatusPill status={project.status} /> : null}
+                      </p>
                       <h2 className="truncate text-lg font-semibold">{project.name}</h2>
                       <p className="truncate text-xs text-[#6f6b64]">
                         {project.client}
@@ -280,7 +270,7 @@ function Summary({ href, tint, label, value, icon }: { href: string; tint: strin
     <Link href={href} className={`inline-flex min-w-[140px] flex-1 items-center gap-2 rounded-2xl px-3 py-2 ${tint}`}>
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80">{icon}</span>
       <span>
-        <span className="block text-lg font-semibold leading-none">{value}</span>
+        <span className="block text-lg font-semibold leading-none"><CountUp value={value} /></span>
         <span className="text-[11px] text-[#6f6b64]">{label}</span>
       </span>
     </Link>

@@ -1,7 +1,10 @@
 import Link from "@/components/intent-link";
 import { adjustMaterial, issueMaterial, receiveMaterial, recordLoss, returnMaterial } from "@/app/actions/materials";
+import { AdminDelete } from "@/components/admin-delete";
+import { MaterialProjects } from "@/components/material-projects";
 import { MovementForm } from "@/components/movement-form";
 import { ActionMenu, ModuleBar } from "@/components/module-nav";
+import { DataTable } from "@/components/studio-table";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { money, qty } from "@/lib/format";
 
@@ -77,6 +80,8 @@ export default async function MaterialsPage({
       ) : null}
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
 
+      <MaterialProjects />
+
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Stat label="Materials" value={String(data.items.length)} />
         <Stat label="Low stock" value={String(data.lowCount)} href="/materials?stock=low" />
@@ -107,32 +112,23 @@ export default async function MaterialsPage({
         <button className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Search</button>
       </form>
 
-      {data.items.length === 0 ? (
-        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-10 text-sm text-[#8a857c]">
-          {data.error ? "Materials could not be read." : "No materials match. Add one, then receive stock into it."}
-        </p>
-      ) : (
-        <ul className="divide-y divide-[#f0ece6] overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white">
-          {data.items.map((item) => (
-            <li key={item.id}>
-              <Link href={`/materials/${item.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#fbf9f6]">
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{item.name}</span>
-                  <span className="mt-0.5 block truncate text-sm text-[#6f6b64]">
-                    {item.category || "No category"}
-                    {item.code ? ` · ${item.code}` : ""}
-                    {item.storage_location ? ` · ${item.storage_location}` : ""}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block text-sm font-medium">{qty(item.available_qty)} {unitLabel(item.unit)}</span>
-                  {isLowStock(item) ? <span className="text-xs text-[#8a4032]">Low</span> : <span className="text-xs text-[#2f7d57]">In stock</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable
+        columns={["Material", "Category", "Location", "On hand", "Status", ...(access.money ? ["Value"] : []), ...(access.admin ? ["Delete"] : [])]}
+        empty={data.error ? "Materials could not be read." : "No materials match. Add one, then receive stock into it."}
+        rows={data.items.map((item) => ({
+          key: item.id,
+          href: `/materials/${item.id}`,
+          cells: [
+            item.name,
+            item.category || "—",
+            item.storage_location || "—",
+            `${qty(item.available_qty)} ${unitLabel(item.unit)}`,
+            isLowStock(item) ? <span className="text-[#8a4032]">Low</span> : <span className="text-[#2f7d57]">In stock</span>,
+            ...(access.money ? [item.unit_cost === null ? "—" : money(item.available_qty * item.unit_cost)] : []),
+            ...(access.admin ? [<AdminDelete key="delete" id={item.id} kind="material" name={item.name} />] : []),
+          ],
+        }))}
+      />
     </section>
   );
 }

@@ -115,8 +115,8 @@ export default async function ReportsPage({
               <Ring percent={progressPct} completed={completed} inProgress={inProgress} pending={pending} />
               <ul className="w-full max-w-sm space-y-3 text-sm">
                 <Legend swatch="#2f7d57" label="Completed" value={String(completed)} />
-                <Legend swatch="#e7d7be" label="In progress" value={String(inProgress)} />
-                <Legend swatch="#d9d4cc" label="Pending" value={String(pending)} />
+                <Legend swatch="#c9896e" label="In progress" value={String(inProgress)} />
+                <Legend swatch="#e6cc7a" label="Pending" value={String(pending)} />
               </ul>
             </div>
             {data.progress.length > 0 ? (
@@ -368,7 +368,7 @@ function Ring({ percent, completed, inProgress, pending }: { percent: number; co
   const b = a + (inProgress / total) * 360;
   const paint = completed + inProgress + pending === 0
     ? "#efeae2"
-    : `conic-gradient(#2f7d57 0deg ${a}deg, #e7d7be ${a}deg ${b}deg, #d9d4cc ${b}deg 360deg)`;
+    : `conic-gradient(#2f7d57 0deg ${a}deg, #c9896e ${a}deg ${b}deg, #e6cc7a ${b}deg 360deg)`;
   return (
     <div className="grid h-44 w-44 shrink-0 place-items-center rounded-full" style={{ background: paint }}>
       <div className="grid h-28 w-28 place-items-center rounded-full bg-white text-center">
