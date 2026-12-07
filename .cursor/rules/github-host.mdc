@@ -1,0 +1,14 @@
+---
+description: Host this project on GitHub, not only on this computer
+alwaysApply: true
+---
+
+# Host on GitHub
+
+The studio repository lives on GitHub:
+
+https://github.com/manjusree2004/arch-firm
+
+`main` tracks `github/main`. After a commit that should be kept, push it there with `git push`. This computer is a working copy, not the host.
+
+Leave the private repository private. Do not print tokens or `.env` files. Do not put secrets in the repo.
