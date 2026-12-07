@@ -94,7 +94,7 @@ body {
   width: 52vw;
   height: 52vw;
   background: radial-gradient(circle, rgba(47, 125, 87, 0.42), transparent 68%);
-  animation: studio-drift 28s ease-in-out infinite alternate;
+  animation: studio-drift 20s ease-in-out infinite alternate;
 }
 
 .studio-orb-gold {
@@ -103,7 +103,7 @@ body {
   width: 48vw;
   height: 48vw;
   background: radial-gradient(circle, rgba(196, 165, 116, 0.55), transparent 66%);
-  animation: studio-drift 22s ease-in-out infinite alternate-reverse;
+  animation: studio-drift 16s ease-in-out infinite alternate-reverse;
 }
 
 .studio-orb-ink {
@@ -112,7 +112,7 @@ body {
   width: 56vw;
   height: 46vw;
   background: radial-gradient(circle, rgba(61, 79, 58, 0.2), transparent 70%);
-  animation: studio-drift 32s ease-in-out infinite alternate;
+  animation: studio-drift 23s ease-in-out infinite alternate;
 }
 
 .studio-grid {
@@ -123,9 +123,10 @@ body {
     linear-gradient(90deg, rgba(28, 28, 26, 0.07) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: radial-gradient(circle at 50% 40%, black, transparent 78%);
-  animation: studio-drift 40s ease-in-out infinite alternate;
+  animation: studio-drift 29s ease-in-out infinite alternate;
 }
 
+/* Background drawings move about 1.4x the first speed (7 Dec): visible, still calm. */
 .studio-float {
   position: absolute;
   opacity: 0.5;
@@ -135,14 +136,14 @@ body {
   top: 7%;
   right: 2%;
   width: min(340px, 46vw);
-  animation: studio-float 18s ease-in-out infinite;
+  animation: studio-float 13s ease-in-out infinite;
 }
 
 .studio-float-arch {
   bottom: 4%;
   left: 18%;
   width: min(200px, 22vw);
-  animation: studio-float 22s ease-in-out infinite reverse;
+  animation: studio-float 16s ease-in-out infinite reverse;
 }
 
 .studio-float-compass {
@@ -150,7 +151,7 @@ body {
   left: 5%;
   width: min(132px, 14vw);
   opacity: 0.2;
-  animation: studio-spin 80s linear infinite;
+  animation: studio-spin 57s linear infinite;
 }
 
 .studio-float-section {
@@ -159,7 +160,7 @@ body {
   width: min(240px, 24vw);
   color: #8a6a3b;
   opacity: 0.34;
-  animation: studio-float 16s ease-in-out infinite 1.2s;
+  animation: studio-float 11.5s ease-in-out infinite 1.2s;
 }
 
 body > :not(.studio-atmosphere):not(.studio-pop) {
@@ -355,7 +356,7 @@ main h1:not(.brand-title) {
   .studio-float-plan,
   .studio-float-arch,
   .studio-float-section {
-    animation: studio-float 28s ease-in-out infinite;
+    animation: studio-float 20s ease-in-out infinite;
   }
 }
 
