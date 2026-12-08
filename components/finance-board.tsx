@@ -216,17 +216,17 @@ export function FinanceBoard({
       <article className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white">
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.9fr)]">
           <div className="bg-[#1c1c1a] px-5 py-6 text-white sm:px-7">
-            <p className="text-xs tracking-[0.16em] text-white/60">BALANCE</p>
+            <p className="text-xs tracking-[0.16em] text-white/60">PROFIT</p>
             <p className={`mt-3 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl ${balance < 0 ? "text-[#f0b2a6]" : "text-white"}`}>{money(balance)}</p>
-            <p className="mt-3 max-w-md text-sm leading-6 text-white/70">Received minus spend. This updates as the figures change.</p>
+            <p className="mt-3 max-w-md text-sm leading-6 text-white/70">Selling price minus spend. This updates as the figures change.</p>
             <div className="mt-6 space-y-3">
-              <Meter label="Received" value={received} width={(received / scale) * 100} bar="bg-[#8fbf9b]" />
+              <Meter label="Selling price" value={received} width={(received / scale) * 100} bar="bg-[#8fbf9b]" />
               <Meter label="Spent" value={spent} width={(spent / scale) * 100} bar="bg-[#f0d9a0]" />
             </div>
           </div>
           <div className="grid grid-cols-2 bg-[#f7f4ee]">
             <Summary label="Spent" value={money(spent)} />
-            <Summary label="Received" value={money(received)} />
+            <Summary label="Selling price" value={money(received)} />
             <Summary label="Still to collect" value={pending === null ? "No budget set" : money(pending)} />
             <Summary label="Projects" value={String(projects.length)} />
           </div>
@@ -238,8 +238,8 @@ export function FinanceBoard({
           <h2 className="text-lg font-semibold">Projects</h2>
           <p className="mt-1 text-sm text-[#6f6b64]">
             {canEdit
-              ? "Type the budget, spend, and received for each project, then save. Balance is calculated and cannot be typed."
-              : "Budget, spend, received, and the calculated balance for each project."}
+              ? "Type the budget, spend, and selling price for each project, then save. Profit is calculated and cannot be typed."
+              : "Budget, spend, selling price, and the calculated profit for each project."}
           </p>
         </div>
         {error ? <p className="px-5 pt-4 text-sm text-[#8a4032]">{error}</p> : null}
@@ -261,7 +261,7 @@ export function FinanceBoard({
                     </p>
                   </div>
                   <p className={`shrink-0 text-right font-semibold ${rowBalance < 0 ? "text-[#8a4032]" : "text-[#2f7d57]"}`}>
-                    <span className="block text-xs font-normal text-[#8a857c]">Balance</span>
+                    <span className="block text-xs font-normal text-[#8a857c]">Profit</span>
                     {money(rowBalance)}
                   </p>
                 </div>
@@ -277,14 +277,14 @@ export function FinanceBoard({
                       <AmountField label={`Spend for ${project.name}`} value={draft.spent} onChange={(value) => edit(project.id, "spent", value)} />
                     </div>
                     <div>
-                      <p className="mb-1 text-xs text-[#8a857c]">Received</p>
-                      <AmountField label={`Received for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
+                      <p className="mb-1 text-xs text-[#8a857c]">Selling price</p>
+                      <AmountField label={`Selling price for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
                     </div>
                   </div>
                 ) : (
                   <dl className="grid grid-cols-2 gap-2 text-xs">
                     <div><dt className="text-[#8a857c]">Spent</dt><dd className="mt-0.5 text-sm font-medium">{money(project.bookSpent ?? project.spent)}</dd></div>
-                    <div><dt className="text-[#8a857c]">Received</dt><dd className="mt-0.5 text-sm">{money(project.bookReceived ?? project.received)}</dd></div>
+                    <div><dt className="text-[#8a857c]">Selling price</dt><dd className="mt-0.5 text-sm">{money(project.bookReceived ?? project.received)}</dd></div>
                   </dl>
                 )}
                 {canEdit && dirty ? (
@@ -312,8 +312,8 @@ export function FinanceBoard({
                   <th className="px-3 py-3 text-right font-medium">Materials</th>
                   <th className="px-3 py-3 text-right font-medium">Other</th>
                   <th className="px-3 py-3 text-right font-medium">Spent</th>
-                  <th className="px-3 py-3 text-right font-medium">Received</th>
-                  <th className="px-3 py-3 text-right font-medium">Balance</th>
+                  <th className="px-3 py-3 text-right font-medium">Selling price</th>
+                  <th className="px-3 py-3 text-right font-medium">Profit</th>
                   {canEdit ? <th className="px-5 py-3 font-medium" /> : null}
                 </tr>
               </thead>
@@ -347,7 +347,7 @@ export function FinanceBoard({
                     </td>
                     <td className="px-3 py-3 text-right">
                       {canEdit ? (
-                        <AmountField className="ml-auto max-w-[9.5rem]" label={`Received for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
+                        <AmountField className="ml-auto max-w-[9.5rem]" label={`Selling price for ${project.name}`} value={draft.received} onChange={(value) => edit(project.id, "received", value)} />
                       ) : (
                         money(project.bookReceived ?? project.received)
                       )}
@@ -512,13 +512,13 @@ export function BooksEditor({ projectId, budget, spent, received }: { projectId:
           <AmountField className="mt-2" label="Spend" value={draftSpent} onChange={(value) => { setSaved(false); setDraftSpent(value); }} />
         </label>
         <label className="block text-xs text-[#8a857c]">
-          Received
-          <AmountField className="mt-2" label="Received" value={draftReceived} onChange={(value) => { setSaved(false); setDraftReceived(value); }} />
+          Selling price
+          <AmountField className="mt-2" label="Selling price" value={draftReceived} onChange={(value) => { setSaved(false); setDraftReceived(value); }} />
         </label>
         <div>
-          <p className="text-xs text-[#8a857c]">Balance</p>
+          <p className="text-xs text-[#8a857c]">Profit</p>
           <p className={`mt-2 text-lg font-semibold ${balance < 0 ? "text-[#8a4032]" : "text-[#2f7d57]"}`}>{money(balance)}</p>
-          <p className="text-xs text-[#8a857c]">Received minus spend</p>
+          <p className="text-xs text-[#8a857c]">Selling price minus spend</p>
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3">

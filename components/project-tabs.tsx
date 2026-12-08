@@ -7,6 +7,7 @@ const tabs = [
   { id: "materials", label: "Materials" },
   { id: "team", label: "Team" },
   { id: "files", label: "Files" },
+  { id: "photos", label: "Site photos" },
   { id: "snags", label: "Snags" },
   { id: "finance", label: "Finance" },
 ] as const;

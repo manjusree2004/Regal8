@@ -118,7 +118,7 @@ export function MonthlyChart({ rows }: { rows: { month: string; cost: number; re
         <Tooltip cursor={{ fill: "#f7f4ee" }} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <Bar dataKey="cost" name="Expenses" fill={clay} maxBarSize={22} radius={[4, 4, 0, 0]} isAnimationActive={motion} animationDuration={700} animationEasing="ease-out" />
-        <Bar dataKey="received" name="Received" fill={green} maxBarSize={22} radius={[4, 4, 0, 0]} isAnimationActive={motion} animationDuration={700} animationEasing="ease-out" />
+        <Bar dataKey="received" name="Selling price" fill={green} maxBarSize={22} radius={[4, 4, 0, 0]} isAnimationActive={motion} animationDuration={700} animationEasing="ease-out" />
       </BarChart>
     </ChartFrame>
   );

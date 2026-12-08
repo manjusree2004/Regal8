@@ -43,7 +43,7 @@ export default async function ResourcesPage({
   const category = categories.some((item) => item[0] === filters.category) ? filters.category ?? "" : "";
   const view = filters.view === "equipment" || filters.view === "upload" ? filters.view : "files";
   const supabase = await createClient();
-  const documentsQuery = supabase?.from("documents").select("id, title, category, created_at, project_id, projects(name)").eq("archived", false).order("created_at", { ascending: false }).limit(80);
+  const documentsQuery = supabase?.from("documents").select("id, title, category, created_at, project_id, projects(name)").eq("archived", false).or("current_path.is.null,current_path.not.like.site-photos/*").order("created_at", { ascending: false }).limit(80);
   const [files, equipment, stock, projects] = supabase
     ? await Promise.all([
         category ? documentsQuery!.eq("category", category) : documentsQuery!,

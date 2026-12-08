@@ -17,6 +17,8 @@ import { createClient } from "@/lib/supabase/server";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
+import { RemoveSitePhoto, SitePhotoForm } from "@/components/site-photo-form";
+import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,7 @@ const tabs = [
   { id: "materials", label: "Materials" },
   { id: "team", label: "Team" },
   { id: "files", label: "Files" },
+  { id: "photos", label: "Site photos" },
   { id: "snags", label: "Snags" },
   { id: "finance", label: "Finance" },
 ] as const;
@@ -164,6 +167,8 @@ export default async function ProjectDetailPage({
           <TeamPanel projectId={id} canManage={session.role === "admin"} />
         ) : tab === "files" ? (
           <FilesPanel projectId={id} canManage={session.role === "admin"} />
+        ) : tab === "photos" ? (
+          <SitePhotosPanel projectId={id} userId={session.userId ?? ""} role={session.role ?? ""} />
         ) : tab === "snags" ? (
           <SnagBoard projectId={id} canManage={canManage} canDelete={session.role === "admin"} />
         ) : tab === "finance" ? (
@@ -294,6 +299,64 @@ async function TeamPanel({ projectId, canManage }: { projectId: string; canManag
   );
 }
 
+async function SitePhotosPanel({ projectId, userId, role }: { projectId: string; userId: string; role: string }) {
+  const supabase = await createClient();
+  const [photos, membership] = await Promise.all([
+    loadSitePhotos(projectId),
+    supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", projectId).eq("user_id", userId),
+  ]);
+  // Same rule as the database: an admin, or a member of this project who may upload or edit.
+  const canUpload = role === "admin" || (role !== "client_rep" && (membership.data ?? []).some((row) => row.can_edit || row.can_upload));
+  const total = photos.days.reduce((sum, item) => sum + item.photos.length, 0);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">Site photos</h2>
+        <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, each with what it shows, when it was taken, and the stage of the work.</p>
+      </div>
+      {canUpload ? <SitePhotoForm projectId={projectId} lastStage={photos.lastStage} stages={stageSuggestions} /> : null}
+      {photos.error ? <p className="text-sm text-[#8a4032]">{photos.error}</p> : null}
+      {total === 0 && !photos.error ? (
+        <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-8 text-sm text-[#8a857c]">No site photos yet.</p>
+      ) : null}
+      {photos.days.map((group) => (
+        <article key={group.date} className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 sm:p-5">
+          <h3 className="flex items-baseline justify-between gap-3 text-base font-semibold">
+            <span>{displayDate(group.date)}</span>
+            <span className="text-xs font-normal text-[#8a857c]">{group.photos.length === 1 ? "1 photo" : `${group.photos.length} photos`}</span>
+          </h3>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {group.photos.map((photo) => (
+              <li key={photo.id} className="overflow-hidden rounded-2xl border border-[#f0ece6] bg-[#fbfaf7]">
+                {photo.thumbUrl ? (
+                  <a href={photo.fullUrl ?? photo.thumbUrl} target="_blank" rel="noreferrer" className="block bg-[#e7e2d8]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.thumbUrl} alt={photo.description} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
+                  </a>
+                ) : (
+                  <div className="grid aspect-[4/3] place-items-center bg-[#e7e2d8] text-xs text-[#8a857c]">Photo not available</div>
+                )}
+                <div className="space-y-1.5 p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium text-[#1c1c1a]">{photo.time || "Time not set"}</span>
+                    {photo.stage ? <span className="rounded-full bg-[#f3e6cf] px-2 py-0.5 text-[#8a6232]">{photo.stage}</span> : null}
+                  </div>
+                  <p className="text-sm leading-5 text-[#1c1c1a]">{photo.description}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs text-[#8a857c]">{photo.by ? `By ${photo.by}` : ""}</span>
+                    {canUpload ? <RemoveSitePhoto id={photo.id} projectId={projectId} /> : null}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 async function FilesPanel({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const supabase = await createClient();
   const { data, error } = await supabase!
@@ -301,6 +364,7 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
     .select("id, title, category")
     .eq("project_id", projectId)
     .eq("archived", false)
+    .or("current_path.is.null,current_path.not.like.site-photos/*") // site photos have their own tab
     .order("created_at", { ascending: false });
 
   return (
@@ -373,15 +437,15 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
           <>
             <Fact label="Budget" value={budget === null ? "Not set" : money(budget)} />
             <Fact label="Spent" value={money(spent)} />
-            <Fact label="Received" value={money(received)} />
-            <Fact label="Balance" value={money(received - spent)} />
+            <Fact label="Selling price" value={money(received)} />
+            <Fact label="Profit" value={money(received - spent)} />
           </>
         )}
       </div>
       {summary.data ? (
         <p className="text-sm leading-6 text-[#6f6b64]">
           Approved site records: labour {money(labour)}, materials {money(materials)}, equipment {money(equipment)}.
-          {budget !== null ? ` Remaining budget ${money(budget - spent)}.` : ""}
+          {budget !== null ? ` Deviation (budget minus spend) ${money(budget - spent)}.` : ""}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">

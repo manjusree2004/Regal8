@@ -54,7 +54,7 @@ export default async function FinancePage() {
 
   return (
     <section className="space-y-4">
-      <ModuleBar title="Finance" note="The owner types the budget, spend, and received. Balance is received minus spend.">
+      <ModuleBar title="Finance" note="The owner types the budget, spend, and selling price. Profit is selling price minus spend.">
         <ActionMenu
           label="Record"
           items={[

@@ -15,9 +15,9 @@ export function OverviewBars({
 }) {
   const rows = [
     { name: "Budget", value: budget },
-    { name: "Received", value: received },
+    { name: "Selling price", value: received },
     { name: "Spent", value: spent },
-    { name: "Remaining", value: remaining },
+    { name: "Deviation", value: remaining },
   ];
   const peak = Math.max(1, ...rows.map((row) => row.value));
 

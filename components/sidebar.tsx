@@ -60,6 +60,7 @@ export function Sidebar({
         { href: `/projects/${projectId}?tab=materials`, tab: "materials", label: "Materials" },
         { href: `/projects/${projectId}?tab=team`, tab: "team", label: "Team" },
         { href: `/projects/${projectId}?tab=files`, tab: "files", label: "Files" },
+        { href: `/projects/${projectId}?tab=photos`, tab: "photos", label: "Site photos" },
         { href: `/projects/${projectId}?tab=snags`, tab: "snags", label: "Snags" },
         { href: `/projects/${projectId}?tab=finance`, tab: "finance", label: "Finance" },
       ]

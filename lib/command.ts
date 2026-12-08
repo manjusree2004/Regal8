@@ -208,7 +208,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
     supabase.from("attendance").select("worker_id, project_id, status, headcount").eq("work_date", today),
     supabase.from("daily_reports").select("id, status").eq("report_date", today),
-    supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false).or("current_path.is.null,current_path.not.like.site-photos/*"),
     loadDashboardTotals(supabase, momentumSince()),
     canViewMaterials
       ? supabase.from("material_stock").select("id, name, category, available_qty, minimum_qty, unit_cost, active")
