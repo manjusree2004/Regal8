@@ -54,9 +54,17 @@ export async function createPaymentRequest(formData: FormData) {
   const file = formData.get("attachment");
   if (file instanceof File && file.size > 0) {
     const stored = await storeRequestFile(supabase, data.id, file, "attachment");
-    if (stored.error) return { error: `The request was saved, but the document was not: ${stored.error}` };
-    const attached = await supabase.from("payment_requests").update({ attachment_path: stored.path }).eq("id", data.id);
-    if (attached.error) return { error: `The request was saved, but the document was not linked: ${attached.error.message}` };
+    const attached = stored.error
+      ? { error: stored.error }
+      : await supabase.from("payment_requests").update({ attachment_path: stored.path }).eq("id", data.id);
+    if (attached.error) {
+      // The request itself is saved. Staying on the form invited a second Save and a duplicate
+      // request, so open the saved request and say there that the document is missing.
+      revalidatePath("/finance/payments");
+      revalidatePath("/finance");
+      await deliverPushes();
+      redirect(`/finance/payments/${data.id}?attachment=failed`);
+    }
   }
   revalidatePath("/finance/payments");
   revalidatePath("/finance");
@@ -163,7 +171,10 @@ async function storeRequestFile(
   ]);
   const extension = allowed.get(file.type);
   if (!extension) return { error: "Upload a JPEG, PNG, WebP, or PDF.", path: null as string | null };
-  const path = `${id}/${prefix}.${crypto.randomUUID()}.${extension}`;
+  // Storage only accepts a request document whose SECOND folder is "attachment.<something>"
+  // (policy payment_request_attachment_insert). "<id>/attachment.<uuid>.pdf" has no second
+  // folder, so every document was refused; "<id>/attachment.<uuid>/document.pdf" matches.
+  const path = `${id}/${prefix}.${crypto.randomUUID()}/document.${extension}`;
   const uploaded = await supabase.storage.from("payment-proofs").upload(path, new Uint8Array(await file.arrayBuffer()), {
     contentType: file.type,
     upsert: false,

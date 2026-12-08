@@ -8,8 +8,15 @@ import { loadPayment } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
-export default async function PaymentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaymentDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ attachment?: string }>;
+}) {
   const { id } = await params;
+  const attachmentFailed = (await searchParams).attachment === "failed";
   const data = await loadPayment(id);
   if (!data.session.signedIn) return <p className="text-sm text-[#6f6b64]">Sign in to open this request.</p>;
   if (!data.request) {
@@ -46,6 +53,11 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           {isAdmin ? <AdminDelete id={request.id} kind="payment" name={request.title || request.code} redirectTo="/finance/payments" /> : null}
         </div>
       </div>
+      {attachmentFailed && !request.attachment_path ? (
+        <p className="rounded-2xl border border-[#f0c9c4] bg-[#fdf3f1] px-4 py-3 text-sm leading-6 text-[#8a4032]">
+          The request was saved, but its document did not upload. Share the document with {request.recipient_name || "the person paying"} directly, or delete this request and make it again.
+        </p>
+      ) : null}
       <p className="max-w-2xl text-sm leading-6 text-[#6f6b64]">{request.reason}</p>
       <dl className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm sm:grid-cols-2">
         <Item label="Requested by" value={request.requester_name || "Saved member"} />
