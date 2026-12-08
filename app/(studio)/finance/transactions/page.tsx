@@ -3,7 +3,7 @@ import { AdminDelete } from "@/components/admin-delete";
 import { ProjectStacks } from "@/components/project-stacks";
 import { DataTable } from "@/components/studio-table";
 import { ModuleBar } from "@/components/module-nav";
-import { buildLedger } from "@/lib/finance-ledger";
+import { buildLedger, ledgerDeleteKind, ledgerProofHref, unlinkedProject, type PaidRequestRow } from "@/lib/finance-ledger";
 import { money, shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -18,15 +18,16 @@ export default async function TransactionsPage() {
   const supabase = await createClient();
   if (!supabase) return <Message title="Transactions" body="Supabase is not connected." />;
 
-  const [projects, expenses, receipts, proofs] = await Promise.all([
+  const [projects, expenses, receipts, proofs, paid] = await Promise.all([
     supabase.from("projects").select("id, name").order("name"),
     supabase.from("expenses").select("id, expense_date, category, total, description, project_id, daily_report_id, created_at").order("created_at", { ascending: false }),
     supabase.from("client_receipts").select("id, received_on, total, method, project_id, created_at").order("created_at", { ascending: false }),
     supabase.from("expenses").select("id").not("receipt_path", "is", null),
+    supabase.from("payment_requests").select("id, code, title, amount, paid_amount, paid_on, project_id, created_at, confirmed_at").eq("status", "paid").order("created_at", { ascending: false }),
   ]);
   const names = new Map((projects.data ?? []).map((project) => [project.id, project.name]));
   const proofIds = new Set((proofs.data ?? []).map((row) => row.id));
-  const rows = buildLedger(expenses.data ?? [], receipts.data ?? [], names, proofIds);
+  const rows = buildLedger(expenses.data ?? [], receipts.data ?? [], names, proofIds, (paid.error ? [] : paid.data ?? []) as PaidRequestRow[]);
   const canDelete = session.role === "admin";
   const known = new Set((projects.data ?? []).map((project) => project.id));
   const directory = [...(projects.data ?? [])];
@@ -36,6 +37,7 @@ export default async function TransactionsPage() {
       directory.push({ id: row.projectId, name: row.detail || "Project" });
     }
   }
+  if (rows.some((row) => row.projectId === unlinkedProject.id)) directory.push(unlinkedProject);
 
   return (
     <section className="space-y-4">
@@ -57,7 +59,7 @@ export default async function TransactionsPage() {
             name: project.name,
             count: history.length,
             note: `${history.length} ${history.length === 1 ? "transaction" : "transactions"}`,
-            href: `/projects/${project.id}?tab=finance`,
+            href: project.id ? `/projects/${project.id}?tab=finance` : "/finance/payments?box=paid",
             panel: (
               <DataTable
                 columns={["Date", "Type", "Record", "Amount", "Proof", ...(canDelete ? ["Delete"] : [])]}
@@ -72,9 +74,9 @@ export default async function TransactionsPage() {
                       {row.kind === "Receipt" ? "+" : "−"} {money(row.amount)}
                     </span>,
                     row.proof ? (
-                      <a key="proof" href={`/finance/proof/${row.id}`} className="underline-offset-4 hover:underline">Open</a>
+                      <a key="proof" href={ledgerProofHref(row)} className="underline-offset-4 hover:underline">Open</a>
                     ) : "—",
-                    ...(canDelete ? [<AdminDelete key="delete" id={row.id} kind={row.kind === "Receipt" ? "receipt" : "expense"} name={row.title} />] : []),
+                    ...(canDelete ? [<AdminDelete key="delete" id={row.id} kind={ledgerDeleteKind(row)} name={row.title} />] : []),
                   ],
                 }))}
               />

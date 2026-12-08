@@ -5,6 +5,7 @@ import Link from "@/components/intent-link";
 import { SaveFileLink } from "@/components/save-file-link";
 import { saveProjectBooks } from "@/app/actions/records";
 import { AdminDelete } from "@/components/admin-delete";
+import { ledgerDeleteKind, ledgerProofHref } from "@/lib/finance-ledger";
 import { SaveButton } from "@/components/save-button";
 import { OverviewBars } from "@/components/overview-bars";
 import { FoldArrow, ProjectStacks } from "@/components/project-stacks";
@@ -27,12 +28,13 @@ export type FinanceProject = {
 export type FinanceTransaction = {
   id: string;
   projectId: string;
-  kind: "Expense" | "Receipt";
+  kind: "Expense" | "Receipt" | "Payment";
   title: string;
   detail: string;
   date: string;
   amount: number;
   proof?: boolean;
+  href?: string;
 };
 
 export type FinanceRequest = {
@@ -84,6 +86,7 @@ export function FinanceBoard({
   requests,
   canEdit,
   canDelete = false,
+  unlinkedSpent = 0,
 }: {
   projects: FinanceProject[];
   directories: { id: string; name: string }[];
@@ -91,6 +94,8 @@ export function FinanceBoard({
   requests: FinanceRequest[];
   canEdit: boolean;
   canDelete?: boolean;
+  /** Paid payment requests with no project: they count in the studio's total spend. */
+  unlinkedSpent?: number;
 }) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(projects.map((project) => [project.id, opening(project)])));
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -110,7 +115,7 @@ export function FinanceBoard({
       name,
       count: rows.length,
       note: `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`,
-      href: `/projects/${id}?tab=finance`,
+      href: id ? `/projects/${id}?tab=finance` : "/finance/payments?box=paid",
       panel: rows.length === 0 ? (
         <p className="text-sm text-[#8a857c]">No expenses or client receipts on this project yet.</p>
       ) : (
@@ -125,13 +130,13 @@ export function FinanceBoard({
                 <p className="truncate text-xs text-[#8a857c]">{shortDate(row.date)}</p>
               </div>
               {row.proof ? (
-                <a href={`/finance/proof/${row.id}`} className="shrink-0 text-xs text-[#6f6b64] underline-offset-4 hover:underline">Proof</a>
+                <a href={ledgerProofHref(row)} className="shrink-0 text-xs text-[#6f6b64] underline-offset-4 hover:underline">Proof</a>
               ) : null}
               <span className={`shrink-0 text-sm font-semibold ${row.kind === "Receipt" ? "text-[#2f7d57]" : "text-[#8a4032]"}`}>
                 {row.kind === "Receipt" ? "+" : "−"} {money(row.amount)}
               </span>
               {canDelete ? (
-                <AdminDelete id={row.id} kind={row.kind === "Receipt" ? "receipt" : "expense"} name={row.title} />
+                <AdminDelete id={row.id} kind={ledgerDeleteKind(row)} name={row.title} />
               ) : null}
             </li>
           ))}
@@ -154,7 +159,7 @@ export function FinanceBoard({
       dirty: draft.budget !== draft.savedBudget || draft.spent !== draft.savedSpent || draft.received !== draft.savedReceived,
     };
   });
-  const spent = rows.reduce((sum, row) => sum + row.spent, 0);
+  const spent = rows.reduce((sum, row) => sum + row.spent, 0) + unlinkedSpent;
   const received = rows.reduce((sum, row) => sum + row.received, 0);
   const balance = received - spent;
   const budgeted = rows.reduce((sum, row) => sum + (row.budget ?? 0), 0);

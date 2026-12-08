@@ -8,6 +8,7 @@ import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
 import { PhoneApp } from "@/components/phone-app";
 import { DeviceAlertsBar, DeviceAlertsRow } from "@/components/device-alerts";
 import { Sidebar } from "@/components/sidebar";
+import { cleanNoticeText } from "@/lib/notice-text";
 
 export type ShellNotice = {
   id: string;
@@ -181,14 +182,15 @@ export function StudioShell({
     function load(announce: boolean) {
       chain = chain.then(async () => {
         if (!active || !userId) return;
-        const { data } = await supabase!
+        const { data: rows } = await supabase!
           .from("notifications")
           .select("id, title, body, link")
           .eq("user_id", userId)
           .is("read_at", null)
           .order("created_at", { ascending: false })
           .limit(12);
-        if (!active || !data) return;
+        if (!active || !rows) return;
+        const data = rows.map((notice) => ({ ...notice, title: cleanNoticeText(notice.title), body: cleanNoticeText(notice.body) }));
         const fresh = data.find((notice) => !seen.current.has(notice.id));
         for (const notice of data) seen.current.add(notice.id);
         setItems(data);

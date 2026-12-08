@@ -12,6 +12,7 @@ import { SnagBoard } from "@/components/snag-board";
 import { AdminDelete } from "@/components/admin-delete";
 import { DataTable } from "@/components/studio-table";
 import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
+import { paidValue, type PaidRequestRow } from "@/lib/finance-ledger";
 import { createClient } from "@/lib/supabase/server";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
@@ -336,13 +337,17 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
     return <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#6f6b64]">Money for this project stays hidden for this account.</p>;
   }
   const supabase = await createClient();
-  const [expenses, receipts, summary, project, proofs] = await Promise.all([
+  const [expenses, receipts, summary, project, proofs, paid] = await Promise.all([
     supabase!.from("expenses").select("id, expense_date, category, amount_net, total, description, receipt_ref, approval_status, daily_report_id").eq("project_id", projectId).order("expense_date", { ascending: false }),
     supabase!.from("client_receipts").select("id, received_on, amount_net, method, reference").eq("project_id", projectId).order("received_on", { ascending: false }),
     supabase!.from("project_money_summary").select("labour_cost, material_cost, equipment_cost, other_cost, expense_vat, cash_in").eq("project_id", projectId).maybeSingle(),
     supabase!.from("projects").select("budget").eq("id", projectId).maybeSingle(),
     supabase!.from("expenses").select("id").eq("project_id", projectId).not("receipt_path", "is", null),
+    supabase!.from("payment_requests").select("id, code, title, amount, paid_amount, paid_on, project_id, created_at").eq("project_id", projectId).eq("status", "paid").order("paid_on", { ascending: false }),
   ]);
+  // Paid payment requests are money out for this project, like approved expenses.
+  const paidRows = (paid.error ? [] : paid.data ?? []) as PaidRequestRow[];
+  const paidOut = paidRows.reduce((sum, row) => sum + paidValue(row), 0);
   const proofIds = new Set((proofs.data ?? []).map((row) => row.id));
   const visibleExpenses = (expenses.data ?? []).filter((row) => row.description !== ownerBooksDescription);
   const booksRow = (expenses.data ?? []).find((row) => row.description === ownerBooksDescription && !row.daily_report_id);
@@ -355,7 +360,7 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
   const materials = Number(summary.data?.material_cost ?? 0);
   const equipment = Number(summary.data?.equipment_cost ?? 0);
   const site = labour + materials + equipment + Number(summary.data?.other_cost ?? 0) + Number(summary.data?.expense_vat ?? 0);
-  const recordedSpent = site + direct;
+  const recordedSpent = site + direct + paidOut;
   const spent = books?.spent ?? recordedSpent;
   const received = books?.received ?? recordedReceived;
 
@@ -398,6 +403,17 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
               row.approval_status,
               proofIds.has(row.id) ? <a href={`/finance/proof/${row.id}`} className="underline-offset-4 hover:underline">Open</a> : "—",
               ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="expense" name={row.description?.trim() || row.category} />] : []),
+            ],
+          })),
+          ...paidRows.map((row) => ({
+            key: row.id,
+            cells: [
+              `${row.code} · ${row.title?.trim() || "Payment request"}`,
+              money(paidValue(row)),
+              displayDate(row.paid_on ?? row.created_at),
+              "paid",
+              <Link key={`${row.id}-open`} href={`/finance/payments/${row.id}`} className="underline-offset-4 hover:underline">Open</Link>,
+              ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="payment" name={row.title?.trim() || row.code} />] : []),
             ],
           })),
           ...(receipts.data ?? []).map((row) => ({

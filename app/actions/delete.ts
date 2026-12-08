@@ -75,6 +75,7 @@ export async function deleteStudioRecord(formData: FormData) {
   if (kind === "payment") {
     revalidatePath("/finance");
     revalidatePath("/finance/payments");
+    revalidatePath("/finance/transactions");
   }
   if (kind === "supplier" || kind === "material") {
     revalidatePath("/materials");

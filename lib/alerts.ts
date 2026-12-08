@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sendNotification, setVapidDetails } from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cleanNoticeText } from "@/lib/notice-text";
 
 type Subscription = {
   userId: string;
@@ -250,7 +251,7 @@ export async function deliverPushes(onlyUserId?: string) {
       try {
         await sendNotification(
           { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
-          JSON.stringify({ title: notice.title, body: notice.body, link: notice.link, tag: notice.id }),
+          JSON.stringify({ title: cleanNoticeText(notice.title), body: cleanNoticeText(notice.body), link: notice.link, tag: notice.id }),
           { TTL: 60 * 60 * 24, urgency: "high" },
         );
         return "accepted" as const;

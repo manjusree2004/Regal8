@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FinanceBoard, type FinanceProject, type FinanceTransaction } from "@/components/finance-board";
 import { ActionMenu, ModuleBar } from "@/components/module-nav";
-import { buildLedger } from "@/lib/finance-ledger";
+import { buildLedger, paidByProject, unlinkedProject, type PaidRequestRow } from "@/lib/finance-ledger";
 import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { money, monthBounds, todayIso } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -20,14 +20,17 @@ export default async function FinancePage() {
   const supabase = await createClient();
   if (!supabase) return <Message title="Finance" body="Supabase is not connected." />;
 
-  const [summary, projects, expenses, receipts, outstanding, proofs] = await Promise.all([
+  const [summary, projects, expenses, receipts, outstanding, proofs, paidRequests] = await Promise.all([
     supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, expense_vat, cash_in"),
     supabase.from("projects").select("id, name, budget"),
     fetchAll(() => supabase.from("expenses").select("id, expense_date, category, total, description, receipt_ref, project_id, approval_status, daily_report_id, created_at", { count: "exact" }).order("created_at", { ascending: false }).order("id")),
     supabase.from("client_receipts").select("id, received_on, total, method, reference, project_id, created_at").order("created_at", { ascending: false }),
     supabase.from("payment_requests").select("id, code, title, amount, status, project_id").in("status", ["pending", "approved"]).order("created_at", { ascending: false }).limit(12),
     supabase.from("expenses").select("id").not("receipt_path", "is", null),
+    fetchAll(() => supabase.from("payment_requests").select("id, code, title, amount, paid_amount, paid_on, project_id, created_at, confirmed_at").eq("status", "paid").order("created_at", { ascending: false }).order("id")),
   ]);
+  const paidRows = (paidRequests.error ? [] : paidRequests.data ?? []) as PaidRequestRow[];
+  const paidTotals = paidByProject(paidRows);
   const proofIds = new Set((proofs.data ?? []).map((row) => row.id));
   const names = new Map((projects.data ?? []).map((project) => [project.id, project.name]));
   const budgets = new Map((projects.data ?? []).map((project) => [project.id, project.budget === null || project.budget === undefined ? null : Number(project.budget)]));
@@ -47,7 +50,7 @@ export default async function FinancePage() {
   }
 
   const bounds = monthBounds(todayIso());
-  const transactions: FinanceTransaction[] = buildLedger(expenseRows, receiptRows, names, proofIds);
+  const transactions: FinanceTransaction[] = buildLedger(expenseRows, receiptRows, names, proofIds, paidRows);
 
   return (
     <section className="space-y-4">
@@ -71,12 +74,13 @@ export default async function FinancePage() {
       <FinanceBoard
         canEdit={session.role === "admin"}
         canDelete={session.role === "admin"}
+        unlinkedSpent={paidTotals.get(unlinkedProject.id) ?? 0}
         directories={(projects.data ?? []).map((project) => ({ id: project.id, name: project.name }))}
         projects={costs.map((row) => {
           const labour = Number(row.labour_cost);
           const materials = Number(row.material_cost);
           const equipment = Number(row.equipment_cost);
-          const other = Number(row.other_cost) + Number(row.expense_vat) + (extraByProject.get(row.project_id) ?? 0);
+          const other = Number(row.other_cost) + Number(row.expense_vat) + (extraByProject.get(row.project_id) ?? 0) + (paidTotals.get(row.project_id) ?? 0);
           const books = booksByProject.get(row.project_id);
           const project: FinanceProject = {
             id: row.project_id,

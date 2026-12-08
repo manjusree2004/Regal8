@@ -137,6 +137,8 @@ export async function savePaymentProof(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
+  revalidatePath("/projects", "layout"); // a paid request counts in its project's spend
   revalidatePath("/reports");
   await deliverPushes();
   return { error: null };
@@ -151,6 +153,8 @@ export async function confirmPayment(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
+  revalidatePath("/finance/transactions");
+  revalidatePath("/projects", "layout"); // a paid request counts in its project's spend
   revalidatePath("/reports");
   await deliverPushes();
   return { error: null };
