@@ -6,9 +6,33 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
-const day = /^\d{4}-\d{2}-\d{2}$/;
-const clock = /^\d{2}:\d{2}$/;
 let bucketReady = false;
+
+// The shutter moment, in UAE time. The phone sends the moment itself (not a typed date), so the
+// stamp cannot be back-dated by editing a field. A wrong phone clock is still possible; a moment
+// more than 7 days old or 10 minutes in the future is refused.
+function uaeMoment(capturedAt: number) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(capturedAt))
+      .map((part) => [part.type, part.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+function readFix(formData: FormData) {
+  const lat = Number(formData.get("lat"));
+  const lng = Number(formData.get("lng"));
+  const acc = Number(formData.get("acc"));
+  if (formData.get("gps") !== "fix" || !formData.get("lat") || !formData.get("lng")) return { gps: "none" as const };
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { gps: "none" as const };
+  return {
+    gps: "fix" as const,
+    lat: Math.round(lat * 1e6) / 1e6,
+    lng: Math.round(lng * 1e6) / 1e6,
+    ...(Number.isFinite(acc) && acc >= 0 ? { acc: Math.round(Math.min(acc, 99999)) } : {}),
+  };
+}
 
 // Removing the picture files is retried: a dropped call would otherwise leave them in storage
 // with no record pointing at them.
@@ -44,14 +68,20 @@ export async function saveSitePhoto(formData: FormData) {
 
   const projectId = String(formData.get("projectId") ?? "");
   const description = String(formData.get("description") ?? "").trim();
-  const date = String(formData.get("date") ?? "");
-  const time = String(formData.get("time") ?? "");
   const stage = String(formData.get("stage") ?? "").trim();
+  const zone = String(formData.get("zone") ?? "").trim();
+  const capturedAt = Number(formData.get("capturedAt"));
   const photo = formData.get("photo");
   const thumb = formData.get("thumb");
-  if (!projectId || !description || !day.test(date) || !clock.test(time) || !stage) {
-    return { error: "Enter a description, the date, the time and the stage." };
+  if (!projectId || !description || !stage || !zone) {
+    return { error: "Enter the zone, the stage and a description." };
   }
+  const now = Date.now();
+  if (!Number.isFinite(capturedAt) || capturedAt < now - 7 * 86_400_000 || capturedAt > now + 600_000) {
+    return { error: "This phone's date or time is wrong. Set it to automatic and take the photo again." };
+  }
+  const { date, time } = uaeMoment(capturedAt);
+  const fix = readFix(formData);
   if (!(photo instanceof File) || photo.size === 0 || photo.type !== "image/jpeg" || photo.size > 3_500_000) {
     return { error: "That photo could not be prepared. Choose it again." };
   }
@@ -79,7 +109,7 @@ export async function saveSitePhoto(formData: FormData) {
     version_number: 1,
     file_path: sitePhotoPrefix + object,
     file_name: photo.name || `${id}.jpg`,
-    note: encodeSitePhotoNote({ date, time, stage: stage.slice(0, 80) }),
+    note: encodeSitePhotoNote({ date, time, stage: stage.slice(0, 80), zone: zone.slice(0, 80), ...fix }),
     uploaded_by: session.userId,
   });
   if (versionError) {

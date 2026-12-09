@@ -35,7 +35,21 @@ export const stageSuggestions = [
   "Handover",
 ];
 
-export type SitePhotoNote = { kind: "site-photo"; date: string; time: string; stage: string };
+// Phase 2 "smart site capture" adds where the photo was taken: the zone of the site typed by the
+// person, and the phone's GPS fix at the moment of the shutter (lat/lng in degrees, acc = metres).
+// gps "none" = the phone gave no position (indoors, under concrete, or location refused).
+// Photos saved before the in-app camera have none of these fields.
+export type SitePhotoNote = {
+  kind: "site-photo";
+  date: string;
+  time: string;
+  stage: string;
+  zone?: string;
+  gps?: "fix" | "none";
+  lat?: number;
+  lng?: number;
+  acc?: number;
+};
 
 export type SitePhoto = {
   id: string;
@@ -43,6 +57,11 @@ export type SitePhoto = {
   date: string;
   time: string;
   stage: string;
+  zone: string;
+  gps: "fix" | "none" | null;
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
   by: string | null;
   fullUrl: string | null;
   thumbUrl: string | null;
@@ -56,7 +75,16 @@ function readNote(note: string | null | undefined, fallbackDate: string): SitePh
   try {
     const value = JSON.parse(note ?? "");
     if (value && value.kind === "site-photo") {
-      return { kind: "site-photo", date: String(value.date || fallbackDate), time: String(value.time || ""), stage: String(value.stage || "") };
+      const note: SitePhotoNote = { kind: "site-photo", date: String(value.date || fallbackDate), time: String(value.time || ""), stage: String(value.stage || "") };
+      if (value.zone) note.zone = String(value.zone);
+      if (value.gps === "none") note.gps = "none";
+      if (value.gps === "fix" && Number.isFinite(value.lat) && Number.isFinite(value.lng)) {
+        note.gps = "fix";
+        note.lat = Number(value.lat);
+        note.lng = Number(value.lng);
+        if (Number.isFinite(value.acc)) note.acc = Number(value.acc);
+      }
+      return note;
     }
   } catch {}
   return { kind: "site-photo", date: fallbackDate, time: "", stage: "" };
@@ -69,7 +97,7 @@ export function thumbPathOf(objectPath: string) {
 /** The newest photos of a project, grouped by day (newest day first, latest time first). */
 export async function loadSitePhotos(projectId: string, limit = 150) {
   const supabase = await createClient();
-  if (!supabase) return { error: "Supabase is not connected.", days: [] as { date: string; photos: SitePhoto[] }[], lastStage: "" };
+  if (!supabase) return { error: "Supabase is not connected.", days: [] as { date: string; photos: SitePhoto[] }[], lastStage: "", lastZone: "", zones: [] as string[] };
   // Read with the person's own rights: rows they may not see never come back.
   const { data, error } = await supabase
     .from("documents")
@@ -79,7 +107,7 @@ export async function loadSitePhotos(projectId: string, limit = 150) {
     .like("current_path", `${sitePhotoPrefix}%`)
     .order("created_at", { ascending: false })
     .limit(limit);
-  if (error) return { error: error.message, days: [], lastStage: "" };
+  if (error) return { error: error.message, days: [], lastStage: "", lastZone: "", zones: [] as string[] };
 
   const rows = (data ?? []).map((row) => {
     const version = (Array.isArray(row.document_versions) ? row.document_versions[0] : row.document_versions) as { note: string | null; uploaded_by: string | null } | undefined;
@@ -108,6 +136,11 @@ export async function loadSitePhotos(projectId: string, limit = 150) {
     date: item.note.date,
     time: item.note.time,
     stage: item.note.stage,
+    zone: item.note.zone ?? "",
+    gps: item.note.gps ?? null,
+    lat: item.note.lat ?? null,
+    lng: item.note.lng ?? null,
+    accuracy: item.note.acc ?? null,
     by: item.by ? people.get(item.by) ?? null : null,
     fullUrl: urls.get(item.object) ?? null,
     thumbUrl: urls.get(thumbPathOf(item.object)) ?? urls.get(item.object) ?? null,
@@ -119,5 +152,6 @@ export async function loadSitePhotos(projectId: string, limit = 150) {
     if (last && last.date === photo.date) last.photos.push(photo);
     else days.push({ date: photo.date, photos: [photo] });
   }
-  return { error: null as string | null, days, lastStage: photos[0]?.stage ?? "" };
+  const zones = [...new Set(photos.map((photo) => photo.zone).filter(Boolean))].slice(0, 30);
+  return { error: null as string | null, days, lastStage: photos[0]?.stage ?? "", lastZone: photos[0]?.zone ?? "", zones };
 }

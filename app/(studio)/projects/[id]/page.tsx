@@ -168,7 +168,7 @@ export default async function ProjectDetailPage({
         ) : tab === "files" ? (
           <FilesPanel projectId={id} canManage={session.role === "admin"} />
         ) : tab === "photos" ? (
-          <SitePhotosPanel projectId={id} userId={session.userId ?? ""} role={session.role ?? ""} />
+          <SitePhotosPanel projectId={id} projectCode={data.code} projectName={data.name} userId={session.userId ?? ""} role={session.role ?? ""} />
         ) : tab === "snags" ? (
           <SnagBoard projectId={id} canManage={canManage} canDelete={session.role === "admin"} />
         ) : tab === "finance" ? (
@@ -299,7 +299,7 @@ async function TeamPanel({ projectId, canManage }: { projectId: string; canManag
   );
 }
 
-async function SitePhotosPanel({ projectId, userId, role }: { projectId: string; userId: string; role: string }) {
+async function SitePhotosPanel({ projectId, projectCode, projectName, userId, role }: { projectId: string; projectCode: string; projectName: string; userId: string; role: string }) {
   const supabase = await createClient();
   const [photos, membership] = await Promise.all([
     loadSitePhotos(projectId),
@@ -313,9 +313,9 @@ async function SitePhotosPanel({ projectId, userId, role }: { projectId: string;
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Site photos</h2>
-        <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, each with what it shows, when it was taken, and the stage of the work.</p>
+        <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, taken with the in-app camera and stamped with the zone, stage, UAE time and GPS position.</p>
       </div>
-      {canUpload ? <SitePhotoForm projectId={projectId} lastStage={photos.lastStage} stages={stageSuggestions} /> : null}
+      {canUpload ? <SitePhotoForm projectId={projectId} projectCode={projectCode} projectName={projectName} lastStage={photos.lastStage} lastZone={photos.lastZone} stages={stageSuggestions} zones={photos.zones} /> : null}
       {photos.error ? <p className="text-sm text-[#8a4032]">{photos.error}</p> : null}
       {total === 0 && !photos.error ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-8 text-sm text-[#8a857c]">No site photos yet.</p>
@@ -341,7 +341,20 @@ async function SitePhotosPanel({ projectId, userId, role }: { projectId: string;
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-medium text-[#1c1c1a]">{photo.time || "Time not set"}</span>
                     {photo.stage ? <span className="rounded-full bg-[#f3e6cf] px-2 py-0.5 text-[#8a6232]">{photo.stage}</span> : null}
+                    {photo.zone ? <span className="rounded-full bg-[#ece8e1] px-2 py-0.5 text-[#5f5a52]">{photo.zone}</span> : null}
                   </div>
+                  {photo.gps === "fix" && photo.lat !== null && photo.lng !== null ? (
+                    <a
+                      href={`https://www.google.com/maps?q=${photo.lat},${photo.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex text-xs text-[#2f7d57] underline underline-offset-2"
+                    >
+                      {`GPS ${photo.lat.toFixed(5)}, ${photo.lng.toFixed(5)}${photo.accuracy !== null ? ` ±${photo.accuracy} m` : ""} · Map`}
+                    </a>
+                  ) : photo.gps === "none" ? (
+                    <p className="text-xs text-[#b42318]">GPS not available</p>
+                  ) : null}
                   <p className="text-sm leading-5 text-[#1c1c1a]">{photo.description}</p>
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-xs text-[#8a857c]">{photo.by ? `By ${photo.by}` : ""}</span>
