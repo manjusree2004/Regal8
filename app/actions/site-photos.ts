@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { encodeSitePhotoNote, sitePhotoBucket, sitePhotoPrefix, thumbPathOf } from "@/lib/site-photos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -144,7 +144,7 @@ export async function saveSitePhoto(formData: FormData) {
   if (thumb instanceof File && thumb.size > 0 && thumb.size < 600_000 && thumb.type === "image/jpeg") {
     await storage.upload(thumbPathOf(object), new Uint8Array(await thumb.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
   }
-  revalidatePath(`/projects/${projectId}`);
+  // No page refresh here: the phone saves photos one by one and refreshes the list once at the end.
   return { error: null };
 }
 
@@ -163,7 +163,8 @@ export async function deleteSitePhoto(formData: FormData) {
   if (error) return { error: error.message };
   if (!gone || gone.length === 0) return { error: "You cannot remove photos from this project." };
   const object = String(row.current_path).slice(sitePhotoPrefix.length);
-  await removeFiles(admin, object);
-  revalidatePath(`/projects/${projectId}`);
+  // The record is gone, so the photo has left the app; the picture files are cleared after the
+  // reply, so the phone does not wait for storage.
+  after(() => removeFiles(admin, object));
   return { error: null };
 }

@@ -199,7 +199,12 @@ export function PhoneApp() {
     }
     window.addEventListener("beforeinstallprompt", onPrompt);
     let reloading = false;
+    // Reload only when an older worker was in charge (it may still route pages its old way). A
+    // phone opening REGAL 8 for the first time has none: the new worker only handles alerts, so a
+    // reload would just make the first visit slow and could drop photos not saved yet.
+    const hadWorker = Boolean(navigator.serviceWorker?.controller);
     function onController() {
+      if (!hadWorker) return;
       if (reloading || window.sessionStorage.getItem("regal8-reloaded") === "1") return;
       reloading = true;
       window.sessionStorage.setItem("regal8-reloaded", "1");

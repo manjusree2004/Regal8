@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { deleteSitePhoto, findPlace, saveSitePhoto } from "@/app/actions/site-photos";
 import type { Place } from "@/lib/place";
@@ -12,8 +12,32 @@ import { SaveButton } from "@/components/save-button";
 // into the picture itself, so it stays with the photo when it is downloaded or shared.
 
 type Fix = { lat: number; lng: number; acc: number };
-type Shot = { id: string; blob: Blob; url: string; capturedAt: number; fix: Fix | null };
-type GpsState = "finding" | "on" | "off" | "unsupported";
+// place: the address already looked up while the camera was open (undefined = not looked up).
+type Shot = { id: string; blob: Blob; url: string; capturedAt: number; fix: Fix | null; place?: Place | null };
+
+function metresApart(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const k = 111_320;
+  return Math.hypot((a.lat - b.lat) * k, (a.lng - b.lng) * k * Math.cos((a.lat * Math.PI) / 180));
+}
+// off = this app is blocked from location; phone-off = the phone's own Location switch is off;
+// slow = no position yet after 20 s (indoors, under a slab).
+type GpsState = "finding" | "slow" | "on" | "off" | "phone-off" | "unsupported";
+
+const isIphone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const isInstalled = () => window.matchMedia?.("(display-mode: standalone)").matches === true;
+
+// What to do, in the person's own phone's words, when there is no position.
+function gpsHelp(state: GpsState) {
+  if (state === "off") {
+    if (isIphone()) return "Location is blocked. On the iPhone open Settings > Privacy & Security > Location Services: turn it on, then Safari Websites > While Using the App. Come back and tap Check again.";
+    if (isInstalled()) return "Location is blocked for REGAL 8. Press and hold the REGAL 8 icon > App info > Permissions > Location > Allow. Come back and tap Check again.";
+    return "Location is blocked for this site. Tap the icon to the left of the web address > Permissions > Location > Allow. Then tap Check again.";
+  }
+  if (state === "phone-off") return "The phone's Location is switched off. Swipe down from the top of the screen, turn Location on, then tap Check again.";
+  if (state === "slow") return "Still looking for GPS. Step outside or near a window; the first position can take up to a minute.";
+  if (state === "unsupported") return "This device has no location. Photos will be marked \u201cGPS not available\u201d.";
+  return "";
+}
 
 function uaeStamp(at: number) {
   const text = new Intl.DateTimeFormat("en-GB", {
@@ -153,11 +177,16 @@ async function stampShot(shot: Shot, label: { project: string; zone: string; sta
 function gpsLabel(state: GpsState, fix: Fix | null) {
   if (state === "on" && fix) return { text: `GPS ±${Math.round(fix.acc)} m`, tone: fix.acc <= 50 ? "bg-[#2f7d57]" : "bg-[#a8843f]" };
   if (state === "off") return { text: "Location blocked", tone: "bg-[#b42318]" };
+  if (state === "phone-off") return { text: "Location off on phone", tone: "bg-[#b42318]" };
+  if (state === "slow") return { text: "Still finding GPS…", tone: "bg-[#a8843f]" };
   if (state === "unsupported") return { text: "No GPS on this device", tone: "bg-[#b42318]" };
   return { text: "Finding location…", tone: "bg-[#a8843f]" };
 }
 
 function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUrl: string | null; onShot: (shot: Shot) => void; onClose: () => void }) {
+  const placeOf = useRef<{ at: Fix; place: Place | null } | null>(null);
+  const asking = useRef(false);
+  const [place, setPlace] = useState<Place | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const latest = useRef<Fix | null>(null);
   const counter = useRef(0);
@@ -167,6 +196,7 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
   const [gps, setGps] = useState<GpsState>(() => ("geolocation" in navigator ? "finding" : "unsupported"));
   const [fix, setFix] = useState<Fix | null>(null);
   const [flash, setFlash] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -205,8 +235,13 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
   // maximumAge 0: a position cached from earlier (another place) is never used.
   useEffect(() => {
     if (!("geolocation" in navigator)) return;
+    let found = false;
+    const slow = window.setTimeout(() => {
+      if (!found) setGps((state) => (state === "finding" ? "slow" : state));
+    }, 20_000);
     const watch = navigator.geolocation.watchPosition(
       (position) => {
+        found = true;
         const next = { lat: position.coords.latitude, lng: position.coords.longitude, acc: position.coords.accuracy };
         latest.current = next;
         setFix(next);
@@ -214,11 +249,16 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) setGps("off");
+        else if (error.code === error.POSITION_UNAVAILABLE && !found) setGps("phone-off");
+        else if (!found) setGps("slow");
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
     );
-    return () => navigator.geolocation.clearWatch(watch);
-  }, []);
+    return () => {
+      window.clearTimeout(slow);
+      navigator.geolocation.clearWatch(watch);
+    };
+  }, [attempt]);
 
   function take() {
     const source = video.current;
@@ -235,12 +275,31 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
     window.setTimeout(() => setFlash(false), 120);
     canvas.toBlob(
       (blob) => {
-        if (blob) onShot({ id, blob, url: URL.createObjectURL(blob), capturedAt, fix: at });
+        const known = placeOf.current && at && metresApart(placeOf.current.at, at) < 25 ? placeOf.current.place : undefined;
+        if (blob) onShot({ id, blob, url: URL.createObjectURL(blob), capturedAt, fix: at, place: known });
       },
       "image/jpeg",
       0.92,
     );
   }
+
+  // The address is looked up while the camera is open (first fix, then every 25 m), so it shows
+  // before the shutter and Save does not wait for it.
+  useEffect(() => {
+    if (!fix || asking.current) return;
+    if (placeOf.current && metresApart(placeOf.current.at, fix) < 25) return;
+    asking.current = true;
+    const at = fix;
+    findPlace(at.lat, at.lng)
+      .then((found) => {
+        placeOf.current = { at, place: found };
+        setPlace(found);
+      })
+      .catch(() => {})
+      .finally(() => {
+        asking.current = false;
+      });
+  }, [fix]);
 
   const chip = gpsLabel(gps, fix);
   return (
@@ -251,6 +310,11 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
         </button>
         <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${chip.tone}`}>{chip.text}</span>
       </div>
+      {gps === "on" && place ? (
+        <p className="truncate px-4 pb-2 text-xs text-[#e9e4da]" aria-label="Address">
+          {place.street || place.title}
+        </p>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         <video ref={video} playsInline muted autoPlay className="h-full w-full object-contain" />
         {flash ? <div className="absolute inset-0 bg-white/70" /> : null}
@@ -263,10 +327,24 @@ function SiteCamera({ count, lastUrl, onShot, onClose }: { count: number; lastUr
                 : "No camera could be opened on this device. Site photos are taken with a phone camera."}
           </div>
         ) : null}
-        {gps === "off" || gps === "unsupported" ? (
-          <p className="absolute inset-x-4 bottom-3 rounded-xl bg-black/70 px-3 py-2 text-center text-xs leading-5 text-[#f3c98b]">
-            Location is off. Photos will be marked &ldquo;GPS not available&rdquo;. Allow location for this app to stamp the position.
-          </p>
+        {gps === "off" || gps === "phone-off" || gps === "slow" || gps === "unsupported" ? (
+          <div className="absolute inset-x-4 bottom-3 space-y-2 rounded-xl bg-black/75 px-3 py-2.5 text-center text-xs leading-5 text-[#f3c98b]" role="status">
+            <p>{gpsHelp(gps)}</p>
+            {gps === "off" || gps === "phone-off" ? <p className="text-[#d9d4cc]">Until then, photos are marked &ldquo;GPS not available&rdquo;.</p> : null}
+            {gps !== "unsupported" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setGps("finding");
+                  setAttempt((count) => count + 1);
+                  navigator.geolocation.getCurrentPosition(() => {}, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 });
+                }}
+                className="h-9 rounded-full bg-white px-4 text-xs font-medium text-[#1c1c1a]"
+              >
+                Check again
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <div className="grid grid-cols-3 items-center px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
@@ -367,8 +445,9 @@ export function SitePhotoForm({
         let place: Place | null = null;
         if (shot.fix) {
           const key = `${shot.fix.lat.toFixed(4)},${shot.fix.lng.toFixed(4)}`;
+          if (shot.place !== undefined) places.set(key, shot.place);
           if (!places.has(key)) places.set(key, await findPlace(shot.fix.lat, shot.fix.lng).catch(() => null));
-          place = places.get(key) ?? null;
+          place = shot.place !== undefined ? shot.place : places.get(key) ?? null;
         }
         const { photo, thumb } = await stampShot(shot, { project, zone, stage }, place);
         const body = new FormData();
@@ -413,6 +492,11 @@ export function SitePhotoForm({
       <button
         type="button"
         onClick={() => {
+          // Asked here, inside the tap, so every phone shows the location question (some only
+          // show it for a request made by a tap); the camera then keeps watching the position.
+          if ("geolocation" in navigator) {
+            navigator.geolocation.getCurrentPosition(() => {}, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 });
+          }
           setCameraOpen(true);
           setDone(null);
           setError(null);
@@ -495,22 +579,31 @@ export function RemoveSitePhoto({ id, projectId }: { id: string; projectId: stri
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [, startRefresh] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
   return (
     <span className="inline-flex items-center gap-2">
       <button
+        ref={button}
         type="button"
         disabled={pending}
         className="h-8 shrink-0 whitespace-nowrap rounded-full border border-[#f0c9c4] px-3 text-xs text-[#b42318] disabled:opacity-60"
         onClick={async () => {
           if (!window.confirm("Remove this photo? It cannot be brought back.")) return;
+          // The card leaves the screen at once; it comes back only if the removal fails.
+          const card = button.current?.closest("li");
+          if (card) card.style.display = "none";
           setPending(true);
+          setError(null);
           const body = new FormData();
           body.set("id", id);
           body.set("projectId", projectId);
           const result = await deleteSitePhoto(body).catch(() => ({ error: "The signal dropped. Nothing was removed." }));
           setPending(false);
-          if (result?.error) setError(result.error);
-          else router.refresh();
+          if (result?.error) {
+            if (card) card.style.display = "";
+            setError(result.error);
+          } else startRefresh(() => router.refresh());
         }}
       >
         {pending ? "Removing" : "Remove"}
