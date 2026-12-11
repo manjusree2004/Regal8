@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { encodeSitePhotoNote, sitePhotoBucket, sitePhotoPrefix, thumbPathOf } from "@/lib/site-photos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { lookupPlace, type Place } from "@/lib/place";
 import { loadStudioSession } from "@/lib/studio";
 
 let bucketReady = false;
@@ -32,6 +33,23 @@ function readFix(formData: FormData) {
     lng: Math.round(lng * 1e6) / 1e6,
     ...(Number.isFinite(acc) && acc >= 0 ? { acc: Math.round(Math.min(acc, 99999)) } : {}),
   };
+}
+
+// The street address stamped on the photo comes from the server lookup (lib/place.ts) and is sent
+// back with the photo; it is a label only, so it is cleaned and cut to length here.
+function readPlace(formData: FormData) {
+  const tidy = (value: FormDataEntryValue | null) => String(value ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  const place = tidy(formData.get("place"));
+  const street = tidy(formData.get("street"));
+  return { ...(place ? { place } : {}), ...(street ? { street } : {}) };
+}
+
+// The address for the photo stamp, looked up on the server so the phone never calls an outside
+// service and the lookup is shared and limited to one a second. Signed-in staff only.
+export async function findPlace(lat: number, lng: number): Promise<Place | null> {
+  const session = await loadStudioSession();
+  if (!session.signedIn || session.role === "client_rep") return null;
+  return lookupPlace(Number(lat), Number(lng));
 }
 
 // Removing the picture files is retried: a dropped call would otherwise leave them in storage
@@ -82,6 +100,7 @@ export async function saveSitePhoto(formData: FormData) {
   }
   const { date, time } = uaeMoment(capturedAt);
   const fix = readFix(formData);
+  const place = fix.gps === "fix" ? readPlace(formData) : {};
   if (!(photo instanceof File) || photo.size === 0 || photo.type !== "image/jpeg" || photo.size > 3_500_000) {
     return { error: "That photo could not be prepared. Choose it again." };
   }
@@ -109,7 +128,7 @@ export async function saveSitePhoto(formData: FormData) {
     version_number: 1,
     file_path: sitePhotoPrefix + object,
     file_name: photo.name || `${id}.jpg`,
-    note: encodeSitePhotoNote({ date, time, stage: stage.slice(0, 80), zone: zone.slice(0, 80), ...fix }),
+    note: encodeSitePhotoNote({ date, time, stage: stage.slice(0, 80), zone: zone.slice(0, 80), ...fix, ...place }),
     uploaded_by: session.userId,
   });
   if (versionError) {

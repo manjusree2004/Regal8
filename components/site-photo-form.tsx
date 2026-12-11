@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { deleteSitePhoto, saveSitePhoto } from "@/app/actions/site-photos";
+import { deleteSitePhoto, findPlace, saveSitePhoto } from "@/app/actions/site-photos";
+import type { Place } from "@/lib/place";
 import { SaveButton } from "@/components/save-button";
 
 // Smart site capture (Phase 2): photos are taken with the camera inside the app - there is no
@@ -17,6 +18,7 @@ type GpsState = "finding" | "on" | "off" | "unsupported";
 function uaeStamp(at: number) {
   const text = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Dubai",
+    weekday: "short",
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -24,11 +26,11 @@ function uaeStamp(at: number) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(at));
-  return `${text} UAE`;
+  return `${text}  GMT+04:00 (UAE)`;
 }
 
-function fixText(fix: Fix | null) {
-  return fix ? `GPS ${fix.lat.toFixed(6)}, ${fix.lng.toFixed(6)}  ±${Math.round(fix.acc)} m` : "GPS not available";
+function coordsText(fix: Fix) {
+  return `Lat ${fix.lat.toFixed(6)}°   Long ${fix.lng.toFixed(6)}°   ±${Math.round(fix.acc)} m`;
 }
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
@@ -44,9 +46,30 @@ function fit(context: CanvasRenderingContext2D, text: string, room: number) {
   return `${cut}…`;
 }
 
-// Shrinks the shot to about 1600 px, burns the stamp into a dark band at the bottom, and makes a
-// 480 px preview of the stamped picture.
-async function stampShot(shot: Shot, label: { project: string; zone: string; stage: string }) {
+// Breaks text into at most `most` lines that fit the width; the last one is cut with "…".
+function wrap(context: CanvasRenderingContext2D, text: string, room: number, most: number) {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (context.measureText(next).width <= room || !current) current = next;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length <= most) return lines;
+  return [...lines.slice(0, most - 1), fit(context, lines.slice(most - 1).join(" "), room)];
+}
+
+type StampLine = { text: string; weight: 400 | 700; scale: number; color: string; most: number };
+
+// Shrinks the shot to about 1600 px and burns a geotag-style card into the bottom: the area and
+// street from the GPS position, the latitude and longitude, the UAE time, then the project, zone
+// and stage. Also makes a 480 px preview of the stamped picture.
+async function stampShot(shot: Shot, label: { project: string; zone: string; stage: string }, place: Place | null) {
   const bitmap = await createImageBitmap(shot.blob);
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -59,26 +82,60 @@ async function stampShot(shot: Shot, label: { project: string; zone: string; sta
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  const size = Math.max(12, Math.round(Math.max(width, height) * 0.016));
-  const line = Math.round(size * 1.35);
-  const pad = Math.round(size * 0.75);
-  const lines = [label.project, `Zone: ${label.zone}  ·  Stage: ${label.stage}`, uaeStamp(shot.capturedAt), fixText(shot.fix)];
-  const band = pad * 2 + line * lines.length;
-  context.fillStyle = "rgba(20, 20, 18, 0.62)";
-  context.fillRect(0, height - band, width, band);
-  context.textBaseline = "top";
+  const size = Math.max(12, Math.round(Math.max(width, height) * 0.0155));
+  const pad = Math.round(size * 0.8);
+  const accent = Math.max(3, Math.round(size * 0.28));
   const family = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+  const white = "#ffffff";
+  const soft = "#e9e4da";
+  const spec: StampLine[] = [];
+  if (shot.fix) {
+    if (place?.title) spec.push({ text: place.title, weight: 700, scale: 1.18, color: white, most: 2 });
+    if (place?.street) spec.push({ text: place.street, weight: 400, scale: 1, color: soft, most: 2 });
+    spec.push({ text: coordsText(shot.fix), weight: 400, scale: 1, color: white, most: 1 });
+  } else {
+    spec.push({ text: "GPS not available", weight: 700, scale: 1.18, color: "#f3c98b", most: 1 });
+  }
+  spec.push({ text: uaeStamp(shot.capturedAt), weight: 400, scale: 1, color: white, most: 1 });
+  spec.push({ text: label.project, weight: 700, scale: 1, color: "#c9a86a", most: 1 });
+  spec.push({ text: `Zone: ${label.zone}  ·  Stage: ${label.stage}`, weight: 400, scale: 1, color: soft, most: 1 });
+
   context.font = `700 ${size}px ${family}`;
   const mark = "REGAL 8";
   const markWidth = context.measureText(mark).width;
-  context.fillStyle = "#c9a86a";
-  context.fillText(mark, width - pad - markWidth, height - band + pad);
-  lines.forEach((text, index) => {
-    context.font = `${index === 0 ? 700 : 400} ${size}px ${family}`;
-    context.fillStyle = index === 3 && !shot.fix ? "#f3c98b" : "#ffffff";
-    const room = width - pad * 2 - (index === 0 ? markWidth + pad : 0);
-    context.fillText(fit(context, text, room), pad, height - band + pad + index * line);
+  const left = pad + accent + pad;
+  const room = width - left - pad;
+  const laid = spec.flatMap((item, index) => {
+    const px = Math.round(size * item.scale);
+    context.font = `${item.weight} ${px}px ${family}`;
+    // The first line leaves space for the REGAL 8 mark on the right.
+    const lines = wrap(context, item.text, room - (index === 0 ? markWidth + pad : 0), item.most);
+    return lines.map((text) => ({ ...item, text, px }));
   });
+  const credit = place && shot.fix ? "Address © OpenStreetMap" : "";
+  const gap = Math.round(size * 0.32);
+  const band = pad * 2 + laid.reduce((sum, line) => sum + line.px + gap, 0) - gap;
+  const top = height - band;
+  context.fillStyle = "rgba(16, 16, 14, 0.66)";
+  context.fillRect(0, top, width, band);
+  context.fillStyle = "#c9a86a";
+  context.fillRect(pad, top + pad, accent, band - pad * 2);
+  context.textBaseline = "top";
+  context.font = `700 ${size}px ${family}`;
+  context.fillText(mark, width - pad - markWidth, top + pad);
+  let y = top + pad;
+  for (const line of laid) {
+    context.font = `${line.weight} ${line.px}px ${family}`;
+    context.fillStyle = line.color;
+    context.fillText(line.text, left, y);
+    y += line.px + gap;
+  }
+  if (credit) {
+    const small = Math.max(9, Math.round(size * 0.62));
+    context.font = `400 ${small}px ${family}`;
+    context.fillStyle = "rgba(255,255,255,0.6)";
+    context.fillText(credit, width - pad - context.measureText(credit).width, height - pad - small);
+  }
 
   const photo = await canvasBlob(canvas, 0.82);
   const small = document.createElement("canvas");
@@ -301,10 +358,19 @@ export function SitePhotoForm({
     setDone(null);
     const batch = [...shots];
     const savedIds: string[] = [];
+    const places = new Map<string, Place | null>();
     for (const [index, shot] of batch.entries()) {
       setProgress(`Saving photo ${index + 1} of ${batch.length}`);
       try {
-        const { photo, thumb } = await stampShot(shot, { project, zone, stage });
+        // The street address is looked up once per spot (about 11 m); without signal for it the
+        // photo is still stamped with the GPS numbers.
+        let place: Place | null = null;
+        if (shot.fix) {
+          const key = `${shot.fix.lat.toFixed(4)},${shot.fix.lng.toFixed(4)}`;
+          if (!places.has(key)) places.set(key, await findPlace(shot.fix.lat, shot.fix.lng).catch(() => null));
+          place = places.get(key) ?? null;
+        }
+        const { photo, thumb } = await stampShot(shot, { project, zone, stage }, place);
         const body = new FormData();
         body.set("projectId", projectId);
         body.set("description", String(fields.get("description") ?? ""));
@@ -316,6 +382,8 @@ export function SitePhotoForm({
           body.set("lat", String(shot.fix.lat));
           body.set("lng", String(shot.fix.lng));
           body.set("acc", String(shot.fix.acc));
+          if (place?.title) body.set("place", place.title);
+          if (place?.street) body.set("street", place.street);
         }
         body.set("photo", photo);
         body.set("thumb", thumb);
@@ -352,7 +420,7 @@ export function SitePhotoForm({
         className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl bg-[#1c1c1a] px-4 py-5 text-center text-white"
       >
         <span className="text-sm font-medium">{shots.length === 0 ? "Open camera" : shots.length === 1 ? "1 photo taken · take more" : `${shots.length} photos taken · take more`}</span>
-        <span className="text-xs text-[#d9d4cc]">Each photo is stamped with the project, zone, stage, UAE time and GPS position.</span>
+        <span className="text-xs text-[#d9d4cc]">Each photo is stamped with the street address, GPS position, UAE time, project, zone and stage.</span>
       </button>
       {shots.length > 0 ? (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">

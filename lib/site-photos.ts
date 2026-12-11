@@ -49,6 +49,10 @@ export type SitePhotoNote = {
   lat?: number;
   lng?: number;
   acc?: number;
+  // Street address from OpenStreetMap at the moment of saving (lib/place.ts): place = area, city,
+  // country; street = road, area, city. Missing when the lookup failed or there was no GPS.
+  place?: string;
+  street?: string;
 };
 
 export type SitePhoto = {
@@ -62,6 +66,8 @@ export type SitePhoto = {
   lat: number | null;
   lng: number | null;
   accuracy: number | null;
+  place: string;
+  street: string;
   by: string | null;
   fullUrl: string | null;
   thumbUrl: string | null;
@@ -83,6 +89,8 @@ function readNote(note: string | null | undefined, fallbackDate: string): SitePh
         note.lat = Number(value.lat);
         note.lng = Number(value.lng);
         if (Number.isFinite(value.acc)) note.acc = Number(value.acc);
+        if (value.place) note.place = String(value.place);
+        if (value.street) note.street = String(value.street);
       }
       return note;
     }
@@ -141,6 +149,8 @@ export async function loadSitePhotos(projectId: string, limit = 150) {
     lat: item.note.lat ?? null,
     lng: item.note.lng ?? null,
     accuracy: item.note.acc ?? null,
+    place: item.note.place ?? "",
+    street: item.note.street ?? "",
     by: item.by ? people.get(item.by) ?? null : null,
     fullUrl: urls.get(item.object) ?? null,
     thumbUrl: urls.get(thumbPathOf(item.object)) ?? urls.get(item.object) ?? null,

@@ -313,7 +313,7 @@ async function SitePhotosPanel({ projectId, projectCode, projectName, userId, ro
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Site photos</h2>
-        <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, taken with the in-app camera and stamped with the zone, stage, UAE time and GPS position.</p>
+        <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, taken with the in-app camera and stamped with the street address, GPS position, UAE time, zone and stage.</p>
       </div>
       {canUpload ? <SitePhotoForm projectId={projectId} projectCode={projectCode} projectName={projectName} lastStage={photos.lastStage} lastZone={photos.lastZone} stages={stageSuggestions} zones={photos.zones} /> : null}
       {photos.error ? <p className="text-sm text-[#8a4032]">{photos.error}</p> : null}
@@ -343,6 +343,12 @@ async function SitePhotosPanel({ projectId, projectCode, projectName, userId, ro
                     {photo.stage ? <span className="rounded-full bg-[#f3e6cf] px-2 py-0.5 text-[#8a6232]">{photo.stage}</span> : null}
                     {photo.zone ? <span className="rounded-full bg-[#ece8e1] px-2 py-0.5 text-[#5f5a52]">{photo.zone}</span> : null}
                   </div>
+                  {photo.gps === "fix" && (photo.street || photo.place) ? (
+                    <p className="text-xs leading-4 text-[#5f5a52]">
+                      {photo.street || photo.place}
+                      <span className="ml-1 text-[10px] text-[#a19c93]">© OpenStreetMap</span>
+                    </p>
+                  ) : null}
                   {photo.gps === "fix" && photo.lat !== null && photo.lng !== null ? (
                     <a
                       href={`https://www.google.com/maps?q=${photo.lat},${photo.lng}`}
