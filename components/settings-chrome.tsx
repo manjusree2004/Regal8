@@ -13,7 +13,14 @@ export function SettingsCrumb({ items }: { items: { href?: string; label: string
         <span key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5">
           {index > 0 ? <span aria-hidden="true">/</span> : null}
           {item.href ? (
-            <Link href={item.href} className="underline-offset-4 transition-colors hover:text-[#1c1c1a] hover:underline">{item.label}</Link>
+            <Link href={item.href} className="inline-flex items-center gap-1 transition-colors hover:text-[#1c1c1a]">
+              {index === 0 ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-[#a68456]" aria-hidden="true">
+                  <path d="M15 6 9 12l6 6" />
+                </svg>
+              ) : null}
+              {item.label}
+            </Link>
           ) : (
             <span className="text-[#1c1c1a]">{item.label}</span>
           )}

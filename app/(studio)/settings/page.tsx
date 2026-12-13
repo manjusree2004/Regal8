@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { requestPasswordReset, signOut, updateSignIn } from "@/app/actions/auth";
 import { NotificationSwitch } from "@/components/notification-switch";
-import { SettingsBanner, SettingsHeading } from "@/components/settings-chrome";
+import { SettingsBanner, SettingsCrumb, SettingsHeading } from "@/components/settings-chrome";
+import { SettingsHome } from "@/components/settings-home";
 import { settingsNotice } from "@/lib/settings-notice";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
@@ -30,16 +31,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const emailVerified = Boolean(account?.email_confirmed_at);
   const saved = settingsNotice(notice);
 
-  return (
-    <section className="max-w-xl">
-      <SettingsHeading title={titles[section]} />
-      <SettingsBanner notice={notice && notice !== "saved" ? notice : saved} error={formError} />
-      {!session.signedIn ? <p className="mt-4 text-sm text-[#6f6b64]">Sign in to open settings.</p> : null}
+  const accountTitle = section === "account" ? "Account details" : titles[section];
 
-      {session.signedIn && section === "list" ? (
-        <p className="mt-4 max-w-md text-sm leading-6 text-[#6f6b64]">
-          Choose a page from the menu. Each area opens on its own screen.
-        </p>
+  return (
+    <section className={section === "list" ? "max-w-3xl" : "max-w-xl"}>
+      {session.signedIn && section === "list" ? <SettingsHome admin={session.role === "admin"} /> : null}
+      {session.signedIn && section !== "list" ? (
+        <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: accountTitle }]} />
+      ) : null}
+      {session.signedIn && section !== "list" ? <SettingsHeading title={accountTitle} /> : null}
+      <SettingsBanner notice={notice && notice !== "saved" ? notice : saved} error={formError} />
+      {!session.signedIn ? (
+        <>
+          <SettingsHeading title="Settings" />
+          <p className="mt-4 text-sm text-[#6f6b64]">Sign in to open settings.</p>
+        </>
       ) : null}
 
       {session.signedIn && section === "account" ? (
