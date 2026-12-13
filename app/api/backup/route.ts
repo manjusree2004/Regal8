@@ -17,6 +17,7 @@ export const maxDuration = 60;
 const tables = [
   "profiles", "clients", "projects", "project_members", "invitations", "company_settings",
   "tasks", "task_updates", "deadline_changes", "work_progress", "daily_reports",
+  "work_stages", "work_activities", "daily_work_items", "site_updates",
   "attendance", "workers", "worker_projects",
   "material_items", "material_movements", "material_transactions", "suppliers",
   "equipment_items", "equipment_usage",

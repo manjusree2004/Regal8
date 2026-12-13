@@ -19,6 +19,7 @@ import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
 import { RemoveSitePhoto, SitePhotoForm } from "@/components/site-photo-form";
 import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
+import { WorkStagesPanel } from "@/components/work-stages-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -53,10 +54,10 @@ export default async function ProjectDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; notice?: string; error?: string; add?: string }>;
 }) {
   const { id } = await params;
-  const { tab: requested } = await searchParams;
+  const { tab: requested, notice, error: formError, add } = await searchParams;
   const tab = tabs.some((item) => item.id === requested) ? requested! : "overview";
   const session = await loadStudioSession();
   if (!session.signedIn) {
@@ -134,6 +135,7 @@ export default async function ProjectDetailPage({
       <ProjectTabs projectId={id} tab={tab}>
         {tab === "tasks" ? (
           <div className="space-y-3">
+            <WorkStagesPanel projectId={id} canManage={canManage} add={add} notice={notice} error={formError} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Tasks</h2>
               {canManage ? (
