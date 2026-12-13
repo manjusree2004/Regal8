@@ -103,7 +103,6 @@ export function StudioShell({
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [items, setItems] = useState(notices);
   const [toast, setToast] = useState<ShellNotice | null>(null);
-  const [today, setToday] = useState("");
   const seen = useRef(new Set(notices.map((notice) => notice.id)));
   const alertsRef = useRef<HTMLDivElement>(null);
 
@@ -128,15 +127,6 @@ export function StudioShell({
     }
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, []);
-
-  useEffect(() => {
-    setToday(new Intl.DateTimeFormat("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date()));
   }, []);
 
   useEffect(() => {
@@ -346,7 +336,7 @@ export function StudioShell({
 
       <div className={`studio-frame min-w-0 overflow-x-clip ${collapsed ? "is-collapsed" : ""}`}>
         <main className="relative px-4 pb-28 pt-16 md:px-8 md:pb-10 lg:pt-3">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end px-4 pt-3 print:hidden md:px-8">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-end pl-3 pr-0 pt-2 print:hidden md:pl-8">
           <button
             className="pointer-events-auto mr-auto grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
@@ -355,23 +345,23 @@ export function StudioShell({
           >
             {open ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
-        <header className="studio-bar pointer-events-auto flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
-          <div className="relative" ref={alertsRef}>
+          <div className="pointer-events-auto relative" ref={alertsRef}>
             <button
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
+              type="button"
+              className="studio-bar relative grid h-8 w-8 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
               aria-label="Notifications"
               aria-expanded={alertsOpen}
               onClick={() => setAlertsOpen((value) => !value)}
             >
-              <BellIcon className="h-5 w-5" />
+              <BellIcon className="h-4 w-4" />
               {items.length > 0 ? (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#8a4032] px-1 text-[11px] font-medium text-white">
+                <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#8a4032] px-1 text-[10px] font-medium text-white">
                   {items.length > 9 ? "9+" : items.length}
                 </span>
               ) : null}
             </button>
             {alertsOpen ? (
-              <div className="absolute right-0 top-14 z-30 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
+              <div className="absolute right-0 top-10 z-30 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold">Notifications</h2>
                   <button className="text-sm text-[#6f6b64]" onClick={() => setAlertsOpen(false)}>
@@ -410,8 +400,6 @@ export function StudioShell({
               </div>
             ) : null}
           </div>
-          <p className="hidden shrink-0 pr-2 text-sm text-[#6f6b64] sm:block">{today}</p>
-        </header>
         </div>
           {signedIn ? <DeviceAlertsBar /> : null}
           <div key={`${pathname}?${search}`} className="page-rise">
