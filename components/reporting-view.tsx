@@ -261,7 +261,7 @@ function OrgChart({
               <span className="block truncate text-sm font-medium text-[#1c1c1a]">{person.name}</span>
               <span className="mt-1 block truncate text-xs text-[#6f6b64]">{meta || "No designation yet"}</span>
             </button>
-            {children.length > 0 ? <OrgChart nodes={children} byManager={byManager} selectedId={selectedId} onChoose={onChoose} depth={depth + 1} /> : null}
+            {children.length > 0 ? <OrgChart nodes={children} byManager={byManager} selectedId={selectedId} onChoose={onChoose} visible={visible} depth={depth + 1} /> : null}
           </li>
         );
       })}
