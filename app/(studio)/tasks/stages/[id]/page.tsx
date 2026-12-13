@@ -52,7 +52,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
       <p className="text-sm text-[#6f6b64]">
         <Link href="/tasks" className="hover:underline">Tasks</Link>
         <span> / </span>
-        <Link href={`/projects/${stage.data.project_id}?tab=tasks`} className="hover:underline">{label}</Link>
+        <Link href={`/projects/${stage.data.project_id}/stages`} className="hover:underline">{label}</Link>
         <span> / {stage.data.title}</span>
       </p>
       <div className="flex flex-wrap items-end justify-between gap-3">

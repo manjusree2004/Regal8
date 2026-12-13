@@ -37,7 +37,7 @@ function percentOf(value: string) {
 
 export async function saveWorkStage(formData: FormData) {
   const projectId = text(formData, "projectId");
-  const back = `/projects/${projectId}?tab=tasks`;
+  const back = `/projects/${projectId}/stages`;
   const { supabase, userId, error } = await gate();
   if (!supabase || error) fail(back, error ?? "Could not save.");
   const title = text(formData, "title");
@@ -57,7 +57,7 @@ export async function saveWorkStage(formData: FormData) {
   if (result.error) fail(back, result.error.message);
   revalidatePath("/tasks");
   revalidatePath(back);
-  redirect(`${back}&notice=saved`);
+  redirect(`${back}?notice=saved`);
 }
 
 export async function saveActivity(formData: FormData) {
@@ -117,7 +117,7 @@ export async function saveDailyItem(formData: FormData) {
 
 export async function deleteWorkStage(formData: FormData) {
   const projectId = text(formData, "projectId");
-  const back = `/projects/${projectId}?tab=tasks`;
+  const back = `/projects/${projectId}/stages`;
   const { supabase, error } = await gate();
   if (!supabase || error) fail(back, error ?? "Could not delete.");
   const id = text(formData, "id");

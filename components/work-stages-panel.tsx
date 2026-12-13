@@ -37,12 +37,12 @@ export async function WorkStagesPanel({
     <div className="space-y-3 px-4 py-4">
       {canManage ? (
         <div className="flex justify-end">
-          <Link href={`/projects/${projectId}?tab=tasks&add=stage`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ New work stage</Link>
+          <Link href={`/projects/${projectId}/stages?add=1`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ New work stage</Link>
         </div>
       ) : null}
       {notice === "saved" ? <p className="text-sm text-[#2f7d57]">Saved.</p> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
-      {add === "stage" && canManage ? (
+      {(add === "1" || add === "stage") && canManage ? (
         <form action={saveWorkStage} className="grid gap-3 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
           <input type="hidden" name="projectId" value={projectId} />
           <Field label="Work stage" name="title" required />
@@ -51,7 +51,7 @@ export async function WorkStagesPanel({
           <Field label="Due" name="dueDate" type="date" />
           <div className="flex gap-2 sm:col-span-2">
             <button className="h-11 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Save stage</button>
-            <Link href={`/projects/${projectId}?tab=tasks`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] px-4 text-sm">Cancel</Link>
+            <Link href={`/projects/${projectId}/stages`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] px-4 text-sm">Cancel</Link>
           </div>
         </form>
       ) : null}

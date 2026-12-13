@@ -185,7 +185,7 @@ export async function createTask(formData: FormData) {
     .single();
   if (taskError || !created) return { error: taskError?.message ?? "The task was not saved." };
   await notifyAssignee(created, session.userId);
-  redirect(`/projects/${projectId}?tab=tasks`);
+  redirect(`/projects/${projectId}/tasks`);
 }
 
 export async function assignTask(formData: FormData) {

@@ -19,8 +19,6 @@ import { displayDate } from "@/lib/format";
 import { SitePhotoForm } from "@/components/site-photo-form";
 import { SitePhotoDays } from "@/components/site-photo-days";
 import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
-import { WorkStagesPanel } from "@/components/work-stages-panel";
-import { FoldSection } from "@/components/fold-section";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +53,10 @@ export default async function ProjectDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; notice?: string; error?: string; add?: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { id } = await params;
-  const { tab: requested, notice, error: formError, add } = await searchParams;
+  const { tab: requested } = await searchParams;
   const tab = tabs.some((item) => item.id === requested) ? requested! : "overview";
   const session = await loadStudioSession();
   if (!session.signedIn) {
@@ -92,13 +90,10 @@ export default async function ProjectDetailPage({
   if (!data) notFound();
 
   const tasks = tasksResult.data ?? [];
-  const assigneeIds = tab === "tasks"
-    ? [...new Set(tasks.map((task) => task.assignee_id).filter((value): value is string => Boolean(value)))]
-    : [];
-  const assigneeResult = assigneeIds.length > 0
-    ? await supabase!.from("profiles").select("id, full_name").in("id", assigneeIds)
-    : { data: [] as { id: string; full_name: string | null }[] };
-  const assigneeNames = new Map((assigneeResult.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
+  const stageCountResult = tab === "tasks"
+    ? await supabase!.from("work_stages").select("id", { count: "exact", head: true }).eq("project_id", id)
+    : null;
+  const stageCount = stageCountResult && !stageCountResult.error ? stageCountResult.count : null;
   const done = tasks.filter((task) => task.status === "completed").length;
   const progress = tasks.length === 0 ? null : Math.round((done / tasks.length) * 100);
   const nextTask = tasks.find((task) => task.status !== "completed" && task.deadline) ?? null;
@@ -135,37 +130,23 @@ export default async function ProjectDetailPage({
 
       <ProjectTabs projectId={id} tab={tab}>
         {tab === "tasks" ? (
-          <div className="space-y-3">
-            <FoldSection title="Task">
-              <div className="space-y-3 px-4 py-4">
-                {canManage ? (
-                  <div className="flex justify-end">
-                    <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
-                      + New task
-                    </Link>
-                  </div>
-                ) : null}
-                {tasksResult.error ? <p className="text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
-                <div className="overflow-hidden rounded-2xl border border-[#e6e1d8]">
-                  {tasks.length === 0 ? <p className="px-4 py-8 text-sm text-[#6f6b64]">No tasks are saved on this project.</p> : tasks.map((task) => (
-                    <Link key={task.id} href={`/tasks/${task.id}`} className="flex items-center gap-3 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{task.title}</span>
-                        <span className="mt-1 block text-xs text-[#6f6b64]">
-                          {task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}
-                          {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
-                        </span>
-                      </span>
-                      <StatusPill status={task.status} />
-                      <span aria-hidden="true" className="text-[#c4a574]">›</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </FoldSection>
-            <FoldSection title="Work stage" startOpen={add === "stage" || notice === "saved" || Boolean(formError)}>
-              <WorkStagesPanel projectId={id} canManage={canManage} add={add} notice={notice} error={formError} />
-            </FoldSection>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link href={`/projects/${id}/stages`} className="flex items-center gap-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 hover:bg-[#fbf9f6]">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f3e6cf] text-sm font-semibold text-[#8a6232]">01</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Work stage</span>
+                <span className="mt-1 block text-sm text-[#6f6b64]">{stageCount == null ? "Stages, activities, and site reports" : `${stageCount} ${stageCount === 1 ? "stage" : "stages"}`}</span>
+              </span>
+              <span aria-hidden="true" className="text-xl text-[#c4a574]">›</span>
+            </Link>
+            <Link href={`/projects/${id}/tasks`} className="flex items-center gap-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 hover:bg-[#fbf9f6]">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f3f0ea] text-sm font-semibold text-[#5f5a52]">02</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Task</span>
+                <span className="mt-1 block text-sm text-[#6f6b64]">{tasks.length} {tasks.length === 1 ? "task" : "tasks"}</span>
+              </span>
+              <span aria-hidden="true" className="text-xl text-[#c4a574]">›</span>
+            </Link>
           </div>
         ) : tab === "materials" ? (
           <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} />

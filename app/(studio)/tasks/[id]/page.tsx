@@ -83,7 +83,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-          <Link href={`/projects/${data.project_id}?tab=tasks`} className="underline-offset-4 hover:underline">Open project</Link>
+          <Link href={`/projects/${data.project_id}/tasks`} className="underline-offset-4 hover:underline">Open project</Link>
           <Link href="/tasks" className="underline-offset-4 hover:underline">All tasks</Link>
           {session.role === "admin" ? <AdminDelete id={data.id} kind="task" name={data.title} redirectTo="/tasks" /> : null}
         </div>
