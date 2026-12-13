@@ -345,16 +345,16 @@ export function StudioShell({
       ) : null}
 
       <div className={`studio-frame min-w-0 overflow-x-clip ${collapsed ? "is-collapsed" : ""}`}>
-        <div className="sticky top-0 z-20 flex items-center justify-between bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
+        <div className="pointer-events-none sticky top-0 z-20 flex items-center justify-end px-3 pb-1 pt-3 print:hidden md:px-6">
           <button
-            className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
+            className="pointer-events-auto mr-auto grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
           >
             {open ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
-        <header className="studio-bar ml-auto flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
+        <header className="studio-bar pointer-events-auto flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
           <div className="relative" ref={alertsRef}>
             <button
               className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
