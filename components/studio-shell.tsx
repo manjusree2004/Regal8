@@ -4,7 +4,7 @@ import Link from "@/components/intent-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { markNoticeRead } from "@/app/actions/notices";
-import { BellIcon, CloseIcon, MenuIcon, SearchIcon } from "@/components/icons";
+import { BellIcon, CloseIcon, MenuIcon } from "@/components/icons";
 import { PhoneApp } from "@/components/phone-app";
 import { DeviceAlertsBar, DeviceAlertsRow } from "@/components/device-alerts";
 import { Sidebar } from "@/components/sidebar";
@@ -55,33 +55,6 @@ function noticeHref(link: string) {
   } catch {
     return `/${link.replace(/^\/+/, "")}`;
   }
-}
-
-function HistoryArrows() {
-  return (
-    <div className="flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        aria-label="Back"
-        onClick={() => window.history.back()}
-        className="grid h-10 w-10 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M14.5 6.5 9 12l5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Forward"
-        onClick={() => window.history.forward()}
-        className="grid h-10 w-10 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="m9.5 6.5 5.5 5.5-5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-    </div>
-  );
 }
 
 // Tables whose changes refresh open pages (see the "Live pages" effect). Must match
@@ -359,8 +332,7 @@ export function StudioShell({
       ) : null}
 
       <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
-        <div className="sticky top-0 z-20 bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
-        <header className="studio-bar flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
+        <div className="sticky top-0 z-20 flex items-center justify-between bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
@@ -369,22 +341,7 @@ export function StudioShell({
           >
             {open ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
-          <HistoryArrows />
-          <form action="/search" className="relative min-w-0 flex-1" onSubmit={() => setOpen(false)}>
-            <label className="sr-only" htmlFor="studio-search">
-              Search
-            </label>
-            <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a857c]" />
-            <input
-              id="studio-search"
-              name="q"
-              className="h-12 w-full rounded-full border border-[#e6e1d8] bg-white pl-11 pr-4 text-[15px] outline-none placeholder:text-[#a39e95] focus:border-[#c4a574]"
-              placeholder="Search projects, tasks, people..."
-            />
-            <button type="submit" className="sr-only">
-              Search
-            </button>
-          </form>
+        <header className="studio-bar ml-auto flex items-center gap-2 rounded-full border border-[#e6e1d8] bg-white px-2 py-2 sm:gap-3 sm:px-3">
           <div className="relative" ref={alertsRef}>
             <button
               className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e6e1d8] bg-white text-[#1c1c1a]"
@@ -439,7 +396,7 @@ export function StudioShell({
               </div>
             ) : null}
           </div>
-          <p className="hidden shrink-0 text-sm text-[#6f6b64] sm:block">{today}</p>
+          <p className="hidden shrink-0 pr-2 text-sm text-[#6f6b64] sm:block">{today}</p>
         </header>
         </div>
         <main className="px-4 pb-28 pt-4 md:px-8 md:pb-10">

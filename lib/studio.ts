@@ -9,6 +9,11 @@ const roleLabels: Record<string, string> = {
   employee: "Employee",
 };
 
+export function roleTitle(role: string | null | undefined) {
+  if (!role) return "—";
+  return roleLabels[role] ?? role;
+}
+
 export type StudioSession = {
   configured: boolean;
   signedIn: boolean;
@@ -102,7 +107,7 @@ export const loadStudioSession = cache(async function loadStudioSession(): Promi
     signedIn: true,
     name,
     role: profile.role,
-    roleLabel: roleLabels[profile.role] ?? "Member",
+    roleLabel: roleTitle(profile.role),
     initials: initialsFrom(name),
     userId,
   };

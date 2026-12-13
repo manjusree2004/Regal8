@@ -34,6 +34,10 @@ async function adminGate() {
   return { session, supabase, admin, error: null };
 }
 
+export async function requireStudioAdmin() {
+  return adminGate();
+}
+
 function roleOf(value: string): Role | null {
   return roles.includes(value as Role) ? (value as Role) : null;
 }

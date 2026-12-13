@@ -64,7 +64,7 @@ export function DataTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key} className="border-t border-[#f0ece6] first:border-t-0 hover:bg-[#fbf9f6]">
+            <tr key={row.key} className="border-t border-[#f0ece6] transition-colors duration-150 first:border-t-0 hover:bg-[#fbf9f6]">
               {row.cells.map((cell, index) => {
                 const centered = centeredColumn(columns[index] ?? "");
                 const content = index === 0 && row.href ? (
