@@ -3,11 +3,9 @@ import { ReportingView } from "@/components/reporting-view";
 import {
   FoundationSetup,
   SettingsBanner,
-  SettingsChoice,
   SettingsCrumb,
   SettingsDenied,
   SettingsHeading,
-  primaryButton,
 } from "@/components/settings-chrome";
 import { settingsNotice } from "@/lib/settings-notice";
 import { foundationMissing, profileColumns, related, requireSettingsAdmin } from "@/lib/settings-query";
@@ -50,22 +48,15 @@ export default async function ReportingPage({ searchParams }: { searchParams: Pr
   return (
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/organisation/departments", label: "Organisation" }, { label: "Reporting structure" }]} />
-      <SettingsHeading title="Reporting structure" note="Connect each person to the person they report to. A chart of the whole studio comes in a later phase." />
+      <div className="flex items-start gap-3">
+        <span className="mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f7f1e6] text-[#a68456]">
+          <OrgIcon />
+        </span>
+        <SettingsHeading title="Reporting structure" note="Who reports to whom, using the accounts already in the studio." />
+      </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={saveReportingLine} className="mt-4 grid w-full gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
-        <SettingsChoice label="Employee" name="userId" required>
-          <option value="">Choose</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
-        </SettingsChoice>
-        <SettingsChoice label="Reports to" name="reportsTo">
-          <option value="">No manager</option>
-          {people.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
-        </SettingsChoice>
-        <div className="sm:col-span-2">
-          <button className={primaryButton}>Save reporting line</button>
-        </div>
-      </form>
       <ReportingView
+        saveAction={saveReportingLine}
         people={people.map((person) => ({
           id: person.id,
           name: person.full_name,
@@ -76,5 +67,16 @@ export default async function ReportingPage({ searchParams }: { searchParams: Pr
         }))}
       />
     </section>
+  );
+}
+
+function OrgIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="5" r="2" />
+      <circle cx="6" cy="17" r="2" />
+      <circle cx="18" cy="17" r="2" />
+      <path d="M12 7v4M12 11H6v4M12 11h6v4" />
+    </svg>
   );
 }
