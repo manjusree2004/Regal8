@@ -345,7 +345,8 @@ export function StudioShell({
       ) : null}
 
       <div className={`studio-frame min-w-0 overflow-x-clip ${collapsed ? "is-collapsed" : ""}`}>
-        <div className="pointer-events-none sticky top-0 z-20 flex items-center justify-end px-3 pb-1 pt-3 print:hidden md:px-6">
+        <main className="relative px-4 pb-28 pt-16 md:px-8 md:pb-10 lg:pt-3">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end px-4 pt-3 print:hidden md:px-8">
           <button
             className="pointer-events-auto mr-auto grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"
             onClick={() => setOpen((value) => !value)}
@@ -412,7 +413,6 @@ export function StudioShell({
           <p className="hidden shrink-0 pr-2 text-sm text-[#6f6b64] sm:block">{today}</p>
         </header>
         </div>
-        <main className="px-4 pb-28 pt-4 md:px-8 md:pb-10">
           {signedIn ? <DeviceAlertsBar /> : null}
           <div key={`${pathname}?${search}`} className="page-rise">
             {children}
