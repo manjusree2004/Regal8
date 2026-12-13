@@ -1,13 +1,8 @@
 import Link from "@/components/intent-link";
-import { AdminDelete } from "@/components/admin-delete";
-import { StatusChip, StatusPill } from "@/components/status-mark";
-import { TaskStatusForm } from "@/components/task-status-form";
-import { ProjectStacks } from "@/components/project-stacks";
-import { DataTable } from "@/components/studio-table";
+import { StatusChip } from "@/components/status-mark";
 import { ProgressBar, hierarchyMissing } from "@/components/work-ui";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
-import { displayDate } from "@/lib/format";
 import { fetchAll } from "@/lib/fetch-all";
 import { countsAsDelayed } from "@/lib/overdue";
 import { studioToday } from "@/lib/today";
@@ -90,7 +85,6 @@ export default async function TasksPage({
     supabase!.from("work_stages").select("id, project_id, title, status, start_date, due_date").order("sort_order").order("title"),
     supabase!.from("work_activities").select("id, stage_id, assignee_id, completion_percent"),
   ]);
-  const names = new Map((profileResult.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
   const tasks = (taskResult.data ?? []) as TaskRow[];
   const today = studioToday();
   const canManage = session.role === "admin" || session.role === "supervisor";
@@ -108,31 +102,8 @@ export default async function TasksPage({
     return text ? `/tasks?${text}` : "/tasks";
   };
 
-  if (!hierarchyReady) {
-    return (
-      <LegacyTasks
-        tasks={tasks}
-        error={hierarchyUnavailable ? taskResult.error?.message : stageResult.error?.message || activityResult.error?.message || taskResult.error?.message}
-        projects={projectResult.data ?? []}
-        people={profileResult.data ?? []}
-        names={names}
-        selected={selected}
-        project={project}
-        assignee={assignee}
-        from={from}
-        to={to}
-        today={today}
-        canManage={canManage}
-        canDelete={session.role === "admin"}
-        userId={session.userId}
-        queryFor={queryFor}
-        note={hierarchyUnavailable ? "Work stages are not in the database yet, so this list still uses the tasks already saved on each project." : null}
-      />
-    );
-  }
-
-  const stages = (stageResult.data ?? []) as StageRow[];
-  const activities = (activityResult.data ?? []) as ActivityRow[];
+  const stages = (hierarchyReady ? (stageResult.data ?? []) : []) as StageRow[];
+  const activities = (hierarchyReady ? (activityResult.data ?? []) : []) as ActivityRow[];
   const activitiesByStage = new Map<string, ActivityRow[]>();
   for (const activity of activities) {
     const list = activitiesByStage.get(activity.stage_id) ?? [];
@@ -191,7 +162,9 @@ export default async function TasksPage({
 
       <FilterForm projects={projectResult.data ?? []} people={profileResult.data ?? []} selected={selected} project={project} assignee={assignee} from={from} to={to} />
 
+      {hierarchyUnavailable ? <p className="text-sm text-[#6f6b64]">These cards use the tasks already saved on each project. New work stages open after the database update.</p> : null}
       {taskResult.error ? <p className="text-sm text-[#8a4032]">{taskResult.error.message}</p> : null}
+      {!hierarchyUnavailable && (stageResult.error || activityResult.error) ? <p className="text-sm text-[#8a4032]">{stageResult.error?.message || activityResult.error?.message}</p> : null}
       {projects.length === 0 ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-4 py-8 text-sm text-[#6f6b64]">No projects match this filter.</p>
       ) : (
@@ -290,112 +263,5 @@ function FilterForm({
       </label>
       <button className="h-12 self-end rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Filter</button>
     </form>
-  );
-}
-
-function LegacyTasks({
-  tasks,
-  error,
-  projects,
-  people,
-  names,
-  selected,
-  project,
-  assignee,
-  from,
-  to,
-  today,
-  canManage,
-  canDelete,
-  userId,
-  queryFor,
-  note,
-}: {
-  tasks: TaskRow[];
-  error?: string;
-  projects: { id: string; name: string; code: string | null }[];
-  people: { id: string; full_name: string | null }[];
-  names: Map<string, string>;
-  selected: string;
-  project: string;
-  assignee: string;
-  from: string;
-  to: string;
-  today: string;
-  canManage: boolean;
-  canDelete: boolean;
-  userId: string | null;
-  queryFor: (status: string) => string;
-  note: string | null;
-}) {
-  const matchesStatus = (task: TaskRow, id: string) => (id === "delayed" ? countsAsDelayed(task, today) : task.status === id);
-  const visible = tasks.filter((task) => {
-    if (selected !== "all" && !matchesStatus(task, selected)) return false;
-    if (project && task.project_id !== project) return false;
-    if (assignee && task.assignee_id !== assignee) return false;
-    if ((from || to) && !inRange(task.deadline, from, to)) return false;
-    return true;
-  });
-
-  return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Tasks</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            Projects are listed first. Open a project to see the tasks assigned to it.
-          </p>
-        </div>
-        {canManage ? (
-          <Link href="/tasks/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
-            + New task
-          </Link>
-        ) : null}
-      </div>
-      {note ? <p className="text-sm text-[#6f6b64]">{note}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        {filters.map((item) => {
-          const scoped = tasks.filter((task) => (!project || task.project_id === project) && (!assignee || task.assignee_id === assignee) && (!(from || to) || inRange(task.deadline, from, to)));
-          const count = item.id === "all" ? scoped.length : scoped.filter((task) => matchesStatus(task, item.id)).length;
-          return <StatusChip key={item.id} href={queryFor(item.id)} status={item.id} label={item.label} count={count} active={selected === item.id} />;
-        })}
-      </div>
-      <FilterForm projects={projects} people={people} selected={selected} project={project} assignee={assignee} from={from} to={to} />
-      {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
-      <ProjectStacks
-        initialOpen={project || null}
-        empty="No projects yet. Create a project before assigning tasks."
-        groups={projects
-          .filter((item) => !project || item.id === project)
-          .map((item) => {
-            const history = visible.filter((task) => task.project_id === item.id);
-            return {
-              id: item.id,
-              name: item.code ? `${item.code} · ${item.name}` : item.name,
-              count: history.length,
-              note: `${history.length} ${history.length === 1 ? "task" : "tasks"}`,
-              href: `/projects/${item.id}?tab=tasks`,
-              panel: (
-                <DataTable
-                  columns={["Task", "Status", "Assigned", "Due", ...(canManage || history.some((task) => task.assignee_id === userId) ? ["Update"] : []), ...(canDelete ? ["Delete"] : [])]}
-                  empty={tasks.some((task) => task.project_id === item.id) ? "No tasks match this filter." : "No tasks are assigned to this project yet."}
-                  rows={history.map((task) => ({
-                    key: task.id,
-                    href: `/tasks/${task.id}`,
-                    cells: [
-                      task.title,
-                      <StatusPill key="status" status={task.status} />,
-                      task.assignee_id ? names.get(task.assignee_id) || "Assigned member" : "Unassigned",
-                      task.deadline ? displayDate(task.deadline) : "—",
-                      ...(canManage || history.some((row) => row.assignee_id === userId) ? [canManage || task.assignee_id === userId ? <TaskStatusForm key="update" taskId={task.id} status={task.status} /> : "—"] : []),
-                      ...(canDelete ? [<AdminDelete key="delete" id={task.id} kind="task" name={task.title} />] : []),
-                    ],
-                  }))}
-                />
-              ),
-            };
-          })}
-      />
-    </section>
   );
 }

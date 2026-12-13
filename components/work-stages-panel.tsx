@@ -23,7 +23,14 @@ export async function WorkStagesPanel({
   const supabase = await createClient();
   if (!supabase) return null;
   const stagesResult = await supabase.from("work_stages").select("id, title, status, planned_days, due_date").eq("project_id", projectId).order("sort_order").order("title");
-  if (stagesResult.error && hierarchyMissing(stagesResult.error.message)) return null;
+  if (stagesResult.error && hierarchyMissing(stagesResult.error.message)) {
+    return (
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold">Work stages</h2>
+        <p className="text-sm text-[#6f6b64]">Work stages are not in the database yet, so this project still shows the tasks already saved below.</p>
+      </div>
+    );
+  }
   if (stagesResult.error) return <p className="text-sm text-[#8a4032]">{stagesResult.error.message}</p>;
   const stages = (stagesResult.data ?? []) as Stage[];
   const activityResult = stages.length
