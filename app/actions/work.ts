@@ -29,6 +29,11 @@ function statusOf(value: string) {
   return statuses.has(value) ? value : "pending";
 }
 
+function destination(back: string, formData: FormData) {
+  const returnTo = text(formData, "returnTo");
+  return returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : back;
+}
+
 function percentOf(value: string) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 0;
@@ -37,7 +42,7 @@ function percentOf(value: string) {
 
 export async function saveWorkStage(formData: FormData) {
   const projectId = text(formData, "projectId");
-  const back = `/projects/${projectId}/stages`;
+  const back = destination(`/projects/${projectId}/stages`, formData);
   const { supabase, userId, error } = await gate();
   if (!supabase || error) fail(back, error ?? "Could not save.");
   const title = text(formData, "title");
@@ -57,12 +62,12 @@ export async function saveWorkStage(formData: FormData) {
   if (result.error) fail(back, result.error.message);
   revalidatePath("/tasks");
   revalidatePath(back);
-  redirect(`${back}?notice=saved`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}notice=saved`);
 }
 
 export async function saveActivity(formData: FormData) {
   const stageId = text(formData, "stageId");
-  const back = `/tasks/stages/${stageId}`;
+  const back = destination(`/tasks/stages/${stageId}`, formData);
   const { supabase, userId, error } = await gate();
   if (!supabase || error) fail(back, error ?? "Could not save.");
   const title = text(formData, "title");
@@ -83,7 +88,7 @@ export async function saveActivity(formData: FormData) {
     : await supabase.from("work_activities").insert({ ...row, created_by: userId });
   if (result.error) fail(back, result.error.message);
   revalidatePath(back);
-  redirect(`${back}?notice=saved`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}notice=saved`);
 }
 
 export async function saveDailyItem(formData: FormData) {
@@ -170,7 +175,8 @@ export async function deleteSiteUpdate(formData: FormData) {
 
 export async function saveSiteUpdate(formData: FormData) {
   const itemId = text(formData, "itemId");
-  const back = `/tasks/items/${itemId}`;
+  const activityId = text(formData, "activityId");
+  const back = activityId ? `/tasks/activities/${activityId}?view=updates` : `/tasks/items/${itemId}`;
   const { supabase, userId, error } = await gate();
   if (!supabase || error) fail(back, error ?? "Could not save.");
   const title = text(formData, "title");
@@ -187,5 +193,5 @@ export async function saveSiteUpdate(formData: FormData) {
   const { error: insertError } = await supabase.from("site_updates").insert(row);
   if (insertError) fail(back, insertError.message);
   revalidatePath(back);
-  redirect(`${back}?notice=saved`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}notice=saved`);
 }
