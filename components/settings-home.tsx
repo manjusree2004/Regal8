@@ -84,9 +84,9 @@ export function SettingsHome({ admin }: { admin: boolean }) {
         </div>
         {admin ? <span className="mt-1 shrink-0 rounded-full border border-[#e4d3b8] bg-[#fbf6ee] px-3 py-1 text-xs text-[#8a6a3b]">Admin</span> : null}
       </div>
-      <div className="mt-6 grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
         {visible.map((group) => (
-          <section key={group.id} className="w-full overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
+          <section key={group.id} className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
             <div className="flex items-start gap-3 px-4 py-4">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f7f1e6] text-[#a68456]">
                 <SectionIcon name={group.icon} />
@@ -96,7 +96,7 @@ export function SettingsHome({ admin }: { admin: boolean }) {
                 <p className="mt-1 text-xs leading-5 text-[#6f6b64]">{group.note}</p>
               </div>
             </div>
-            <div className="border-t border-[#f0ece6]">
+            <div className="flex-1 border-t border-[#f0ece6]">
               {group.rows.map((row) => (
                 <Link
                   key={row.href}
