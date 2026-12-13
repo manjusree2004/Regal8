@@ -228,6 +228,24 @@ textarea {
   transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 
+@media (min-width: 1024px) {
+  .studio-frame {
+    padding-left: 292px;
+    transition: padding-left 180ms ease;
+  }
+
+  .studio-frame.is-collapsed {
+    padding-left: 108px;
+  }
+}
+
+@media print {
+  .studio-frame,
+  .studio-frame.is-collapsed {
+    padding-left: 0;
+  }
+}
+
 .nav-link svg {
   transition: transform 0.22s ease, color 0.22s ease;
 }

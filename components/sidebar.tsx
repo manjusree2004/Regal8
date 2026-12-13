@@ -41,6 +41,8 @@ export function Sidebar({
   signedIn,
   className,
   onNavigate,
+  collapsed = false,
+  onToggle,
 }: {
   name: string;
   roleLabel: string;
@@ -48,6 +50,8 @@ export function Sidebar({
   signedIn?: boolean;
   className?: string;
   onNavigate?: () => void;
+  collapsed?: boolean;
+  onToggle?: () => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -67,15 +71,26 @@ export function Sidebar({
     : [];
 
   return (
-    <aside className={`flex h-full w-[248px] flex-col bg-[#1b1b19] text-[#d9d4cc] ${className ?? ""}`}>
-      <div className="px-6 pb-6 pt-7">
-        <Link href="/" onClick={onNavigate} className="block">
-          <p className="text-[22px] font-semibold tracking-[0.14em] text-white">REGAL 8</p>
-          <span className="mt-3 block h-px w-10 bg-[#c4a574]" />
-          <p className="mt-3 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>
+    <aside className={`flex min-h-0 ${collapsed ? "w-[76px]" : "w-[248px]"} flex-col bg-[#1b1b19] text-[#d9d4cc] transition-[width] duration-200 ${className ?? ""}`}>
+      <div className={collapsed ? "px-2 pb-3 pt-5 text-center" : "px-6 pb-4 pt-7"}>
+        <Link href="/" onClick={onNavigate} className="block" title="REGAL 8">
+          <p className={`font-semibold tracking-[0.14em] text-white ${collapsed ? "text-sm" : "text-[22px]"}`}>{collapsed ? "R8" : "REGAL 8"}</p>
+          {collapsed ? null : <span className="mt-3 block h-px w-10 bg-[#c4a574]" />}
+          {collapsed ? null : <p className="mt-3 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>}
         </Link>
+        {onToggle ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="mt-4 flex h-8 w-full items-center justify-center rounded-lg text-[#bdb8af] transition-colors hover:bg-[#242421] hover:text-white"
+          >
+            <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
+          </button>
+        ) : null}
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
         {items.map((item) => {
           const Icon = item.icon;
           const current = isCurrent(pathname, item.href);
@@ -85,16 +100,17 @@ export function Sidebar({
               href={item.href}
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
-              className={`nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] ${
+              title={collapsed ? item.label : undefined}
+              className={`nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] ${collapsed ? "justify-center" : ""} ${
                 current ? "is-current bg-[#322e29] text-[#f6efe4] shadow-[inset_3px_0_0_#c4a574]" : "text-[#bdb8af] hover:bg-[#242421] hover:text-white"
               }`}
             >
-              <Icon className="h-[18px] w-[18px]" />
-              {item.label}
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
             </Link>
           );
         })}
-        {projectLinks.length > 0 ? (
+        {projectLinks.length > 0 && !collapsed ? (
           <div className="mt-4 border-t border-[#2c2c29] pt-4">
             <p className="px-3 pb-2 text-[10px] tracking-[0.18em] text-[#9c978e]">THIS PROJECT</p>
             {projectLinks.map((item) => {
@@ -116,11 +132,11 @@ export function Sidebar({
           </div>
         ) : null}
       </nav>
-      <div className="mt-auto flex items-center gap-3 px-4 py-5">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-[#3a3a36] text-xs font-medium text-white">
+      <div className={`mt-auto flex items-center gap-3 py-5 ${collapsed ? "justify-center px-2" : "px-4"}`}>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#3a3a36] text-xs font-medium text-white" title={collapsed ? name : undefined}>
           {initials}
         </span>
-        <div className="min-w-0">
+        {collapsed ? null : <div className="min-w-0">
           <span className="block truncate text-sm text-white">{name}</span>
           <span className="block text-xs text-[#9c978e]">{roleLabel}</span>
           {signedIn ? (
@@ -150,7 +166,7 @@ export function Sidebar({
               Sign in
             </Link>
           )}
-        </div>
+        </div>}
       </div>
     </aside>
   );

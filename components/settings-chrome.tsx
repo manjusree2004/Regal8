@@ -33,7 +33,7 @@ export function SettingsCrumb({ items }: { items: { href?: string; label: string
 export function SettingsHeading({ title, note }: { title: string; note?: string }) {
   return (
     <div>
-      <h1 className="mt-3 text-[32px] font-semibold tracking-[-0.03em]">{title}</h1>
+      <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.03em]">{title}</h1>
       {note ? <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">{note}</p> : null}
     </div>
   );

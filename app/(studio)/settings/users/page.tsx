@@ -1,6 +1,6 @@
 import Link from "@/components/intent-link";
 import { setAccountStatus } from "@/app/actions/foundation";
-import { DataTable } from "@/components/studio-table";
+import { SettingsRecords } from "@/components/settings-records";
 import {
   AccountStatus,
   FoundationSetup,
@@ -100,21 +100,12 @@ export default async function UserListPage({
             {filters.toString() ? <Link href="/settings/users" className="inline-flex h-11 items-center px-2 text-sm text-[#6f6b64] underline-offset-4 hover:underline">Clear</Link> : null}
           </form>
           <div className="mt-4">
-            <DataTable
+            <SettingsRecords
               columns={["Employee ID", "Name", "Email", "Designation", "Department", "Status", "Created", ""]}
               empty="No people match these filters."
-              rows={((people.data ?? []) as Person[]).map((person) => ({
-                key: person.id,
-                href: `/settings/users/${person.id}`,
-                cells: [
-                  person.employee_code || "—",
-                  person.full_name,
-                  person.email || "No email saved",
-                  related(person.designation)?.name || "—",
-                  related(person.department)?.name || "—",
-                  <AccountStatus key={`${person.id}-status`} active={person.active !== false} />,
-                  displayDate(person.created_at) || "—",
-                  <span key={`${person.id}-actions`} className="flex flex-wrap items-center justify-end gap-3">
+              rows={((people.data ?? []) as Person[]).map((person) => {
+                const actions = (key: string) => (
+                  <span key={key} className="flex flex-wrap items-center justify-end gap-3">
                     <Link href={`/settings/users/${person.id}/edit`} className="text-sm underline-offset-4 hover:underline">Edit</Link>
                     {gate.session.userId === person.id ? (
                       <span className="text-sm text-[#8a857c]">You</span>
@@ -128,9 +119,33 @@ export default async function UserListPage({
                         </button>
                       </form>
                     )}
-                  </span>,
-                ],
-              }))}
+                  </span>
+                );
+                return {
+                  key: person.id,
+                  href: `/settings/users/${person.id}`,
+                  title: person.full_name,
+                  subtitle: person.email || "No email saved",
+                  status: <AccountStatus active={person.active !== false} />,
+                  details: [
+                    { label: "Employee ID", value: person.employee_code || "—" },
+                    { label: "Department", value: related(person.department)?.name || "—" },
+                    { label: "Designation", value: related(person.designation)?.name || "—" },
+                    { label: "Created", value: displayDate(person.created_at) || "—" },
+                  ],
+                  actions: actions("card"),
+                  cells: [
+                    person.employee_code || "—",
+                    person.full_name,
+                    person.email || "No email saved",
+                    related(person.designation)?.name || "—",
+                    related(person.department)?.name || "—",
+                    <AccountStatus key={`${person.id}-status`} active={person.active !== false} />,
+                    displayDate(person.created_at) || "—",
+                    actions("table"),
+                  ],
+                };
+              })}
             />
           </div>
         </>

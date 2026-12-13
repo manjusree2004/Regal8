@@ -85,8 +85,9 @@ export default async function ApplicationSettingsPage({
       </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
       {studioError ? <p className="mt-4 text-sm text-[#8a4032]">{studioError.message}</p> : null}
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
       {studio ? (
-        <form action={saveSettings} className="mt-5 max-w-xl space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+        <form action={saveSettings} className="space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
           <h2 className="text-lg font-semibold">Studio</h2>
           <SettingsField label="Studio name" name="studioName" defaultValue={studio.studio_name} disabled={!admin} />
           <SettingsField label="Currency" name="currency" defaultValue={studio.currency} disabled={!admin} />
@@ -102,13 +103,13 @@ export default async function ApplicationSettingsPage({
         </form>
       ) : null}
 
-      <div className="mt-8">
+      <div>
         <h2 className="text-lg font-semibold">Configurable values</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Each row is a key, a value, and a type. Add only what a module needs.</p>
         {settingsMissing ? <FoundationSetup message={settings.error?.message || types.error?.message} /> : null}
         {!settingsMissing && settings.error ? <p className="mt-4 text-sm text-[#8a4032]">{settings.error.message}</p> : null}
         {!settingsMissing && admin ? (
-          <form action={saveAppSetting} className="mt-4 max-w-xl space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <form action={saveAppSetting} className="mt-4 space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
             {editing ? <input type="hidden" name="id" value={editing.id} /> : (
               <SettingsField label="Key" name="settingKey" required hint="Lowercase letters, numbers, and underscores." />
             )}
@@ -132,8 +133,9 @@ export default async function ApplicationSettingsPage({
             </div>
           </form>
         ) : null}
+      </div>
         {!settingsMissing ? (
-          <div className="mt-4">
+          <div className="xl:col-span-2">
             <DataTable
               columns={["Key", "Value", "Type", "Status", "Updated", ""]}
               empty="No configurable values yet."

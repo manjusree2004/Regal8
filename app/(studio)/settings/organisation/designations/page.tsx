@@ -5,7 +5,7 @@ import { foundationMissing, isUuid, requireSettingsAdmin } from "@/lib/settings-
 
 export const dynamic = "force-dynamic";
 
-export default async function DesignationsPage({ searchParams }: { searchParams: Promise<{ edit?: string; notice?: string; error?: string }> }) {
+export default async function DesignationsPage({ searchParams }: { searchParams: Promise<{ edit?: string; add?: string; notice?: string; error?: string }> }) {
   const query = await searchParams;
   const gate = await requireSettingsAdmin();
   if (gate.denied || !gate.supabase) {
@@ -38,6 +38,7 @@ export default async function DesignationsPage({ searchParams }: { searchParams:
       action={saveDesignation}
       rows={rows}
       editing={editing}
+      adding={query.add === "1" && !editing}
       notice={query.notice}
       error={query.error}
     />

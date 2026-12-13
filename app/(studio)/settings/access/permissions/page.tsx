@@ -28,7 +28,7 @@ type Definition = {
   active: boolean;
 };
 
-export default async function PermissionStructurePage({ searchParams }: { searchParams: Promise<{ edit?: string; notice?: string; error?: string }> }) {
+export default async function PermissionStructurePage({ searchParams }: { searchParams: Promise<{ edit?: string; new?: string; notice?: string; error?: string }> }) {
   const query = await searchParams;
   const gate = await requireSettingsAdmin();
   if (gate.denied || !gate.supabase) {
@@ -64,12 +64,16 @@ export default async function PermissionStructurePage({ searchParams }: { search
   return (
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/access", label: "Access" }, { label: "Permission structure" }]} />
-      <SettingsHeading
-        title="Permission structure"
-        note="Define a module and a capability. Nothing is granted until Access configuration says so, and existing database rules stay in place."
-      />
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <SettingsHeading
+          title="Permission structure"
+          note="Define a module and a capability. Nothing is granted until Access configuration says so, and existing database rules stay in place."
+        />
+        {editing || query.new === "1" ? null : <Link href="/settings/access/permissions?new=1" className={`${primaryButton} inline-flex items-center`}>Add permission</Link>}
+      </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={savePermissionDefinition} className="mt-5 max-w-xl space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+      {editing || query.new === "1" ? (
+      <form action={savePermissionDefinition} className="mt-4 max-w-lg space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
         {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
         <SettingsField label="Module key" name="moduleKey" required defaultValue={editing?.module_key ?? ""} hint="Lowercase letters, numbers, and underscores." />
         <SettingsChoice label="Capability" name="capability" required defaultValue={editing?.capability ?? ""}>
@@ -84,10 +88,11 @@ export default async function PermissionStructurePage({ searchParams }: { search
         <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
         <div className="flex flex-wrap gap-2">
           <button className={primaryButton}>{editing ? "Save permission" : "Add permission"}</button>
-          {editing ? <Link href="/settings/access/permissions" className={`${quietButton} inline-flex items-center`}>Cancel</Link> : null}
+          <Link href="/settings/access/permissions" className={`${quietButton} inline-flex items-center`}>Cancel</Link>
         </div>
       </form>
-      <div className="mt-5">
+      ) : null}
+      <div className="mt-4">
         <DataTable
           columns={["Module", "Capability", "Label", "Status", ""]}
           empty="No permissions have been defined."

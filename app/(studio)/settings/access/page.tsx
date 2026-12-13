@@ -8,7 +8,6 @@ import {
   SettingsDenied,
   SettingsHeading,
   primaryButton,
-  quietButton,
 } from "@/components/settings-chrome";
 import { settingsNotice } from "@/lib/settings-notice";
 import { foundationMissing, requireSettingsAdmin, stringList } from "@/lib/settings-query";
@@ -65,38 +64,56 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
       />
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
       {roles.length === 0 ? <p className="mt-4 text-sm text-[#6f6b64]">No account roles were returned from the database.</p> : (
-        <form action="/settings/access" className="mt-5 flex flex-wrap items-end gap-2">
-          <label className="text-sm text-[#6f6b64]">
-            Existing role
-            <select name="role" defaultValue={requested} className="mt-2 h-11 rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
-              {roles.map((role) => <option key={role} value={role}>{roleTitle(role)}</option>)}
-            </select>
-          </label>
-          <button className={quietButton}>Show</button>
-        </form>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {roles.map((role) => (
+            <Link
+              key={role}
+              href={`/settings/access?role=${role}`}
+              aria-current={role === requested ? "page" : undefined}
+              className={`rounded-full px-3 py-2 text-sm transition-colors ${role === requested ? "bg-[#1c1c1a] text-white" : "border border-[#e6e1d8] bg-white text-[#4d4a45] hover:border-[#c4a574]"}`}
+            >
+              {roleTitle(role)}
+            </Link>
+          ))}
+        </div>
       )}
+      {requested ? <p className="mt-3 text-sm text-[#6f6b64]">Showing stored grants for {roleTitle(requested)}. Saving here does not change who can sign in.</p> : null}
       {definitions.length === 0 ? (
-        <p className="mt-5 text-sm text-[#6f6b64]">
+        <p className="mt-5 rounded-2xl border border-[#e6e1d8] bg-white px-4 py-8 text-sm text-[#6f6b64]">
           No permissions have been defined. <Link href="/settings/access/permissions" className="underline-offset-4 hover:underline">Add them in Permission structure</Link>.
         </p>
       ) : (
-        <form action={saveRoleGrants} className="mt-5 space-y-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+        <form action={saveRoleGrants} className="mt-4 overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
           <input type="hidden" name="role" value={requested} />
-          <ul className="divide-y divide-[#f0ece6]">
-            {definitions.map((item) => (
-              <li key={item.id} className="flex items-start justify-between gap-3 py-3">
-                <label className="flex items-start gap-3 text-sm">
-                  <input name="permissionId" type="checkbox" value={item.id} defaultChecked={granted.has(item.id)} className="mt-0.5 h-4 w-4 accent-[#1c1c1a]" />
-                  <span>
-                    <span className="block font-medium text-[#1c1c1a]">{item.label}</span>
-                    <span className="mt-0.5 block text-[#6f6b64]">{item.module_key} · {item.capability}</span>
-                  </span>
-                </label>
-                <AccountStatus active={item.active} />
-              </li>
-            ))}
-          </ul>
-          <button className={primaryButton}>Save grants for this role</button>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#e6e1d8] bg-[#fbf9f6] text-left text-xs text-[#8a857c]">
+                  <th className="px-4 py-3 font-medium">Grant</th>
+                  <th className="px-4 py-3 font-medium">Module</th>
+                  <th className="px-4 py-3 font-medium">Capability</th>
+                  <th className="px-4 py-3 font-medium">Description</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {definitions.map((item) => (
+                  <tr key={item.id} className="border-t border-[#f0ece6]">
+                    <td className="px-4 py-3">
+                      <input name="permissionId" type="checkbox" value={item.id} defaultChecked={granted.has(item.id)} aria-label={`Grant ${item.label}`} className="h-4 w-4 accent-[#1c1c1a]" />
+                    </td>
+                    <td className="px-4 py-3">{item.module_key}</td>
+                    <td className="px-4 py-3">{item.capability}</td>
+                    <td className="px-4 py-3">{item.label}</td>
+                    <td className="px-4 py-3"><AccountStatus active={item.active} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-[#f0ece6] px-4 py-3">
+            <button className={primaryButton}>Save grants for this role</button>
+          </div>
         </form>
       )}
     </section>

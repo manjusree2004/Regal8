@@ -63,7 +63,7 @@ export default async function EditUserPage({
   const designationOptions = ((designations.data ?? []) as Choice[]).filter((item) => item.active || item.id === profile.designation_id);
 
   return (
-    <section className="max-w-xl">
+    <section className="max-w-2xl">
       <SettingsCrumb items={[
         { href: "/settings", label: "Settings" },
         { href: "/settings/users", label: "User list" },
@@ -72,7 +72,7 @@ export default async function EditUserPage({
       ]} />
       <SettingsHeading title="Edit user" note="Saves the application profile. The password stays in the existing sign-in system." />
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={updateManagedUser} className="mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+      <form action={updateManagedUser} className="mt-4 grid gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
         <input type="hidden" name="userId" value={profile.id} />
         <SettingsField label="Full name" name="name" required defaultValue={profile.full_name} />
         <SettingsField label="Email" name="email" type="email" required defaultValue={profile.email ?? ""} hint="They sign in with this email." />
@@ -91,7 +91,7 @@ export default async function EditUserPage({
           <option value="inactive">Inactive</option>
         </SettingsChoice>
         {self ? <input type="hidden" name="status" value={active ? "active" : "inactive"} /> : null}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button className={primaryButton}>Save profile</button>
           <Link href={`/settings/users/${profile.id}`} className={`${quietButton} inline-flex items-center`}>Cancel</Link>
         </div>

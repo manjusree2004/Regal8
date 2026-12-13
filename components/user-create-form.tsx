@@ -23,7 +23,7 @@ export function UserCreateForm({
 
   return (
     <form
-      className="mt-5 max-w-xl space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
+      className="mt-4 grid max-w-2xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2"
       action={async (formData) => {
         setPending(true);
         setError(null);
@@ -57,18 +57,18 @@ export function UserCreateForm({
         <option value="">Choose</option>
         {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
       </SettingsChoice>
-      <p className="text-sm leading-6 text-[#6f6b64]">
+      <p className="text-sm leading-6 text-[#6f6b64] sm:col-span-2">
         The account stays inactive until this person opens the invitation and sets a password. No password is entered here. Project access stays on People.
       </p>
-      {error ? <p className="rounded-2xl bg-[#f8ece8] px-4 py-3 text-sm text-[#8a4032]">{error}</p> : null}
+      {error ? <p className="rounded-2xl bg-[#f8ece8] px-4 py-3 text-sm text-[#8a4032] sm:col-span-2">{error}</p> : null}
       {done ? (
-        <div className="space-y-3">
+        <div className="space-y-3 sm:col-span-2">
           {!error ? <p className="rounded-2xl bg-[#eef4ea] px-4 py-3 text-sm text-[#36502c]">{done.emailed ? `Invitation emailed to ${done.name}.` : `Invitation created for ${done.name}.`}</p> : null}
           <InviteLink link={done.url} name={done.name} emailed={done.emailed} />
           {done.userId ? <Link href={`/settings/users/${done.userId}`} className="inline-block text-sm underline-offset-4 hover:underline">Open profile</Link> : null}
         </div>
       ) : null}
-      <button disabled={pending} className={`${primaryButton} w-full`}>{pending ? "Sending invitation..." : "Send invitation"}</button>
+      <div className="sm:col-span-2"><button disabled={pending} className={primaryButton}>{pending ? "Sending invitation..." : "Send invitation"}</button></div>
     </form>
   );
 }

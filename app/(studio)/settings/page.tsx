@@ -31,7 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const emailVerified = Boolean(account?.email_confirmed_at);
   const saved = settingsNotice(notice);
 
-  const accountTitle = section === "account" ? "Account details" : titles[section];
+  const accountTitle = section === "account" ? "Account settings" : titles[section];
 
   return (
     <section className={section === "list" ? "max-w-3xl" : "max-w-xl"}>

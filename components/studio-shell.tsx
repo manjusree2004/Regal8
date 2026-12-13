@@ -99,6 +99,7 @@ export function StudioShell({
   }, [router]);
   const [moving, setMoving] = useState(false);
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [items, setItems] = useState(notices);
   const [toast, setToast] = useState<ShellNotice | null>(null);
@@ -109,6 +110,10 @@ export function StudioShell({
   useEffect(() => {
     setMoving(false);
   }, [pathname, search]);
+
+  useEffect(() => {
+    setCollapsed(window.localStorage.getItem("regal-sidebar") === "collapsed");
+  }, []);
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
@@ -311,6 +316,14 @@ export function StudioShell({
         roleLabel={roleLabel}
         initials={initials}
         signedIn={signedIn}
+        collapsed={collapsed}
+        onToggle={() => {
+          setCollapsed((value) => {
+            const next = !value;
+            window.localStorage.setItem("regal-sidebar", next ? "collapsed" : "expanded");
+            return next;
+          });
+        }}
         className="fixed bottom-3 left-3 top-3 z-30 hidden overflow-hidden rounded-[28px] shadow-[0_20px_60px_rgba(28,28,26,0.18)] lg:flex print:hidden"
       />
       {open ? (
@@ -331,7 +344,7 @@ export function StudioShell({
         </div>
       ) : null}
 
-      <div className="min-w-0 overflow-x-clip lg:pl-[276px]">
+      <div className={`studio-frame min-w-0 overflow-x-clip ${collapsed ? "is-collapsed" : ""}`}>
         <div className="sticky top-0 z-20 flex items-center justify-between bg-[#f3f0ea] px-3 pb-1 pt-3 print:hidden md:px-6">
           <button
             className="grid h-11 w-11 place-items-center rounded-xl border border-[#e6e1d8] bg-white lg:hidden"

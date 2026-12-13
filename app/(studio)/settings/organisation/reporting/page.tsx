@@ -1,5 +1,5 @@
 import { saveReportingLine } from "@/app/actions/foundation";
-import { DataTable } from "@/components/studio-table";
+import { ReportingView } from "@/components/reporting-view";
 import {
   FoundationSetup,
   SettingsBanner,
@@ -18,6 +18,7 @@ type Named = { name?: string; full_name?: string };
 type Person = {
   id: string;
   full_name: string;
+  reports_to: string | null;
   department: Named | Named[] | null;
   designation: Named | Named[] | null;
   manager: Named | Named[] | null;
@@ -51,7 +52,7 @@ export default async function ReportingPage({ searchParams }: { searchParams: Pr
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/organisation/departments", label: "Organisation" }, { label: "Reporting structure" }]} />
       <SettingsHeading title="Reporting structure" note="Connect each person to the person they report to. A chart of the whole studio comes in a later phase." />
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={saveReportingLine} className="mt-5 grid max-w-xl gap-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 sm:grid-cols-2">
+      <form action={saveReportingLine} className="mt-4 grid max-w-2xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
         <SettingsChoice label="Employee" name="userId" required>
           <option value="">Choose</option>
           {people.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
@@ -64,22 +65,16 @@ export default async function ReportingPage({ searchParams }: { searchParams: Pr
           <button className={primaryButton}>Save reporting line</button>
         </div>
       </form>
-      <div className="mt-5">
-        <DataTable
-          columns={["Employee", "Designation", "Department", "Reports to"]}
-          empty="No people are visible to this account."
-          rows={people.map((person) => ({
-            key: person.id,
-            href: `/settings/users/${person.id}`,
-            cells: [
-              person.full_name,
-              related(person.designation)?.name || "—",
-              related(person.department)?.name || "—",
-              related(person.manager)?.full_name || "—",
-            ],
-          }))}
-        />
-      </div>
+      <ReportingView
+        people={people.map((person) => ({
+          id: person.id,
+          name: person.full_name,
+          designation: related(person.designation)?.name || "—",
+          department: related(person.department)?.name || "—",
+          managerId: person.reports_to,
+          managerName: related(person.manager)?.full_name || "—",
+        }))}
+      />
     </section>
   );
 }

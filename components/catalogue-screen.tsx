@@ -1,5 +1,8 @@
+"use client";
+
+import { useMemo, useState } from "react";
 import Link from "@/components/intent-link";
-import { DataTable } from "@/components/studio-table";
+import { SettingsRecords } from "@/components/settings-records";
 import {
   AccountStatus,
   SettingsBanner,
@@ -22,6 +25,7 @@ export function CatalogueScreen({
   action,
   rows,
   editing,
+  adding,
   notice,
   error,
 }: {
@@ -32,48 +36,91 @@ export function CatalogueScreen({
   action: (formData: FormData) => Promise<void>;
   rows: Row[];
   editing: Row | null;
+  adding?: boolean;
   notice?: string;
   error?: string;
 }) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return rows.filter((row) => {
+      if (status === "active" && !row.active) return false;
+      if (status === "inactive" && row.active) return false;
+      return !needle || row.name.toLowerCase().includes(needle);
+    });
+  }, [query, rows, status]);
+  const showForm = Boolean(editing) || Boolean(adding);
+  const singular = crumb.toLowerCase().replace(/s$/, "");
+
   return (
     <section>
-      <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: path, label: "Organisation" }, { label: crumb }]} />
-      <SettingsHeading title={title} note={note} />
+      <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: crumb }]} />
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <SettingsHeading title={title} note={note} />
+        {showForm ? null : <Link href={`${path}?add=1`} className={`${primaryButton} inline-flex items-center`}>Add {singular}</Link>}
+      </div>
       <SettingsBanner notice={settingsNotice(notice)} error={error} />
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-      <form action={action} className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
-        {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
-        <SettingsField label="Name" name="name" required defaultValue={editing?.name ?? ""} />
-        <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
-        <div className="flex flex-wrap gap-2">
-          <button className={primaryButton}>{editing ? "Save changes" : `Add ${crumb.toLowerCase().replace(/s$/, "")}`}</button>
-          {editing ? <Link href={path} className={`${quietButton} inline-flex items-center`}>Cancel</Link> : null}
-        </div>
-      </form>
-      <div>
-        <DataTable
+      {showForm ? (
+        <form action={action} className="mt-4 max-w-lg space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
+          {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
+          <SettingsField label="Name" name="name" required defaultValue={editing?.name ?? ""} />
+          <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
+          <div className="flex flex-wrap gap-2">
+            <button className={primaryButton}>{editing ? "Save changes" : `Add ${singular}`}</button>
+            <Link href={path} className={`${quietButton} inline-flex items-center`}>Cancel</Link>
+          </div>
+        </form>
+      ) : null}
+      <div className="mt-4 flex flex-wrap items-end gap-2">
+        <label className="min-w-[12rem] flex-1 text-sm text-[#6f6b64]">
+          Search
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${crumb.toLowerCase()}`} className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-4 text-[#1c1c1a] outline-none focus:border-[#c4a574]" />
+        </label>
+        <label className="text-sm text-[#6f6b64]">
+          Status
+          <select value={status} onChange={(event) => setStatus(event.target.value)} className="mt-2 h-11 rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+      </div>
+      <div className="mt-4">
+        <SettingsRecords
           columns={["Name", "Status", ""]}
-          empty={`No ${crumb.toLowerCase()} yet.`}
-          rows={rows.map((row) => ({
+          empty={rows.length === 0 ? `No ${crumb.toLowerCase()} yet.` : "Nothing matches this search."}
+          rows={visible.map((row) => ({
             key: row.id,
-            cells: [
-              row.name,
-              <AccountStatus key={`${row.id}-status`} active={row.active} />,
-              <span key={`${row.id}-actions`} className="flex flex-wrap items-center justify-end gap-3">
+            title: row.name,
+            status: <AccountStatus active={row.active} />,
+            details: [],
+            actions: (
+              <>
                 <Link href={`${path}?edit=${row.id}`} className="text-sm underline-offset-4 hover:underline">Edit</Link>
                 <form action={action}>
                   <input type="hidden" name="id" value={row.id} />
                   <input type="hidden" name="name" value={row.name} />
                   {row.active ? null : <input type="hidden" name="active" value="on" />}
-                  <button className="text-sm text-[#6f6b64] underline-offset-4 transition-colors hover:text-[#1c1c1a] hover:underline">
-                    {row.active ? "Deactivate" : "Activate"}
-                  </button>
+                  <button className="text-sm text-[#6f6b64] underline-offset-4 hover:text-[#1c1c1a] hover:underline">{row.active ? "Deactivate" : "Activate"}</button>
+                </form>
+              </>
+            ),
+            cells: [
+              row.name,
+              <AccountStatus key={`${row.id}-status`} active={row.active} />,
+              <span key={`${row.id}-actions`} className="flex items-center justify-end gap-3">
+                <Link href={`${path}?edit=${row.id}`} className="text-sm underline-offset-4 hover:underline">Edit</Link>
+                <form action={action}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="name" value={row.name} />
+                  {row.active ? null : <input type="hidden" name="active" value="on" />}
+                  <button className="text-sm text-[#6f6b64] underline-offset-4 hover:text-[#1c1c1a] hover:underline">{row.active ? "Deactivate" : "Activate"}</button>
                 </form>
               </span>,
             ],
           }))}
         />
-      </div>
       </div>
     </section>
   );
