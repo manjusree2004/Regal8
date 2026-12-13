@@ -24,14 +24,9 @@ export async function WorkStagesPanel({
   if (!supabase) return null;
   const stagesResult = await supabase.from("work_stages").select("id, title, status, planned_days, due_date").eq("project_id", projectId).order("sort_order").order("title");
   if (stagesResult.error && hierarchyMissing(stagesResult.error.message)) {
-    return (
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold">Work stage</h2>
-        <p className="text-sm text-[#6f6b64]">Work stages are not in the database yet, so this project still shows the tasks already saved below.</p>
-      </div>
-    );
+    return <p className="px-4 py-6 text-sm text-[#6f6b64]">Work stages are not in the database yet.</p>;
   }
-  if (stagesResult.error) return <p className="text-sm text-[#8a4032]">{stagesResult.error.message}</p>;
+  if (stagesResult.error) return <p className="px-4 py-6 text-sm text-[#8a4032]">{stagesResult.error.message}</p>;
   const stages = (stagesResult.data ?? []) as Stage[];
   const activityResult = stages.length
     ? await supabase.from("work_activities").select("stage_id, completion_percent, status").in("stage_id", stages.map((stage) => stage.id))
@@ -39,14 +34,12 @@ export async function WorkStagesPanel({
   const activities = (activityResult.data ?? []) as Activity[];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Work stage</h2>
-          <p className="text-sm text-[#6f6b64]">Open a stage for its activities and site reports.</p>
+    <div className="space-y-3 px-4 py-4">
+      {canManage ? (
+        <div className="flex justify-end">
+          <Link href={`/projects/${projectId}?tab=tasks&add=stage`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ New work stage</Link>
         </div>
-        {canManage ? <Link href={`/projects/${projectId}?tab=tasks&add=stage`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ Add work stage</Link> : null}
-      </div>
+      ) : null}
       {notice === "saved" ? <p className="text-sm text-[#2f7d57]">Saved.</p> : null}
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
       {add === "stage" && canManage ? (

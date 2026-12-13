@@ -20,6 +20,7 @@ import { SitePhotoForm } from "@/components/site-photo-form";
 import { SitePhotoDays } from "@/components/site-photo-days";
 import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
 import { WorkStagesPanel } from "@/components/work-stages-panel";
+import { FoldSection } from "@/components/fold-section";
 
 export const dynamic = "force-dynamic";
 
@@ -135,31 +136,36 @@ export default async function ProjectDetailPage({
       <ProjectTabs projectId={id} tab={tab}>
         {tab === "tasks" ? (
           <div className="space-y-3">
-            <WorkStagesPanel projectId={id} canManage={canManage} add={add} notice={notice} error={formError} />
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-              <h2 className="text-lg font-semibold">Task</h2>
-              {canManage ? (
-                <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">
-                  New task
-                </Link>
-              ) : null}
-            </div>
-            {tasksResult.error ? <p className="text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
-            <div className="overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
-              {tasks.length === 0 ? <p className="px-4 py-8 text-sm text-[#6f6b64]">No tasks are saved on this project.</p> : tasks.map((task) => (
-                <Link key={task.id} href={`/tasks/${task.id}`} className="flex items-center gap-3 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{task.title}</span>
-                    <span className="mt-1 block text-xs text-[#6f6b64]">
-                      {task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}
-                      {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
-                    </span>
-                  </span>
-                  <StatusPill status={task.status} />
-                  <span aria-hidden="true" className="text-[#c4a574]">›</span>
-                </Link>
-              ))}
-            </div>
+            <FoldSection title="Task">
+              <div className="space-y-3 px-4 py-4">
+                {canManage ? (
+                  <div className="flex justify-end">
+                    <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
+                      + New task
+                    </Link>
+                  </div>
+                ) : null}
+                {tasksResult.error ? <p className="text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
+                <div className="overflow-hidden rounded-2xl border border-[#e6e1d8]">
+                  {tasks.length === 0 ? <p className="px-4 py-8 text-sm text-[#6f6b64]">No tasks are saved on this project.</p> : tasks.map((task) => (
+                    <Link key={task.id} href={`/tasks/${task.id}`} className="flex items-center gap-3 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{task.title}</span>
+                        <span className="mt-1 block text-xs text-[#6f6b64]">
+                          {task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}
+                          {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
+                        </span>
+                      </span>
+                      <StatusPill status={task.status} />
+                      <span aria-hidden="true" className="text-[#c4a574]">›</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </FoldSection>
+            <FoldSection title="Work stage" startOpen={add === "stage" || notice === "saved" || Boolean(formError)}>
+              <WorkStagesPanel projectId={id} canManage={canManage} add={add} notice={notice} error={formError} />
+            </FoldSection>
           </div>
         ) : tab === "materials" ? (
           <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} />
