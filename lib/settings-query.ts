@@ -46,5 +46,5 @@ export const profileColumns = `
   department_id, designation_id, reports_to,
   department:departments!profiles_department_id_fkey(id, name, active),
   designation:designations!profiles_designation_id_fkey(id, name, active),
-  manager:profiles!profiles_reports_to_fkey(id, full_name)
+  manager:profiles!reports_to(id, full_name)
 `;
