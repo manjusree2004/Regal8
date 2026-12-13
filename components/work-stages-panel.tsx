@@ -26,7 +26,7 @@ export async function WorkStagesPanel({
   if (stagesResult.error && hierarchyMissing(stagesResult.error.message)) {
     return (
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold">Work stages</h2>
+        <h2 className="text-lg font-semibold">Work stage</h2>
         <p className="text-sm text-[#6f6b64]">Work stages are not in the database yet, so this project still shows the tasks already saved below.</p>
       </div>
     );
@@ -42,8 +42,8 @@ export async function WorkStagesPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Work stages</h2>
-          <p className="text-sm text-[#6f6b64]">Main tasks for this project. Open a stage to add activities.</p>
+          <h2 className="text-lg font-semibold">Work stage</h2>
+          <p className="text-sm text-[#6f6b64]">Open a stage for its activities and site reports.</p>
         </div>
         {canManage ? <Link href={`/projects/${projectId}?tab=tasks&add=stage`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ Add work stage</Link> : null}
       </div>

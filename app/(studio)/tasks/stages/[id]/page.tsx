@@ -1,6 +1,9 @@
 import Link from "@/components/intent-link";
 import { deleteWorkStage, saveActivity, saveWorkStage } from "@/app/actions/work";
+import { SitePhotoDays } from "@/components/site-photo-days";
+import { SitePhotoForm } from "@/components/site-photo-form";
 import { Choice, Field, StatusOptions, WorkRow, hierarchyMissing } from "@/components/work-ui";
+import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -26,15 +29,22 @@ export default async function StagePage({ params, searchParams }: { params: Prom
   if (stage.error) return <p className="text-sm text-[#8a4032]">{stage.error.message}</p>;
   if (!stage.data) return <p className="text-sm text-[#6f6b64]">This work stage is not available.</p>;
 
-  const [activities, project, people] = await Promise.all([
+  const [activities, project, people, photos, membership] = await Promise.all([
     supabase!.from("work_activities").select("id, title, status, completion_percent, assignee_id, planned_days").eq("stage_id", id).order("sort_order").order("title"),
     supabase!.from("projects").select("name, code").eq("id", stage.data.project_id).maybeSingle(),
     supabase!.from("profiles").select("id, full_name").eq("active", true).order("full_name"),
+    loadSitePhotos(stage.data.project_id),
+    session.userId
+      ? supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", stage.data.project_id).eq("user_id", session.userId)
+      : Promise.resolve({ data: [] as { can_edit: boolean; can_upload: boolean }[] }),
   ]);
   const rows = (activities.data ?? []) as Activity[];
   const names = new Map((people.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
   const percent = rows.length === 0 ? (stage.data.status === "completed" ? 100 : 0) : Math.round(rows.reduce((sum, row) => sum + row.completion_percent, 0) / rows.length);
   const canManage = session.role === "admin" || session.role === "supervisor";
+  const canUpload = session.role === "admin" || (session.role !== "client_rep" && (membership.data ?? []).some((row) => row.can_edit || row.can_upload));
+  const photoCount = photos.days.reduce((sum, item) => sum + item.photos.length, 0);
+  const stageTitle = stage.data.title;
   const label = project.data ? `${project.data.code ? `${project.data.code} · ` : ""}${project.data.name}` : "Project";
 
   return (
@@ -50,12 +60,11 @@ export default async function StagePage({ params, searchParams }: { params: Prom
           <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{stage.data.title}</h1>
           <p className="mt-1 text-sm text-[#6f6b64]">{percent}% complete{stage.data.planned_days ? ` · Planned ${stage.data.planned_days} days` : ""}</p>
         </div>
-        {canManage ? (
-          <span className="flex flex-wrap gap-2">
-            <Link href={`/tasks/stages/${id}?edit=1`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Edit</Link>
-            <Link href={`/tasks/stages/${id}?add=1`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ Add activity</Link>
-          </span>
-        ) : null}
+        <span className="flex flex-wrap gap-2">
+          {canManage ? <Link href={`/tasks/stages/${id}?edit=1`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Edit</Link> : null}
+          {canManage ? <Link href={`/tasks/stages/${id}?add=1`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">+ Add activity</Link> : null}
+          <a href="#site-reports" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Site reports</a>
+        </span>
       </div>
       {query.notice === "saved" ? <p className="text-sm text-[#2f7d57]">Saved.</p> : null}
       {query.error ? <p className="text-sm text-[#8a4032]">{query.error}</p> : null}
@@ -92,6 +101,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
           </div>
         </form>
       ) : null}
+      <h2 className="text-lg font-semibold">Activities</h2>
       <div className="overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
         {rows.length === 0 ? <p className="px-4 py-8 text-sm text-[#6f6b64]">No activities yet. Add the work that belongs in this stage.</p> : rows.map((row) => (
           <WorkRow
@@ -103,6 +113,26 @@ export default async function StagePage({ params, searchParams }: { params: Prom
             status={row.status}
           />
         ))}
+      </div>
+      <div id="site-reports" className="space-y-4 pt-2">
+        <div>
+          <h2 className="text-lg font-semibold">Site reports</h2>
+          <p className="mt-1 text-sm text-[#6f6b64]">The site photos saved on this project.</p>
+        </div>
+        {photos.error ? <p className="text-sm text-[#8a4032]">{photos.error}</p> : null}
+        {canUpload && project.data ? (
+          <SitePhotoForm
+            projectId={stage.data.project_id}
+            projectCode={project.data.code ?? ""}
+            projectName={project.data.name}
+            lastStage={stageTitle}
+            lastZone={photos.lastZone}
+            stages={[stageTitle, ...stageSuggestions.filter((item) => item.toLowerCase() !== stageTitle.toLowerCase())]}
+            zones={photos.zones}
+          />
+        ) : null}
+        {photoCount === 0 && !photos.error ? <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-8 text-sm text-[#8a857c]">No site photos yet.</p> : null}
+        <SitePhotoDays days={photos.days} canUpload={canUpload} projectId={stage.data.project_id} />
       </div>
     </section>
   );

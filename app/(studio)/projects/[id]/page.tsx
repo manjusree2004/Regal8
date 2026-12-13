@@ -1,6 +1,5 @@
 import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
-import { TaskStatusForm } from "@/components/task-status-form";
 import { TaskStatusBadge } from "@/components/task-status-badge";
 import { BooksEditor } from "@/components/finance-board";
 import { DescriptionForm, FileForm, RemoveFile, RemoveMember, TeamForm } from "@/components/project-records";
@@ -17,7 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
-import { RemoveSitePhoto, SitePhotoForm } from "@/components/site-photo-form";
+import { SitePhotoForm } from "@/components/site-photo-form";
+import { SitePhotoDays } from "@/components/site-photo-days";
 import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
 import { WorkStagesPanel } from "@/components/work-stages-panel";
 
@@ -136,32 +136,30 @@ export default async function ProjectDetailPage({
         {tab === "tasks" ? (
           <div className="space-y-3">
             <WorkStagesPanel projectId={id} canManage={canManage} add={add} notice={notice} error={formError} />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Tasks</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <h2 className="text-lg font-semibold">Task</h2>
               {canManage ? (
-                <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
+                <Link href={`/tasks/new?project=${id}`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">
                   New task
                 </Link>
               ) : null}
             </div>
             {tasksResult.error ? <p className="text-sm text-[#8a4032]">{tasksResult.error.message}</p> : null}
-            <DataTable
-              columns={["Task", "Status", "Priority", "Assigned", "Due", ...(canManage || tasks.some((task) => task.assignee_id === session.userId) ? ["Update"] : []), ...(session.role === "admin" ? ["Delete"] : [])]}
-              empty="No tasks are saved on this project."
-              rows={tasks.map((task) => ({
-                key: task.id,
-                href: `/tasks/${task.id}`,
-                cells: [
-                  task.title,
-                  <StatusPill status={task.status} />,
-                  task.priority,
-                  task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned",
-                  task.deadline ? displayDate(task.deadline) : "—",
-                  ...(canManage || tasks.some((item) => item.assignee_id === session.userId) ? [canManage || task.assignee_id === session.userId ? <TaskStatusForm key={task.id} taskId={task.id} status={task.status} /> : "—"] : []),
-                  ...(session.role === "admin" ? [<AdminDelete key={`${task.id}-delete`} id={task.id} kind="task" name={task.title} />] : []),
-                ],
-              }))}
-            />
+            <div className="overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
+              {tasks.length === 0 ? <p className="px-4 py-8 text-sm text-[#6f6b64]">No tasks are saved on this project.</p> : tasks.map((task) => (
+                <Link key={task.id} href={`/tasks/${task.id}`} className="flex items-center gap-3 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{task.title}</span>
+                    <span className="mt-1 block text-xs text-[#6f6b64]">
+                      {task.assignee_id ? assigneeNames.get(task.assignee_id) || "Assigned member" : "Unassigned"}
+                      {task.deadline ? ` · Due ${displayDate(task.deadline)}` : ""}
+                    </span>
+                  </span>
+                  <StatusPill status={task.status} />
+                  <span aria-hidden="true" className="text-[#c4a574]">›</span>
+                </Link>
+              ))}
+            </div>
           </div>
         ) : tab === "materials" ? (
           <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} />
@@ -322,58 +320,7 @@ async function SitePhotosPanel({ projectId, projectCode, projectName, userId, ro
       {total === 0 && !photos.error ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-8 text-sm text-[#8a857c]">No site photos yet.</p>
       ) : null}
-      {photos.days.map((group) => (
-        <article key={group.date} className="rounded-[22px] border border-[#e6e1d8] bg-white p-4 sm:p-5">
-          <h3 className="flex items-baseline justify-between gap-3 text-base font-semibold">
-            <span>{displayDate(group.date)}</span>
-            <span className="text-xs font-normal text-[#8a857c]">{group.photos.length === 1 ? "1 photo" : `${group.photos.length} photos`}</span>
-          </h3>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {group.photos.map((photo) => (
-              <li key={photo.id} className="overflow-hidden rounded-2xl border border-[#f0ece6] bg-[#fbfaf7]">
-                {photo.thumbUrl ? (
-                  <a href={photo.fullUrl ?? photo.thumbUrl} target="_blank" rel="noreferrer" className="block bg-[#e7e2d8]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.thumbUrl} alt={photo.description} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
-                  </a>
-                ) : (
-                  <div className="grid aspect-[4/3] place-items-center bg-[#e7e2d8] text-xs text-[#8a857c]">Photo not available</div>
-                )}
-                <div className="space-y-1.5 p-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-medium text-[#1c1c1a]">{photo.time || "Time not set"}</span>
-                    {photo.stage ? <span className="rounded-full bg-[#f3e6cf] px-2 py-0.5 text-[#8a6232]">{photo.stage}</span> : null}
-                    {photo.zone ? <span className="rounded-full bg-[#ece8e1] px-2 py-0.5 text-[#5f5a52]">{photo.zone}</span> : null}
-                  </div>
-                  {photo.gps === "fix" && (photo.street || photo.place) ? (
-                    <p className="text-xs leading-4 text-[#5f5a52]">
-                      {photo.street || photo.place}
-                      <span className="ml-1 text-[10px] text-[#a19c93]">© OpenStreetMap</span>
-                    </p>
-                  ) : null}
-                  {photo.gps === "fix" && photo.lat !== null && photo.lng !== null ? (
-                    <a
-                      href={`https://www.google.com/maps?q=${photo.lat},${photo.lng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex text-xs text-[#2f7d57] underline underline-offset-2"
-                    >
-                      {`GPS ${photo.lat.toFixed(5)}, ${photo.lng.toFixed(5)}${photo.accuracy !== null ? ` ±${photo.accuracy} m` : ""} · Map`}
-                    </a>
-                  ) : photo.gps === "none" ? (
-                    <p className="text-xs text-[#b42318]">GPS not available</p>
-                  ) : null}
-                  <p className="text-sm leading-5 text-[#1c1c1a]">{photo.description}</p>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-[#8a857c]">{photo.by ? `By ${photo.by}` : ""}</span>
-                    {canUpload ? <RemoveSitePhoto id={photo.id} projectId={projectId} /> : null}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </article>
-      ))}
+      <SitePhotoDays days={photos.days} canUpload={canUpload} projectId={projectId} />
     </div>
   );
 }
