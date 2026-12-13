@@ -7,11 +7,11 @@ export const dynamic = "force-dynamic";
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const session = await loadStudioSession();
   return (
-    <div className="space-y-5">
+    <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-12">
       <Suspense fallback={null}>
         <SettingsNav admin={session.role === "admin"} signedIn={session.signedIn} />
       </Suspense>
-      {children}
+      <div className="mt-8 min-w-0 lg:mt-0">{children}</div>
     </div>
   );
 }

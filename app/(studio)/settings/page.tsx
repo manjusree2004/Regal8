@@ -1,4 +1,3 @@
-import Link from "@/components/intent-link";
 import { redirect } from "next/navigation";
 import { requestPasswordReset, signOut, updateSignIn } from "@/app/actions/auth";
 import { NotificationSwitch } from "@/components/notification-switch";
@@ -32,54 +31,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const saved = settingsNotice(notice);
 
   return (
-    <section className="max-w-2xl">
-      <SettingsHeading
-        title={titles[section]}
-        note={section === "list" ? "Choose an area. User, organisation, access, and application settings each open on their own page." : undefined}
-      />
+    <section className="max-w-xl">
+      <SettingsHeading title={titles[section]} />
       <SettingsBanner notice={notice && notice !== "saved" ? notice : saved} error={formError} />
       {!session.signedIn ? <p className="mt-4 text-sm text-[#6f6b64]">Sign in to open settings.</p> : null}
 
       {session.signedIn && section === "list" ? (
-        <div className="mt-5 space-y-4">
-          {session.role === "admin" ? (
-            <nav className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white" aria-label="Settings areas">
-              <Group label="User management" />
-              <Row href="/settings/users" title="User list" detail="Search, filter, and open a profile" />
-              <Row href="/settings/users/new" title="Add user" detail="Invite someone and save their profile" />
-              <Group label="Organisation" />
-              <Row href="/settings/organisation/departments" title="Departments" detail="Add, rename, or deactivate a department" />
-              <Row href="/settings/organisation/designations" title="Designations" detail="Add, rename, or deactivate a designation" />
-              <Row href="/settings/organisation/reporting" title="Reporting structure" detail="Who each person reports to" />
-              <Group label="Access" />
-              <Row href="/settings/access" title="Access configuration" detail="Store future grants without changing today's rules" />
-              <Row href="/settings/access/permissions" title="Permission structure" detail="Define module capabilities for later" />
-              <Group label="Application" />
-              <Row href="/settings/application" title="General settings" detail="Studio values and reusable configuration" />
-              <Row href="/settings/application/history" title="Configuration history" detail="Who changed a setting, and when" />
-            </nav>
-          ) : (
-            <nav className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white" aria-label="Settings areas">
-              <Row href="/settings/application" title="General settings" detail="Studio name, currency, and hours" />
-            </nav>
-          )}
-          <nav className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-white" aria-label="My account">
-            <Group label="My account" />
-            <Row href="/settings?section=account" title="Account" detail={session.name ?? "Your details"} />
-            <Row href="/settings?section=password" title="Set new password" detail="Current password, new password, or a reset email" />
-            <Row href="/settings?section=notifications" title="Notifications" detail="Turn alerts on or off for this phone" />
-          </nav>
-        </div>
+        <p className="mt-4 max-w-md text-sm leading-6 text-[#6f6b64]">
+          Choose a page from the menu. Each area opens on its own screen.
+        </p>
       ) : null}
 
       {session.signedIn && section === "account" ? (
-        <div className="mt-5 flex min-h-[60vh] flex-col rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+        <div className="mt-5 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
           <dl className="space-y-4 text-sm">
             <Detail label="Name" value={session.name ?? "—"} />
             <Detail label="Role" value={session.roleLabel ?? "—"} />
             <Detail label="Email" value={accountEmail || "No email on this account"} extra={accountEmail ? (emailVerified ? "Verified" : "Not verified") : null} />
           </dl>
-          <form action={signOut} className="mt-auto border-t border-[#f0ece6] pt-5">
+          <form action={signOut} className="mt-8 border-t border-[#f0ece6] pt-5">
             <button className="h-12 w-full rounded-full border border-[#e6e1d8] text-sm">Log out</button>
           </form>
         </div>
@@ -108,22 +78,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
       ) : null}
     </section>
-  );
-}
-
-function Group({ label }: { label: string }) {
-  return <p className="border-b border-[#f0ece6] bg-[#fbf9f6] px-5 py-2 text-[10px] tracking-[0.16em] text-[#8a857c]">{label.toUpperCase()}</p>;
-}
-
-function Row({ href, title, detail }: { href: string; title: string; detail: string }) {
-  return (
-    <Link href={href} className="flex items-center justify-between gap-3 border-b border-[#f0ece6] px-5 py-4 transition-colors last:border-b-0 hover:bg-[#fbf9f6]">
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="mt-0.5 block truncate text-xs text-[#8a857c]">{detail}</span>
-      </span>
-      <span aria-hidden="true" className="text-lg text-[#8a857c]">›</span>
-    </Link>
   );
 }
 

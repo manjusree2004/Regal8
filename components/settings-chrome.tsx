@@ -46,15 +46,12 @@ export function SettingsBanner({ notice, error }: { notice?: string | null; erro
 }
 
 export function FoundationSetup({ message }: { message?: string }) {
+  const detail = message && !/schema cache|could not find|does not exist/i.test(message) ? message : null;
   return (
-    <div className="mt-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm leading-6 text-[#6f6b64]">
-      <p className="font-medium text-[#1c1c1a]">Database update required</p>
-      <p className="mt-2">
-        Run <span className="font-medium text-[#1c1c1a]">supabase/migrations/0017_foundation_settings.sql</span> in the Supabase SQL editor.
-        It adds organisation and settings tables. Existing accounts, passwords, and access rules stay as they are.
-      </p>
-      {message ? <p className="mt-2 text-[#8a4032]">{message}</p> : null}
-    </div>
+    <p className="mt-4 rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm leading-6 text-[#6f6b64]">
+      Open the Supabase SQL editor, paste <span className="font-medium text-[#1c1c1a]">supabase/migrations/0017_foundation_settings.sql</span>, and run it. Existing accounts stay as they are.
+      {detail ? <span className="mt-1 block text-[#8a4032]">{detail}</span> : null}
+    </p>
   );
 }
 

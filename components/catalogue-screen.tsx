@@ -40,7 +40,8 @@ export function CatalogueScreen({
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: path, label: "Organisation" }, { label: crumb }]} />
       <SettingsHeading title={title} note={note} />
       <SettingsBanner notice={settingsNotice(notice)} error={error} />
-      <form action={action} className="mt-5 max-w-xl space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <form action={action} className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
         {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
         <SettingsField label="Name" name="name" required defaultValue={editing?.name ?? ""} />
         <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
@@ -49,7 +50,7 @@ export function CatalogueScreen({
           {editing ? <Link href={path} className={`${quietButton} inline-flex items-center`}>Cancel</Link> : null}
         </div>
       </form>
-      <div className="mt-5">
+      <div>
         <DataTable
           columns={["Name", "Status", ""]}
           empty={`No ${crumb.toLowerCase()} yet.`}
@@ -72,6 +73,7 @@ export function CatalogueScreen({
             ],
           }))}
         />
+      </div>
       </div>
     </section>
   );

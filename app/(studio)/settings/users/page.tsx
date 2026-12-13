@@ -73,7 +73,7 @@ export default async function UserListPage({
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: "User list" }]} />
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <SettingsHeading title="User list" note="Profiles come from the accounts already in the studio. Invitations and project access stay on People." />
+        <SettingsHeading title="User list" note="Accounts already in the studio. Project access stays on People." />
         <Link href="/settings/users/new" className={`${primaryButton} inline-flex items-center`}>Add user</Link>
       </div>
       <SettingsBanner notice={settingsNotice(params.notice)} error={params.error} />
