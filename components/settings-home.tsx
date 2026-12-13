@@ -1,8 +1,7 @@
 import Link from "@/components/intent-link";
 import { FolderIcon, PeopleIcon, SettingsIcon } from "@/components/icons";
-import { primaryButton } from "@/components/settings-chrome";
 
-type Row = { href: string; label: string; admin?: boolean; emphasis?: "button" };
+type Row = { href: string; label: string; admin?: boolean };
 type Group = {
   id: string;
   title: string;
@@ -21,7 +20,7 @@ const groups: Group[] = [
     admin: true,
     rows: [
       { href: "/settings/users", label: "User list" },
-      { href: "/settings/users/new", label: "Add user", emphasis: "button" },
+      { href: "/settings/users/new", label: "Add user" },
     ],
   },
   {
@@ -85,37 +84,29 @@ export function SettingsHome({ admin }: { admin: boolean }) {
         </div>
         {admin ? <span className="mt-1 shrink-0 rounded-full border border-[#e4d3b8] bg-[#fbf6ee] px-3 py-1 text-xs text-[#8a6a3b]">Admin</span> : null}
       </div>
-      <div className="mt-6 grid w-full gap-4 sm:grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         {visible.map((group) => (
-          <section key={group.id} className="overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
+          <section key={group.id} className="w-full overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
             <div className="flex items-start gap-3 px-4 py-4">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f7f1e6] text-[#a68456]">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f7f1e6] text-[#a68456]">
                 <SectionIcon name={group.icon} />
               </span>
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold">{group.title}</h2>
-                <p className="mt-0.5 text-xs leading-5 text-[#6f6b64]">{group.note}</p>
+                <h2 className="text-sm font-semibold leading-5 text-[#1c1c1a]">{group.title}</h2>
+                <p className="mt-1 text-xs leading-5 text-[#6f6b64]">{group.note}</p>
               </div>
             </div>
             <div className="border-t border-[#f0ece6]">
-              {group.rows.map((row) =>
-                row.emphasis === "button" ? (
-                  <div key={row.href} className="border-b border-[#f0ece6] px-4 py-3 last:border-b-0">
-                    <Link href={row.href} className={`${primaryButton} inline-flex w-full items-center justify-center sm:w-auto`}>
-                      {row.label}
-                    </Link>
-                  </div>
-                ) : (
-                  <Link
-                    key={row.href}
-                    href={row.href}
-                    className="flex items-center justify-between gap-3 border-b border-[#f0ece6] px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-[#fbf9f6]"
-                  >
-                    <span>{row.label}</span>
-                    <span aria-hidden="true" className="text-[#c4a574]">›</span>
-                  </Link>
-                ),
-              )}
+              {group.rows.map((row) => (
+                <Link
+                  key={row.href}
+                  href={row.href}
+                  className="flex min-h-12 items-center justify-between gap-3 border-b border-[#f0ece6] px-4 text-sm text-[#1c1c1a] transition-colors last:border-b-0 hover:bg-[#fbf9f6] active:bg-[#f7f1e6] focus-visible:bg-[#fbf9f6] focus-visible:outline-none"
+                >
+                  <span className="min-w-0">{row.label}</span>
+                  <span aria-hidden="true" className="shrink-0 text-[#c4a574]">›</span>
+                </Link>
+              ))}
             </div>
           </section>
         ))}

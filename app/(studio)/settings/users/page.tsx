@@ -81,16 +81,16 @@ export default async function UserListPage({
       {!missing && (people.error || departments.error) ? <p className="mt-4 text-sm text-[#8a4032]">{people.error?.message || departments.error?.message}</p> : null}
       {!missing ? (
         <>
-          <form className="mt-5 flex flex-wrap items-end gap-2" action="/settings/users">
-            <label className="min-w-[14rem] flex-1 text-sm text-[#6f6b64]">
+          <form className="mt-5 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end" action="/settings/users">
+            <label className="w-full text-sm text-[#6f6b64] md:min-w-[16rem] md:flex-1">
               Search
               <input name="q" defaultValue={params.q ?? ""} placeholder="Name, email, or employee ID" className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-4 text-[#1c1c1a] outline-none focus:border-[#c4a574]" />
             </label>
             <Filter name="department" label="Department" value={department} options={departments.data ?? []} />
             <Filter name="designation" label="Designation" value={designation} options={designations.data ?? []} />
-            <label className="text-sm text-[#6f6b64]">
+            <label className="w-full text-sm text-[#6f6b64] md:w-40">
               Status
-              <select name="status" defaultValue={status} className="mt-2 h-11 rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+              <select name="status" defaultValue={status} className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
                 <option value="">All</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -156,9 +156,9 @@ export default async function UserListPage({
 
 function Filter({ name, label, value, options }: { name: string; label: string; value: string; options: { id: string; name: string }[] }) {
   return (
-    <label className="text-sm text-[#6f6b64]">
+    <label className="w-full text-sm text-[#6f6b64] md:w-44">
       {label}
-      <select name={name} defaultValue={value} className="mt-2 h-11 max-w-[14rem] rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+      <select name={name} defaultValue={value} className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
         <option value="">All</option>
         {options.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
       </select>

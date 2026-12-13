@@ -49,7 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "account" ? (
-        <div className="mt-5 max-w-xl rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+        <div className="mt-5 w-full max-w-2xl rounded-[22px] border border-[#e6e1d8] bg-white p-5">
           <dl className="space-y-4 text-sm">
             <Detail label="Name" value={session.name ?? "—"} />
             <Detail label="Role" value={session.roleLabel ?? "—"} />
@@ -62,7 +62,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "password" ? (
-        <div className="mt-5 max-w-xl space-y-4">
+        <div className="mt-5 w-full max-w-2xl space-y-4">
           <form action={updateSignIn} className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <input type="hidden" name="email" value={accountEmail} />
             <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" />
@@ -79,7 +79,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "notifications" ? (
-        <div className="mt-5 max-w-xl">
+        <div className="mt-5 w-full max-w-2xl">
           <NotificationSwitch />
         </div>
       ) : null}

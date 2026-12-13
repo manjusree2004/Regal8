@@ -66,7 +66,7 @@ export function CatalogueScreen({
       </div>
       <SettingsBanner notice={settingsNotice(notice)} error={error} />
       {showForm ? (
-        <form action={action} className="mt-4 w-full max-w-xl space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
+        <form action={action} className="mt-4 w-full max-w-2xl space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
           {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
           <SettingsField label="Name" name="name" required defaultValue={editing?.name ?? ""} />
           <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
@@ -76,14 +76,14 @@ export function CatalogueScreen({
           </div>
         </form>
       ) : null}
-      <div className="mt-4 flex flex-wrap items-end gap-2">
-        <label className="min-w-[12rem] flex-1 text-sm text-[#6f6b64]">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <label className="w-full text-sm text-[#6f6b64] sm:min-w-[12rem] sm:flex-1">
           Search
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${crumb.toLowerCase()}`} className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-4 text-[#1c1c1a] outline-none focus:border-[#c4a574]" />
         </label>
-        <label className="text-sm text-[#6f6b64]">
+        <label className="w-full text-sm text-[#6f6b64] sm:w-40">
           Status
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className="mt-2 h-11 rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+          <select value={status} onChange={(event) => setStatus(event.target.value)} className="mt-2 h-11 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
             <option value="all">All</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>

@@ -77,7 +77,7 @@ export default async function PermissionStructurePage({ searchParams }: { search
       </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
       {editing || query.new === "1" ? (
-      <form action={savePermissionDefinition} className="mt-4 w-full max-w-xl space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
+      <form action={savePermissionDefinition} className="mt-4 grid w-full gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
         {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
         <SettingsField label="Module key" name="moduleKey" required defaultValue={editing?.module_key ?? ""} hint="Lowercase letters, numbers, and underscores." />
         <SettingsChoice label="Capability" name="capability" required defaultValue={editing?.capability ?? ""}>
@@ -85,12 +85,14 @@ export default async function PermissionStructurePage({ searchParams }: { search
           {capabilityOptions.map((capability) => <option key={capability} value={capability}>{capability}</option>)}
         </SettingsChoice>
         <SettingsField label="Label" name="label" required defaultValue={editing?.label ?? ""} />
-        <label className="block text-sm text-[#6f6b64]">
+        <label className="block text-sm text-[#6f6b64] sm:col-span-2">
           Description
           <textarea name="description" rows={3} defaultValue={editing?.description ?? ""} className="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-[#1c1c1a]" />
         </label>
-        <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
-        <div className="flex flex-wrap gap-2">
+        <div className="sm:col-span-2">
+          <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button className={primaryButton}>{editing ? "Save permission" : "Add permission"}</button>
           <Link href="/settings/access/permissions" className={`${quietButton} inline-flex items-center`}>Cancel</Link>
         </div>

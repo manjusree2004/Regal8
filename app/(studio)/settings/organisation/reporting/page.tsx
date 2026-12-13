@@ -52,7 +52,7 @@ export default async function ReportingPage({ searchParams }: { searchParams: Pr
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/organisation/departments", label: "Organisation" }, { label: "Reporting structure" }]} />
       <SettingsHeading title="Reporting structure" note="Connect each person to the person they report to. A chart of the whole studio comes in a later phase." />
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={saveReportingLine} className="mt-4 grid w-full max-w-3xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
+      <form action={saveReportingLine} className="mt-4 grid w-full gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
         <SettingsChoice label="Employee" name="userId" required>
           <option value="">Choose</option>
           {people.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
