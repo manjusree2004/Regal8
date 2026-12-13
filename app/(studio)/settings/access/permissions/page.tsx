@@ -64,16 +64,20 @@ export default async function PermissionStructurePage({ searchParams }: { search
   return (
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/access", label: "Access" }, { label: "Permission structure" }]} />
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <SettingsHeading
           title="Permission structure"
           note="Define a module and a capability. Nothing is granted until Access configuration says so, and existing database rules stay in place."
         />
-        {editing || query.new === "1" ? null : <Link href="/settings/access/permissions?new=1" className={`${primaryButton} inline-flex items-center`}>Add permission</Link>}
+        {editing || query.new === "1" ? null : (
+          <Link href="/settings/access/permissions?new=1" className={`${primaryButton} inline-flex w-full shrink-0 items-center justify-center sm:w-auto`}>
+            Add permission
+          </Link>
+        )}
       </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
       {editing || query.new === "1" ? (
-      <form action={savePermissionDefinition} className="mt-4 max-w-lg space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
+      <form action={savePermissionDefinition} className="mt-4 w-full max-w-xl space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
         {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
         <SettingsField label="Module key" name="moduleKey" required defaultValue={editing?.module_key ?? ""} hint="Lowercase letters, numbers, and underscores." />
         <SettingsChoice label="Capability" name="capability" required defaultValue={editing?.capability ?? ""}>

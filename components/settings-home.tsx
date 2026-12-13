@@ -1,7 +1,8 @@
 import Link from "@/components/intent-link";
 import { FolderIcon, PeopleIcon, SettingsIcon } from "@/components/icons";
+import { primaryButton } from "@/components/settings-chrome";
 
-type Row = { href: string; label: string; admin?: boolean };
+type Row = { href: string; label: string; admin?: boolean; emphasis?: "button" };
 type Group = {
   id: string;
   title: string;
@@ -20,7 +21,7 @@ const groups: Group[] = [
     admin: true,
     rows: [
       { href: "/settings/users", label: "User list" },
-      { href: "/settings/users/new", label: "Add user" },
+      { href: "/settings/users/new", label: "Add user", emphasis: "button" },
     ],
   },
   {
@@ -84,7 +85,7 @@ export function SettingsHome({ admin }: { admin: boolean }) {
         </div>
         {admin ? <span className="mt-1 shrink-0 rounded-full border border-[#e4d3b8] bg-[#fbf6ee] px-3 py-1 text-xs text-[#8a6a3b]">Admin</span> : null}
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+      <div className="mt-6 grid w-full gap-4 sm:grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
         {visible.map((group) => (
           <section key={group.id} className="overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
             <div className="flex items-start gap-3 px-4 py-4">
@@ -97,16 +98,24 @@ export function SettingsHome({ admin }: { admin: boolean }) {
               </div>
             </div>
             <div className="border-t border-[#f0ece6]">
-              {group.rows.map((row) => (
-                <Link
-                  key={row.href}
-                  href={row.href}
-                  className="flex items-center justify-between gap-3 border-b border-[#f0ece6] px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-[#fbf9f6]"
-                >
-                  <span>{row.label}</span>
-                  <span aria-hidden="true" className="text-[#c4a574]">›</span>
-                </Link>
-              ))}
+              {group.rows.map((row) =>
+                row.emphasis === "button" ? (
+                  <div key={row.href} className="border-b border-[#f0ece6] px-4 py-3 last:border-b-0">
+                    <Link href={row.href} className={`${primaryButton} inline-flex w-full items-center justify-center sm:w-auto`}>
+                      {row.label}
+                    </Link>
+                  </div>
+                ) : (
+                  <Link
+                    key={row.href}
+                    href={row.href}
+                    className="flex items-center justify-between gap-3 border-b border-[#f0ece6] px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-[#fbf9f6]"
+                  >
+                    <span>{row.label}</span>
+                    <span aria-hidden="true" className="text-[#c4a574]">›</span>
+                  </Link>
+                ),
+              )}
             </div>
           </section>
         ))}

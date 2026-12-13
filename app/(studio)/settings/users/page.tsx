@@ -72,9 +72,9 @@ export default async function UserListPage({
   return (
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: "User list" }]} />
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <SettingsHeading title="User list" note="Accounts already in the studio. Project access stays on People." />
-        <Link href="/settings/users/new" className={`${primaryButton} inline-flex items-center`}>Add user</Link>
+        <Link href="/settings/users/new" className={`${primaryButton} inline-flex w-full shrink-0 items-center justify-center sm:w-auto`}>Add user</Link>
       </div>
       <SettingsBanner notice={settingsNotice(params.notice)} error={params.error} />
       {missing ? <FoundationSetup message={people.error?.message || departments.error?.message || designations.error?.message} /> : null}

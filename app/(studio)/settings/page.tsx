@@ -34,7 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const accountTitle = section === "account" ? "Account settings" : titles[section];
 
   return (
-    <section className={section === "list" ? "max-w-3xl" : "max-w-xl"}>
+    <section className="w-full min-w-0">
       {session.signedIn && section === "list" ? <SettingsHome admin={session.role === "admin"} /> : null}
       {session.signedIn && section !== "list" ? (
         <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: accountTitle }]} />
@@ -49,7 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "account" ? (
-        <div className="mt-5 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+        <div className="mt-5 max-w-xl rounded-[22px] border border-[#e6e1d8] bg-white p-5">
           <dl className="space-y-4 text-sm">
             <Detail label="Name" value={session.name ?? "—"} />
             <Detail label="Role" value={session.roleLabel ?? "—"} />
@@ -62,7 +62,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "password" ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 max-w-xl space-y-4">
           <form action={updateSignIn} className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <input type="hidden" name="email" value={accountEmail} />
             <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" />
@@ -79,7 +79,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       {session.signedIn && section === "notifications" ? (
-        <div className="mt-5">
+        <div className="mt-5 max-w-xl">
           <NotificationSwitch />
         </div>
       ) : null}

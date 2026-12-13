@@ -23,7 +23,7 @@ export function UserCreateForm({
 
   return (
     <form
-      className="mt-4 grid max-w-2xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2"
+      className="mt-4 grid w-full max-w-3xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2"
       action={async (formData) => {
         setPending(true);
         setError(null);

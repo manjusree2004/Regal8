@@ -63,7 +63,7 @@ export default async function EditUserPage({
   const designationOptions = ((designations.data ?? []) as Choice[]).filter((item) => item.active || item.id === profile.designation_id);
 
   return (
-    <section className="max-w-2xl">
+    <section className="w-full min-w-0">
       <SettingsCrumb items={[
         { href: "/settings", label: "Settings" },
         { href: "/settings/users", label: "User list" },
@@ -72,7 +72,7 @@ export default async function EditUserPage({
       ]} />
       <SettingsHeading title="Edit user" note="Saves the application profile. The password stays in the existing sign-in system." />
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
-      <form action={updateManagedUser} className="mt-4 grid gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
+      <form action={updateManagedUser} className="mt-4 grid w-full max-w-3xl gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
         <input type="hidden" name="userId" value={profile.id} />
         <SettingsField label="Full name" name="name" required defaultValue={profile.full_name} />
         <SettingsField label="Email" name="email" type="email" required defaultValue={profile.email ?? ""} hint="They sign in with this email." />

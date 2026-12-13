@@ -60,13 +60,13 @@ export default async function UserDetailsPage({
   const self = gate.session.userId === data.id;
 
   return (
-    <section className="max-w-3xl">
+    <section className="w-full min-w-0">
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { href: "/settings/users", label: "User list" }, { label: data.full_name }]} />
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <SettingsHeading title={data.full_name} note="Application profile. Sign-in still uses the existing account." />
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/settings/users/${data.id}/edit`} className={`${primaryButton} inline-flex items-center`}>Edit</Link>
-          <Link href="/settings/users" className={`${quietButton} inline-flex items-center`}>Back to list</Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href={`/settings/users/${data.id}/edit`} className={`${primaryButton} inline-flex items-center justify-center`}>Edit</Link>
+          <Link href="/settings/users" className={`${quietButton} inline-flex items-center justify-center`}>Back to list</Link>
         </div>
       </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />

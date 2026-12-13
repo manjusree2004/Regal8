@@ -56,7 +56,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
   const granted = new Set((grants.data ?? []).map((row) => row.permission_id as string));
 
   return (
-    <section className="max-w-3xl">
+    <section className="w-full min-w-0">
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: "Access configuration" }]} />
       <SettingsHeading
         title="Access configuration"

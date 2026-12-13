@@ -56,13 +56,17 @@ export function CatalogueScreen({
   return (
     <section>
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: crumb }]} />
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <SettingsHeading title={title} note={note} />
-        {showForm ? null : <Link href={`${path}?add=1`} className={`${primaryButton} inline-flex items-center`}>Add {singular}</Link>}
+        {showForm ? null : (
+          <Link href={`${path}?add=1`} className={`${primaryButton} inline-flex w-full shrink-0 items-center justify-center sm:w-auto`}>
+            Add {singular}
+          </Link>
+        )}
       </div>
       <SettingsBanner notice={settingsNotice(notice)} error={error} />
       {showForm ? (
-        <form action={action} className="mt-4 max-w-lg space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
+        <form action={action} className="mt-4 w-full max-w-xl space-y-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
           {editing ? <input type="hidden" name="id" value={editing.id} /> : null}
           <SettingsField label="Name" name="name" required defaultValue={editing?.name ?? ""} />
           <SettingsCheck name="active" label="Active" defaultChecked={editing ? editing.active : true} />
