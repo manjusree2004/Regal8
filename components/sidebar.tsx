@@ -72,23 +72,23 @@ export function Sidebar({
 
   return (
     <aside className={`flex min-h-0 ${collapsed ? "w-[76px]" : "w-[248px]"} flex-col bg-[#1b1b19] text-[#d9d4cc] transition-[width] duration-200 ${className ?? ""}`}>
-      <div className={collapsed ? "px-2 pb-3 pt-5 text-center" : "px-6 pb-4 pt-7"}>
-        <Link href="/" onClick={onNavigate} className="block" title="REGAL 8">
-          <p className={`font-semibold tracking-[0.14em] text-white ${collapsed ? "text-sm" : "text-[22px]"}`}>{collapsed ? "R8" : "REGAL 8"}</p>
-          {collapsed ? null : <span className="mt-3 block h-px w-10 bg-[#c4a574]" />}
-          {collapsed ? null : <p className="mt-3 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>}
-        </Link>
+      <div className={collapsed ? "px-2 pb-3 pt-3 text-center" : "px-5 pb-4 pt-3"}>
         {onToggle ? (
           <button
             type="button"
             onClick={onToggle}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="mt-4 flex h-8 w-full items-center justify-center rounded-lg text-[#bdb8af] transition-colors hover:bg-[#242421] hover:text-white"
+            className="mb-3 grid h-11 w-11 place-items-center rounded-xl text-lg text-[#bdb8af] transition-colors hover:bg-[#242421] hover:text-white"
           >
             <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
           </button>
         ) : null}
+        <Link href="/" onClick={onNavigate} className="block" title="REGAL 8">
+          <p className={`font-semibold tracking-[0.14em] text-white ${collapsed ? "text-sm" : "text-[22px]"}`}>{collapsed ? "R8" : "REGAL 8"}</p>
+          {collapsed ? null : <span className="mt-3 block h-px w-10 bg-[#c4a574]" />}
+          {collapsed ? null : <p className="mt-3 text-[10px] tracking-[0.22em] text-[#9c978e]">ARCHITECTURE FIRM</p>}
+        </Link>
       </div>
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
         {items.map((item) => {

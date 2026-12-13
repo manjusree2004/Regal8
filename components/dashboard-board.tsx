@@ -41,15 +41,15 @@ export function DashboardBoard({
   ].filter((item): item is { href: string; label: string; Icon: typeof FolderIcon } => item !== null).slice(0, 3);
 
   return (
-    <div className="space-y-3">
-      <header className="flex items-center justify-between gap-4">
+    <div className="space-y-3 lg:-mt-14">
+      <header className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <Greeting />
           <h1 className="brand-title text-[34px] font-semibold leading-none tracking-[-0.04em] sm:text-[42px]">REGAL 8</h1>
           <span className="mt-2 block h-0.5 w-10 rounded-full bg-[#c4a574]" />
           <p className="mt-2 text-xs text-[#8a857c] sm:text-sm">Architecture · Planning · Execution</p>
         </div>
-        <div className="hidden h-[132px] w-[min(46%,280px)] overflow-hidden rounded-[20px] sm:block">
+        <div className="hidden h-[132px] w-[min(46%,280px)] overflow-hidden rounded-[20px] sm:block lg:mt-14">
           {/* Small copy (24 KB, was 356 KB): this box is hidden on phones, and lazy keeps a hidden image from downloading. */}
           <picture className="block h-full w-full">
             <source srcSet="/hero-studio-560.webp" type="image/webp" />
