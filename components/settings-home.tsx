@@ -1,7 +1,8 @@
 import Link from "@/components/intent-link";
 import { FolderIcon, PeopleIcon, SettingsIcon } from "@/components/icons";
+import { primaryButton } from "@/components/settings-chrome";
 
-type Row = { href: string; label: string; admin?: boolean };
+type Row = { href: string; label: string; admin?: boolean; emphasis?: "button" };
 type Group = {
   id: string;
   title: string;
@@ -20,7 +21,7 @@ const groups: Group[] = [
     admin: true,
     rows: [
       { href: "/settings/users", label: "User list" },
-      { href: "/settings/users/new", label: "Add user" },
+      { href: "/settings/users/new", label: "Add user", emphasis: "button" },
     ],
   },
   {
@@ -97,16 +98,26 @@ export function SettingsHome({ admin }: { admin: boolean }) {
               </div>
             </div>
             <div className="border-t border-[#f0ece6]">
-              {group.rows.map((row) => (
-                <Link
-                  key={row.href}
-                  href={row.href}
-                  className="flex min-h-12 items-center justify-between gap-3 border-b border-[#f0ece6] px-4 text-sm text-[#1c1c1a] transition-colors last:border-b-0 hover:bg-[#fbf9f6] active:bg-[#f7f1e6] focus-visible:bg-[#fbf9f6] focus-visible:outline-none"
-                >
-                  <span className="min-w-0">{row.label}</span>
-                  <span aria-hidden="true" className="shrink-0 text-[#c4a574]">›</span>
-                </Link>
-              ))}
+              {group.rows.map((row) =>
+                row.emphasis === "button" ? (
+                  <Link
+                    key={row.href}
+                    href={row.href}
+                    className="block border-b border-[#f0ece6] px-4 py-3 last:border-b-0"
+                  >
+                    <span className={`${primaryButton} flex w-full items-center justify-center`}>{row.label}</span>
+                  </Link>
+                ) : (
+                  <Link
+                    key={row.href}
+                    href={row.href}
+                    className="flex min-h-12 items-center justify-between gap-3 border-b border-[#f0ece6] px-4 text-sm text-[#1c1c1a] transition-colors last:border-b-0 hover:bg-[#fbf9f6] active:bg-[#f7f1e6] focus-visible:bg-[#fbf9f6] focus-visible:outline-none"
+                  >
+                    <span className="min-w-0">{row.label}</span>
+                    <span aria-hidden="true" className="shrink-0 text-[#c4a574]">›</span>
+                  </Link>
+                ),
+              )}
             </div>
           </section>
         ))}
