@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { studioToday } from "@/lib/today";
@@ -84,13 +85,15 @@ export async function loadDashboard(): Promise<DashboardData> {
   const [projectsResult, tasksResult, peopleResult, attendanceResult, scheduleResult] =
     await Promise.all([
       supabase.from("projects").select("id, name, location, status"),
-      supabase.from("tasks").select("id, project_id, status, completion_percent, deadline, title"),
+      // Every row (plain reads stop at 1000, which skewed progress and attendance on big sites).
+      fetchAll(() => supabase.from("tasks").select("id, project_id, status, completion_percent, deadline, title", { count: "exact" }).order("id")),
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
-      supabase
+      fetchAll(() => supabase
         .from("attendance")
-        .select("status")
+        .select("id, status", { count: "exact" })
         .gte("work_date", monthStart)
-        .lte("work_date", today),
+        .lte("work_date", today)
+        .order("id")),
       supabase
         .from("tasks")
         .select("id, title, deadline")

@@ -65,6 +65,20 @@ type ReceiptRow = {
   created_at: string;
 };
 
+// The newest `limit` entries of each project (entries come newest first from buildLedger), and
+// how many each project has in all. Keeps the page small when a project has thousands of rows;
+// the project's own finance tab lists everything.
+export function newestPerProject<T extends { projectId: string }>(entries: T[], limit: number) {
+  const counts: Record<string, number> = {};
+  const shown: T[] = [];
+  for (const entry of entries) {
+    const seen = counts[entry.projectId] ?? 0;
+    counts[entry.projectId] = seen + 1;
+    if (seen < limit) shown.push(entry);
+  }
+  return { shown, counts };
+}
+
 export function buildLedger(expenses: ExpenseRow[], receipts: ReceiptRow[], names: Map<string, string>, proofIds: Set<string>, paid: PaidRequestRow[] = []): LedgerEntry[] {
   return [
     ...paid.map((row) => ({

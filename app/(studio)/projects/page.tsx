@@ -67,17 +67,25 @@ export default async function ProjectsPage({
   }
 
   const supabase = await createClient();
-  const [withBuilding, tasks, materials, members, expenses, receipts] = await Promise.all([
+  const [withBuilding, cardCounts] = await Promise.all([
     supabase!
       .from("projects")
       .select("id, code, name, status, location, expected_completion, cover_path, building_config, clients(name)")
       .order("updated_at", { ascending: false }),
-    fetchAll(() => supabase!.from("tasks").select("project_id, status", { count: "exact" }).order("id")),
-    fetchAll(() => supabase!.from("material_ledger").select("project_id", { count: "exact" }).eq("kind", "issue").order("id")),
-    fetchAll(() => supabase!.from("project_members").select("project_id", { count: "exact" }).order("id")),
-    fetchAll(() => supabase!.from("expenses").select("project_id, description", { count: "exact" }).order("id")),
-    fetchAll(() => supabase!.from("client_receipts").select("project_id", { count: "exact" }).order("id")),
+    // One database call for every card's counts (migration 0021). Until it is applied, the
+    // older way below downloads the rows and counts them here.
+    supabase!.rpc("project_card_counts"),
   ]);
+  const counted = !cardCounts.error && Array.isArray(cardCounts.data);
+  const [tasks, materials, members, expenses, receipts] = counted
+    ? [null, null, null, null, null]
+    : await Promise.all([
+      fetchAll(() => supabase!.from("tasks").select("project_id, status", { count: "exact" }).order("id")),
+      fetchAll(() => supabase!.from("material_ledger").select("project_id", { count: "exact" }).eq("kind", "issue").order("id")),
+      fetchAll(() => supabase!.from("project_members").select("project_id", { count: "exact" }).order("id")),
+      fetchAll(() => supabase!.from("expenses").select("project_id, description", { count: "exact" }).order("id")),
+      fetchAll(() => supabase!.from("client_receipts").select("project_id", { count: "exact" }).order("id")),
+    ]);
   const projectQuery = withBuilding.error?.message.includes("building_config")
     ? await supabase!
       .from("projects")
@@ -103,6 +111,14 @@ export default async function ProjectsPage({
   const financeCounts = new Map<string, number>();
   if (!financeHidden) {
     for (const [id, count] of tally([...(expenses?.data ?? []).filter((row) => row.description !== ownerBooksDescription), ...(receipts?.data ?? [])])) financeCounts.set(id, count);
+  }
+  if (counted) {
+    for (const row of cardCounts.data as { project_id: string; tasks_total: number; tasks_done: number; material_issues: number; people: number; finance_rows: number }[]) {
+      taskStats.set(row.project_id, { done: row.tasks_done, total: row.tasks_total });
+      materialCounts.set(row.project_id, row.material_issues);
+      peopleCounts.set(row.project_id, row.people);
+      financeCounts.set(row.project_id, row.finance_rows);
+    }
   }
 
   const projects: ProjectCard[] = (data ?? []).map((row) => {
