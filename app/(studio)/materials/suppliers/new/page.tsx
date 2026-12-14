@@ -10,8 +10,11 @@ export default async function NewSupplierPage() {
   return (
     <RecordForm title="Add supplier" description="The supplier can then be chosen on materials and receipts." action={saveSupplier}>
       <Field label="Name" name="name" required />
+      <Field label="Contact person" name="contact" />
       <Field label="Phone" name="phone" />
       <Field label="Email" name="email" type="email" />
+      <Field label="Address" name="address" />
+      <Field label="Categories" name="categories" />
       <Field label="Notes" name="notes" />
     </RecordForm>
   );

@@ -21,7 +21,8 @@ export function MaterialForm({
     <RecordForm title={title} description={description} action={action}>
       {item ? <input type="hidden" name="id" value={item.id} /> : null}
       <Field label="Material name" name="name" required defaultValue={item?.name} />
-      <Field label="Material code" name="code" defaultValue={item?.code ?? ""} />
+      {item?.code ? <p className="text-sm text-[#6f6b64]">Material code <span className="font-medium text-[#1c1c1a]">{item.code}</span>. Assigned by the system and kept on every purchase, stock line, and price.</p> : <p className="text-sm text-[#6f6b64]">The material code is assigned when this is saved. It cannot be typed.</p>}
+      <Field label="Brand" name="brand" defaultValue="" />
       <ChoiceWithOther
         label="Category"
         name="category"

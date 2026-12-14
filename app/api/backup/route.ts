@@ -20,6 +20,7 @@ const tables = [
   "work_stages", "work_activities", "daily_work_items", "site_updates",
   "attendance", "workers", "worker_projects",
   "material_items", "material_movements", "material_transactions", "suppliers",
+  "purchases", "purchase_items", "price_history", "price_baselines", "price_baseline_items", "material_allocations",
   "equipment_items", "equipment_usage",
   "expenses", "client_receipts", "payment_requests", "payment_request_events",
   "snags", "snag_events", "snag_comments", "snag_files",

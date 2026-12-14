@@ -1,46 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
+import { materialCategories } from "@/lib/material-options";
 import { loadStudioSession, type StudioSession } from "@/lib/studio";
 
-export const materialCategories = [
-  "Blocks",
-  "Cement",
-  "Tiles",
-  "Stair tiles",
-  "Spot lights",
-  "Chandlier",
-  "LED strips",
-  "Mirrors",
-  "Bathroom fixtures",
-] as const;
-
-export const materialUnits = [
-  { value: "bag", label: "Bags" },
-  { value: "kg", label: "Kilograms" },
-  { value: "tonne", label: "Tonnes" },
-  { value: "litre", label: "Litres" },
-  { value: "metre", label: "Metres" },
-  { value: "square_metre", label: "Square metres (m²)" },
-  { value: "square_foot", label: "Square feet" },
-  { value: "cubic_foot", label: "Cubic feet" },
-  { value: "piece", label: "Pieces" },
-] as const;
-
-export const movementKinds = [
-  { value: "receipt", label: "Received" },
-  { value: "issue", label: "Issued to project" },
-  { value: "damage", label: "Damaged" },
-  { value: "waste", label: "Wasted" },
-  { value: "adjustment", label: "Adjustment" },
-  { value: "return", label: "Returned to stock" },
-] as const;
-
-export function unitLabel(unit: string) {
-  return materialUnits.find((item) => item.value === unit)?.label ?? unit;
-}
-
-export function kindLabel(kind: string) {
-  return movementKinds.find((item) => item.value === kind)?.label ?? kind;
-}
+export { materialCategories, materialUnits, movementKinds, unitLabel, kindLabel } from "@/lib/material-options";
 
 export type MaterialAccess = {
   session: StudioSession;
@@ -163,7 +125,7 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
   const q = filters?.q?.trim().toLowerCase() ?? "";
   if (q) {
     items = items.filter((item) =>
-      [item.name, item.code, item.category, item.supplier_name, item.storage_location].some((value) =>
+      [item.name, item.code, item.category, item.specification, item.supplier_name, item.storage_location].some((value) =>
         value?.toLowerCase().includes(q),
       ),
     );

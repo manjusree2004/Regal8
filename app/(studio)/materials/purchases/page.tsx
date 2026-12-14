@@ -1,0 +1,54 @@
+import { savePurchase } from "@/app/actions/procurement";
+import { PurchaseForm } from "@/components/purchase-form";
+import { DataTable } from "@/components/studio-table";
+import { loadMaterialCentre } from "@/lib/materials";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function PurchasesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ notice?: string }>;
+}) {
+  const query = await searchParams;
+  const data = await loadMaterialCentre();
+  if (!data.access.view) return <p className="text-sm text-[#6f6b64]">This account cannot open purchases.</p>;
+  const supabase = await createClient();
+  const purchases = supabase
+    ? await supabase.from("purchases").select("id, invoice_no, purchase_date, status, tax, supplier_id, suppliers(name)").order("purchase_date", { ascending: false }).limit(40)
+    : { data: [], error: { message: "Supabase is not connected." } };
+  const missing = purchases.error && /does not exist|schema cache|could not find/i.test(purchases.error.message);
+
+  return (
+    <section className="space-y-5">
+      <div>
+        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Purchases</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">A saved invoice receives stock once. Opening the same invoice again does not add the quantity a second time.</p>
+      </div>
+      {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The purchase was saved and the stock was received.</p> : null}
+      {data.access.record ? (
+        <PurchaseForm
+          action={savePurchase}
+          suppliers={data.suppliers.map((supplier) => ({ id: supplier.id, label: supplier.name }))}
+          materials={data.catalog.map((item) => ({ id: item.id, label: item.specification ? `${item.name} · ${item.specification}` : item.name }))}
+          projects={data.projects.map((project) => ({ id: project.id, label: project.name }))}
+        />
+      ) : null}
+      {missing ? <p className="text-sm text-[#6f6b64]">Purchase invoices are not on the database yet. Receive stock on the overview still updates the store.</p> : null}
+      {purchases.error && !missing ? <p className="text-sm text-[#8a4032]">{purchases.error.message}</p> : null}
+      <DataTable
+        columns={["Date", "Supplier", "Invoice", "Status"]}
+        empty="No purchases have been saved."
+        rows={(purchases.data ?? []).map((purchase) => {
+          const supplier = purchase.suppliers as { name?: string } | { name?: string }[] | null;
+          const name = Array.isArray(supplier) ? supplier[0]?.name : supplier?.name;
+          return {
+            key: purchase.id,
+            cells: [purchase.purchase_date, name || "—", purchase.invoice_no || "—", purchase.status],
+          };
+        })}
+      />
+    </section>
+  );
+}

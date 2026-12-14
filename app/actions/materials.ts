@@ -41,7 +41,6 @@ export async function saveMaterial(formData: FormData) {
   const category = (categoryChoice === "other" ? String(formData.get("newCategory") ?? "").trim() : categoryChoice) || null;
   const payload = {
     name,
-    code: String(formData.get("code") ?? "").trim(),
     category,
     unit,
     minimum_qty: minimum,
@@ -52,6 +51,8 @@ export async function saveMaterial(formData: FormData) {
     specification: String(formData.get("specification") ?? "").trim() || null,
     active: formData.get("active") === "on",
   };
+  const brand = String(formData.get("brand") ?? "").trim();
+  const materialPayload = brand ? { ...payload, brand } : payload;
   if (category) {
     const { data: settings } = await supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle();
     const current = Array.isArray(settings?.material_categories) ? settings.material_categories : [];
@@ -61,14 +62,16 @@ export async function saveMaterial(formData: FormData) {
   }
 
   const id = String(formData.get("id") ?? "");
-  if (id) {
-    const { error: updateError } = await supabase.from("material_items").update(payload).eq("id", id).select("id").single();
-    if (updateError) return { error: updateError.message };
-    redirect(`/materials/${id}`);
+  const write = async (body: Record<string, unknown>) => id
+    ? supabase.from("material_items").update(body).eq("id", id).select("id").single()
+    : supabase.from("material_items").insert(body).select("id").single();
+  let saved = await write(materialPayload);
+  if (saved.error && /brand/i.test(saved.error.message)) {
+    saved = await write(payload);
   }
-
-  const { data, error: insertError } = await supabase.from("material_items").insert(payload).select("id").single();
-  if (insertError) return { error: insertError.message };
+  if (saved.error || !saved.data) return { error: saved.error?.message ?? "The material could not be saved." };
+  if (id) redirect(`/materials/${id}`);
+  const data = saved.data;
   redirect(`/materials/${data.id}`);
 }
 
@@ -86,14 +89,26 @@ export async function saveSupplier(formData: FormData) {
   if (error || !supabase) return { error };
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "Enter the supplier name." };
-  const { error: insertError } = await supabase.from("suppliers").insert({
+  const id = String(formData.get("id") ?? "");
+  const payload = {
     name,
     phone: String(formData.get("phone") ?? "").trim() || null,
     email: String(formData.get("email") ?? "").trim() || null,
     notes: String(formData.get("notes") ?? "").trim() || null,
-  });
-  if (insertError) return { error: insertError.message };
-  redirect("/materials/suppliers");
+    contact_person: String(formData.get("contact") ?? "").trim() || null,
+    address: String(formData.get("address") ?? "").trim() || null,
+    categories: String(formData.get("categories") ?? "").trim() || null,
+  };
+  const write = async (body: Record<string, unknown>) => id
+    ? supabase.from("suppliers").update(body).eq("id", id).select("id").single()
+    : supabase.from("suppliers").insert(body).select("id").single();
+  let saved = await write(payload);
+  if (saved.error && /contact_person|address|categories/i.test(saved.error.message)) {
+    const { contact_person: _contact, address: _address, categories: _categories, ...basic } = payload;
+    saved = await write(basic);
+  }
+  if (saved.error) return { error: saved.error.message };
+  redirect(id ? `/materials/suppliers/${id}` : "/materials/suppliers");
 }
 
 async function supplierId(supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>, formData: FormData) {

@@ -12,9 +12,14 @@ export default async function SuppliersPage() {
     return <p className="text-sm text-[#6f6b64]">Supplier details are hidden for this account.</p>;
   }
   const supabase = data.access.session.signedIn ? await createClient() : null;
-  const { data: rows, error } = supabase
-    ? await supabase.from("suppliers").select("id, name, phone, email, notes").eq("active", true).order("name")
+  const full = supabase
+    ? await supabase.from("suppliers").select("id, name, phone, email, notes, contact_person, address, categories").eq("active", true).order("name")
     : { data: [], error: null };
+  const basic = full.error && /contact_person|address|categories/i.test(full.error.message) && supabase
+    ? await supabase.from("suppliers").select("id, name, phone, email, notes").eq("active", true).order("name")
+    : null;
+  const rows = basic?.data ?? full.data;
+  const error = basic ? basic.error : full.error;
 
   return (
     <section>
@@ -30,15 +35,15 @@ export default async function SuppliersPage() {
       {error ? <p className="mt-4 text-sm text-[#8a4032]">{error.message}</p> : null}
       <div className="mt-5">
         <DataTable
-          columns={["Supplier", "Phone", "Email", "Notes", ...(data.access.admin ? ["Delete"] : [])]}
+          columns={["Supplier", "Contact", "Phone", "Categories", ...(data.access.admin ? ["Delete"] : [])]}
           empty="No suppliers have been saved."
           rows={(rows ?? []).map((supplier) => ({
             key: supplier.id,
             cells: [
-              supplier.name,
+              <Link key="name" href={`/materials/suppliers/${supplier.id}`} className="underline-offset-4 hover:underline">{supplier.name}</Link>,
+              ("contact_person" in supplier ? supplier.contact_person : null) || "—",
               supplier.phone || "—",
-              supplier.email || "—",
-              supplier.notes || "—",
+              ("categories" in supplier ? supplier.categories : null) || "—",
               ...(data.access.admin ? [<AdminDelete key="delete" id={supplier.id} kind="supplier" name={supplier.name} />] : []),
             ],
           }))}
