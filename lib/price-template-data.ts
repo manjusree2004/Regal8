@@ -45,7 +45,7 @@ export const templateLines: TemplateLine[] = [
   { name: "Gypsum powder", category: "Gypsum", brand: "", specification: "", supplier: "Build Line Building Materials Trading LLC", quantity: 1, unit: "bag", rate: 18, net: 18, lowest: 17, highest: 18, source: "Page 23" },
   { name: "White tile glue 20 kg", category: "Adhesives", brand: "", specification: "20 kg", supplier: "Build Line Building Materials Trading LLC", quantity: 20, unit: "bag", rate: 12, net: 240, lowest: null, highest: null, source: "Page 24" },
   { name: "Grey tile glue 25 kg", category: "Adhesives", brand: "", specification: "25 kg", supplier: "Build Line Building Materials Trading LLC", quantity: 2, unit: "bag", rate: 10.5, net: 21, lowest: null, highest: null, source: "Page 64" },
-  { name: "National PVA primer 18 L", category: "Paints", brand: "", specification: "18 L", supplier: "Build Line Building Materials Trading LLC", quantity: 1, unit: "drum", rate: 47, net: 47, lowest: null, highest: null, source: "Page 54" },
+  { name: "National PVA primer 18 L", category: "Paints", brand: "", specification: "18 L", supplier: "Build Line Building Materials Trading LLC", quantity: 1, unit: "drum", rate: 47, net: 47, lowest: null, highest: null, source: "Page 54. The report text says PVA primer 18 L. The attached image says National PVA primer 18 L." },
   { name: "Masking tape 2 inch", category: "Hardware", brand: "", specification: "2 inch", supplier: "", quantity: null, unit: "", rate: null, net: null, lowest: 2, highest: 3, source: "Pages 47, 30" },
   { name: "GI box 3 x 3 Al Fanar", category: "Hardware", brand: "Al Fanar", specification: "3 x 3", supplier: "", quantity: null, unit: "", rate: null, net: null, lowest: 1.2, highest: 2, source: "Pages 47, 33" },
   { name: "GI folding wall angle", category: "Hardware", brand: "", specification: "", supplier: "", quantity: null, unit: "", rate: null, net: null, lowest: 2.5, highest: 3, source: "Pages 50, 51" },
@@ -81,6 +81,29 @@ export function materialCards() {
     const single = rates.length === 1 && lowest === null;
     return { ...first, rate: single ? rates[0] : null, lowest, highest, quantity: null, net: null };
   });
+}
+
+export const reportExceptions: { document: string; pages: string; amount: number | null; other: number | null; treatment: string }[] = [
+  { document: "04/INV/2026-3388", pages: "47, 58", amount: 37.8, other: null, treatment: "Exclude this duplicate copy." },
+  { document: "04/INV/2026-3397", pages: "48, 61", amount: 68.25, other: null, treatment: "Exclude this duplicate copy." },
+  { document: "Cube receipt / invoice 11209", pages: "16, 17", amount: null, other: null, treatment: "Match the payment to the invoice. Do not count it twice." },
+  { document: "Bawabt quotation", pages: "18", amount: null, other: null, treatment: "Exclude from actual purchases unless it was invoiced." },
+  { document: "Bawabt invoice 13783", pages: "26", amount: 5690, other: 5696.84, treatment: "Printed total differs from net plus printed VAT. Verify the adjustment." },
+  { document: "Build Line invoice 3656", pages: "43–44", amount: null, other: null, treatment: "Combine the continuation pages into one invoice." },
+  { document: "Identified duplicate exposure", pages: "", amount: 106.05, other: null, treatment: "No full vendor totals, VAT totals, or project totals are certified." },
+];
+
+export function purchaseLines() {
+  return templateLines.filter((line) => line.quantity !== null && line.rate !== null);
+}
+
+export function variationLines() {
+  const groups = new Map<string, TemplateLine>();
+  for (const line of templateLines) {
+    if (line.lowest === null || line.highest === null) continue;
+    groups.set(`${line.name}|${line.specification}`, line);
+  }
+  return [...groups.values()];
 }
 
 export function increasePercent(lowest: number, highest: number) {

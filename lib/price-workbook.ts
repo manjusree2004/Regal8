@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { historyPoints, increasePercent, materialCards, templateLines, templateNote, templateSuppliers } from "@/lib/price-template-data";
+import { historyPoints, increasePercent, materialCards, purchaseLines, reportExceptions, templateLines, templateNote, templateSuppliers, variationLines } from "@/lib/price-template-data";
 import { materialUnits } from "@/lib/material-options";
 
 const unitValues = new Set<string>(materialUnits.map((unit) => unit.value));
@@ -127,7 +127,7 @@ export async function parseWorkbook(bytes: Buffer) {
   await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
   const rows: PriceRow[] = [];
   workbook.eachSheet((sheet) => {
-    if (/^(benchmark|notes|invoice lines)$/i.test(sheet.name)) return;
+    if (/^(benchmark|notes|invoice lines|materials and values)$/i.test(sheet.name)) return;
     const header = sheet.getRow(1);
     const columns = new Map<number, keyof PriceRow | "skip">();
     header.eachCell((cell, index) => {
@@ -216,6 +216,36 @@ export async function buildTemplateWorkbook() {
   workbook.creator = "REGAL 8";
   const cards = materialCards();
   const history = historyPoints();
+  const bought = purchaseLines();
+  const ranges = variationLines();
+
+  const values = workbook.addWorksheet("Materials and values");
+  values.addRow(["Item", "Supplier", "Qty", "Unit", "Value", "Net", "Page"]);
+  for (const line of bought) {
+    values.addRow([line.name, line.supplier, line.quantity, line.unit, line.rate, line.net, line.source]);
+  }
+  const gap = values.addRow([]);
+  values.addRow(["Initial price variation findings"]);
+  const rangeHeader = values.addRow(["Item", "Lowest price", "Highest price", "Increase", "Pages"]);
+  for (const line of ranges) {
+    const increase = increasePercent(line.lowest!, line.highest!);
+    values.addRow([line.name, line.lowest, line.highest, increase === null ? "" : increase / 100, line.source]);
+  }
+  values.addRow([]);
+  values.addRow(["Other figures from the procurement report"]);
+  const extraHeader = values.addRow(["Document", "Pages", "Amount AED", "Other amount AED", "Treatment"]);
+  for (const row of reportExceptions) {
+    values.addRow([row.document, row.pages, row.amount ?? "", row.other ?? "", row.treatment]);
+  }
+  values.getColumn(5).numFmt = "0.00";
+  values.getColumn(6).numFmt = "#,##0.00";
+  values.getColumn(4).numFmt = "0.00%";
+  values.columns.forEach((column, index) => { column.width = index === 0 || index === 1 || index === 4 ? 42 : 18; });
+  for (const row of [values.getRow(1), rangeHeader, extraHeader]) {
+    row.font = { bold: true, color: { argb: "FF1C1C1A" } };
+    row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3E6D4" } };
+  }
+  void gap;
 
   const list = workbook.addWorksheet("Price list");
   list.addRow([

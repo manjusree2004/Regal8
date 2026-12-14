@@ -4,7 +4,8 @@ import { GoldButton, StageHead, StagePanel } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { money, qty } from "@/lib/format";
 import { loadMaterialCentre } from "@/lib/materials";
-import { templateNote } from "@/lib/price-template-data";
+import { increasePercent, purchaseLines, reportExceptions, templateNote, variationLines } from "@/lib/price-template-data";
+import { unitLabel } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,46 @@ export default async function PriceListPage({
         note={`${templateNote} Importing stores the rows for review. It does not add those old invoices into stock.`}
         action={<GoldButton href="/api/materials/template">Download workbook</GoldButton>}
       />
+      <StagePanel title="Materials and values from the attached image and procurement report">
+        <DataTable
+          columns={["Item", "Supplier", "Qty", "Value"]}
+          empty="No invoice lines."
+          rows={purchaseLines().map((line) => ({
+            key: `${line.name}-${line.source}`,
+            cells: [line.name, line.supplier, `${qty(line.quantity ?? 0)} ${unitLabel(line.unit)}`, money(line.rate ?? 0)],
+          }))}
+        />
+      </StagePanel>
+      <StagePanel title="Initial price variation findings">
+        <DataTable
+          columns={["Item", "Lowest price", "Highest price", "Increase"]}
+          empty="No ranges."
+          rows={variationLines().map((line) => ({
+            key: line.name,
+            cells: [
+              line.name,
+              money(line.lowest ?? 0),
+              money(line.highest ?? 0),
+              line.lowest !== null && line.highest !== null ? `${increasePercent(line.lowest, line.highest)?.toFixed(2)}%` : "—",
+            ],
+          }))}
+        />
+      </StagePanel>
+      <StagePanel title="Other amounts kept from the procurement report">
+        <DataTable
+          columns={["Document", "Pages", "Amount", "Treatment"]}
+          empty="None."
+          rows={reportExceptions.map((row) => ({
+            key: row.document,
+            cells: [
+              row.document,
+              row.pages || "—",
+              row.amount === null ? "—" : row.other !== null ? `${money(row.amount)} and ${money(row.other)}` : money(row.amount),
+              row.treatment,
+            ],
+          }))}
+        />
+      </StagePanel>
       {query.notice === "active" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">That price list is now the active baseline. Older lists stay available.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
       {missing ? <p className="text-sm text-[#6f6b64]">The price list is not on the database yet. The workbook can still be downloaded.</p> : null}
