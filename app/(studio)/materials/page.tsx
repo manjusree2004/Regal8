@@ -1,13 +1,10 @@
 import { adjustMaterial, issueMaterial, receiveMaterial, recordLoss, returnMaterial } from "@/app/actions/materials";
-import { AdminDelete } from "@/components/admin-delete";
-import { MaterialProjects } from "@/components/material-projects";
 import { MovementForm } from "@/components/movement-form";
 import { StockDonut } from "@/components/materials-charts";
-import { ModuleScreen, OutlineButton, StagePanel, StatCard, StatusPill } from "@/components/materials-kit";
+import { ModuleScreen, OutlineButton, StagePanel, StatCard } from "@/components/materials-kit";
 import { studioToday } from "@/lib/today";
 import { ActionMenu } from "@/components/module-nav";
-import { DataTable } from "@/components/studio-table";
-import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { increasePercent } from "@/lib/price-template-data";
 import { displayDate, money, qty } from "@/lib/format";
 
@@ -59,7 +56,6 @@ export default async function MaterialsPage({
   const todayLabel = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${studioToday()}T12:00:00`));
 
   return (
-    <>
     <ModuleScreen
       step={1}
       title="Materials"
@@ -158,51 +154,6 @@ export default async function MaterialsPage({
         </StagePanel>
       </div>
     </ModuleScreen>
-    <div className="mt-4 space-y-4">
-      <MaterialProjects />
-
-      <form action="/materials" className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto] lg:items-end">
-        {record ? <input type="hidden" name="record" value={record} /> : null}
-        <label className="text-sm text-[#6f6b64]">
-          Category
-          <select name="category" defaultValue={filters.category ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
-            <option value="">All categories</option>
-            {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Stock
-          <select name="stock" defaultValue={filters.stock === "low" ? "low" : ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
-            <option value="">All stock</option>
-            <option value="low">Low stock</option>
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64] sm:col-span-2 lg:col-span-1">
-          Search
-          <input name="q" defaultValue={filters.q ?? ""} placeholder="Name, code, location" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]" />
-        </label>
-        <button className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Search</button>
-      </form>
-
-      <DataTable
-        columns={["Material", "Category", "Location", "On hand", "Status", ...(access.money ? ["Value"] : []), ...(access.admin ? ["Delete"] : [])]}
-        empty={data.error ? "Materials could not be read." : "No materials match. Add one, then receive stock into it."}
-        rows={data.items.map((item) => ({
-          key: item.id,
-          href: `/materials/${item.id}`,
-          cells: [
-            item.name,
-            item.category || "—",
-            item.storage_location || "—",
-            `${qty(item.available_qty)} ${unitLabel(item.unit)}`,
-            !item.active ? <StatusPill tone="muted">Inactive</StatusPill> : item.available_qty <= 0 ? <StatusPill tone="bad">Out</StatusPill> : isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : <StatusPill tone="good">In stock</StatusPill>,
-            ...(access.money ? [item.unit_cost === null ? "—" : money(item.available_qty * item.unit_cost)] : []),
-            ...(access.admin ? [<AdminDelete key="delete" id={item.id} kind="material" name={item.name} />] : []),
-          ],
-        }))}
-      />
-    </div>
-    </>
   );
 }
 
