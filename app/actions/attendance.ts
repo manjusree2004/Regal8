@@ -212,15 +212,34 @@ export async function saveAttendanceDay(formData: FormData) {
     return { error: "The attendance list could not be read. Nothing was saved." };
   }
 
-  const prepared: { workerId?: string; name?: string; trade?: string; quantity: number; wageScope: "each" | "all"; timeIn: string; timeOut: string; wageType: string; wageRate: number; hasRate: boolean }[] = [];
+  // Lines the face scanner wrote keep their scanned times (the database refuses any change) and
+  // may have no OUT yet while the worker is still on site.
+  const faceRows = new Map<string, { timeIn: string | null; timeOut: string | null }>();
+  const faced = await supabase
+    .from("attendance")
+    .select("worker_id, time_in, time_out, face_in_check, face_out_check")
+    .eq("project_id", projectId)
+    .eq("work_date", workDate)
+    .or("face_in_check.not.is.null,face_out_check.not.is.null");
+  if (!faced.error) {
+    for (const row of faced.data ?? []) {
+      faceRows.set(row.worker_id, {
+        timeIn: row.face_in_check && row.time_in ? String(row.time_in).slice(0, 5) : null,
+        timeOut: row.face_out_check && row.time_out ? String(row.time_out).slice(0, 5) : null,
+      });
+    }
+  }
+
+  const prepared: { workerId?: string; name?: string; trade?: string; quantity: number; wageScope: "each" | "all"; timeIn: string; timeOut: string | null; wageType: string; wageRate: number; hasRate: boolean }[] = [];
   for (const mark of marks) {
     const label = mark.name?.trim() || mark.trade?.trim() || "that line";
     const quantity = countOf(mark.quantity ?? 1);
     if (quantity === null) return { error: `Quantity for ${label} must be a whole number from 1 to 500.` };
-    const timeIn = clockOf(mark.timeIn);
-    const timeOut = clockOf(mark.timeOut);
-    if (!timeIn || !timeOut) return { error: `Enter in and out time for ${label}.` };
-    if ((clockMinutes(timeOut) ?? 0) <= (clockMinutes(timeIn) ?? 0)) return { error: `Out time must be after in time for ${label}.` };
+    const face = mark.workerId ? faceRows.get(mark.workerId) : undefined;
+    const timeIn = face?.timeIn ?? clockOf(mark.timeIn);
+    const timeOut = face?.timeOut ?? clockOf(mark.timeOut);
+    if (!timeIn || (!timeOut && !face)) return { error: `Enter in and out time for ${label}.` };
+    if (timeOut && (clockMinutes(timeOut) ?? 0) <= (clockMinutes(timeIn) ?? 0)) return { error: `Out time must be after in time for ${label}.` };
     const wageScope = mark.wageScope === "all" ? "all" : "each";
     const hasRate = typeof mark.wageRate === "number";
     const wageType = wageTypes.has(String(mark.wageType)) ? String(mark.wageType) : "daily";
@@ -256,7 +275,7 @@ export async function saveAttendanceDay(formData: FormData) {
   }
 
   const wageNote: string[] = [];
-  const kept = new Set<string>();
+  const kept = new Set<string>(faceRows.keys());
   for (const mark of prepared) {
     const worker = await ensureWorker(supabase, actorId, projectId, mark);
     if ("error" in worker) return { error: worker.error };

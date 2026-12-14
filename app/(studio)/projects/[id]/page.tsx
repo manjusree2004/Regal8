@@ -13,6 +13,7 @@ import { DataTable } from "@/components/studio-table";
 import { decodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { paidValue, type PaidRequestRow } from "@/lib/finance-ledger";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetch-all";
 import { unitLabel } from "@/lib/materials";
 import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
@@ -53,10 +54,11 @@ export default async function ProjectDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; all?: string }>;
 }) {
   const { id } = await params;
-  const { tab: requested } = await searchParams;
+  const { tab: requested, all } = await searchParams;
+  const showAll = all === "1";
   const tab = tabs.some((item) => item.id === requested) ? requested! : "overview";
   const session = await loadStudioSession();
   if (!session.signedIn) {
@@ -149,7 +151,7 @@ export default async function ProjectDetailPage({
             </Link>
           </div>
         ) : tab === "materials" ? (
-          <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} />
+          <MaterialsPanel projectId={id} canView={canSeeMaterials} canRecord={canManage} showAll={showAll} />
         ) : tab === "team" ? (
           <TeamPanel projectId={id} canManage={session.role === "admin"} />
         ) : tab === "files" ? (
@@ -159,7 +161,7 @@ export default async function ProjectDetailPage({
         ) : tab === "snags" ? (
           <SnagBoard projectId={id} canManage={canManage} canDelete={session.role === "admin"} />
         ) : tab === "finance" ? (
-          <FinancePanel projectId={id} allowed={canSeeFinance} canEdit={session.role === "admin"} />
+          <FinancePanel projectId={id} allowed={canSeeFinance} canEdit={session.role === "admin"} showAll={showAll} />
         ) : (
           <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
             <h2 className="text-lg font-semibold">Site image</h2>
@@ -205,17 +207,34 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-async function MaterialsPanel({ projectId, canView, canRecord }: { projectId: string; canView: boolean; canRecord: boolean }) {
+// Long lists show the newest rows first; "Show all" opens the rest. Totals always use every row.
+const firstRows = 100;
+
+function ShowAll({ href, shown, total }: { href: string; shown: number; total: number }) {
+  if (total <= shown) return null;
+  return (
+    <p className="mt-3 text-sm text-[#6f6b64]">
+      Newest {shown} of {total} shown.{" "}
+      <Link href={href} className="underline underline-offset-4">Show all {total}</Link>
+    </p>
+  );
+}
+
+async function MaterialsPanel({ projectId, canView, canRecord, showAll }: { projectId: string; canView: boolean; canRecord: boolean; showAll: boolean }) {
   if (!canView) {
     return <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#6f6b64]">Material use on this project is internal. This account cannot open it.</p>;
   }
   const supabase = await createClient();
-  const { data, error } = await supabase!
+  // Was one plain read: past 1000 issues the database silently stopped there.
+  const { data, error } = await fetchAll(() => supabase!
     .from("material_ledger")
-    .select("id, material_item_id, material_name, quantity, unit, txn_date, amount, kind")
+    .select("id, material_item_id, material_name, quantity, unit, txn_date, amount, kind", { count: "exact" })
     .eq("project_id", projectId)
     .eq("kind", "issue")
-    .order("txn_date", { ascending: false });
+    .order("txn_date", { ascending: false })
+    .order("id"));
+  const issued = data ?? [];
+  const shown = showAll ? issued : issued.slice(0, firstRows);
 
   return (
     <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
@@ -233,12 +252,13 @@ async function MaterialsPanel({ projectId, canView, canRecord }: { projectId: st
         <DataTable
           columns={["Material", "Quantity", "Date"]}
           empty="No material has been issued to this project."
-          rows={(data ?? []).map((row) => ({
+          rows={shown.map((row) => ({
             key: row.id,
             href: `/materials/${row.material_item_id}`,
             cells: [row.material_name, `${row.quantity} ${unitLabel(row.unit)}`, displayDate(row.txn_date)],
           }))}
         />
+        <ShowAll href={`/projects/${projectId}?tab=materials&all=1`} shown={shown.length} total={issued.length} />
       </div>
     </article>
   );
@@ -351,23 +371,24 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
   );
 }
 
-async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string; allowed: boolean; canEdit: boolean }) {
+async function FinancePanel({ projectId, allowed, canEdit, showAll }: { projectId: string; allowed: boolean; canEdit: boolean; showAll: boolean }) {
   if (!allowed) {
     return <p className="rounded-[22px] border border-[#e6e1d8] bg-white p-5 text-sm text-[#6f6b64]">Money for this project stays hidden for this account.</p>;
   }
   const supabase = await createClient();
-  const [expenses, receipts, summary, project, proofs, paid] = await Promise.all([
-    supabase!.from("expenses").select("id, expense_date, category, amount_net, total, description, receipt_ref, approval_status, daily_report_id").eq("project_id", projectId).order("expense_date", { ascending: false }),
-    supabase!.from("client_receipts").select("id, received_on, amount_net, method, reference").eq("project_id", projectId).order("received_on", { ascending: false }),
+  // Every row is read (plain reads stopped at 1000, which made the spent total wrong on a big
+  // project); the table then shows the newest rows unless "Show all" is open.
+  const [expenses, receipts, summary, project, paid] = await Promise.all([
+    fetchAll(() => supabase!.from("expenses").select("id, expense_date, category, amount_net, total, description, receipt_ref, receipt_path, approval_status, daily_report_id", { count: "exact" }).eq("project_id", projectId).order("expense_date", { ascending: false }).order("id")),
+    fetchAll(() => supabase!.from("client_receipts").select("id, received_on, amount_net, method, reference", { count: "exact" }).eq("project_id", projectId).order("received_on", { ascending: false }).order("id")),
     supabase!.from("project_money_summary").select("labour_cost, material_cost, equipment_cost, other_cost, expense_vat, cash_in").eq("project_id", projectId).maybeSingle(),
     supabase!.from("projects").select("budget").eq("id", projectId).maybeSingle(),
-    supabase!.from("expenses").select("id").eq("project_id", projectId).not("receipt_path", "is", null),
     supabase!.from("payment_requests").select("id, code, title, amount, paid_amount, paid_on, project_id, created_at").eq("project_id", projectId).eq("status", "paid").order("paid_on", { ascending: false }),
   ]);
   // Paid payment requests are money out for this project, like approved expenses.
   const paidRows = (paid.error ? [] : paid.data ?? []) as PaidRequestRow[];
   const paidOut = paidRows.reduce((sum, row) => sum + paidValue(row), 0);
-  const proofIds = new Set((proofs.data ?? []).map((row) => row.id));
+  const proofIds = new Set((expenses.data ?? []).filter((row) => row.receipt_path).map((row) => row.id));
   const visibleExpenses = (expenses.data ?? []).filter((row) => row.description !== ownerBooksDescription);
   const booksRow = (expenses.data ?? []).find((row) => row.description === ownerBooksDescription && !row.daily_report_id);
   const books = decodeOwnerBooks(booksRow?.receipt_ref);
@@ -413,7 +434,7 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
         columns={["Record", "Amount", "Date", "Status", "Proof", ...(canEdit ? ["Delete"] : [])]}
         empty="No expenses or receipts are saved on this project."
         rows={[
-          ...visibleExpenses.map((row) => ({
+          ...(showAll ? visibleExpenses : visibleExpenses.slice(0, firstRows)).map((row) => ({
             key: row.id,
             cells: [
               row.description?.trim() || row.category,
@@ -435,7 +456,7 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
               ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="payment" name={row.title?.trim() || row.code} />] : []),
             ],
           })),
-          ...(receipts.data ?? []).map((row) => ({
+          ...(showAll ? receipts.data ?? [] : (receipts.data ?? []).slice(0, firstRows)).map((row) => ({
             key: row.id,
             cells: [
               "Receipt",
@@ -447,6 +468,11 @@ async function FinancePanel({ projectId, allowed, canEdit }: { projectId: string
             ],
           })),
         ]}
+      />
+      <ShowAll
+        href={`/projects/${projectId}?tab=finance&all=1`}
+        shown={(showAll ? visibleExpenses.length : Math.min(visibleExpenses.length, firstRows)) + paidRows.length + (showAll ? (receipts.data ?? []).length : Math.min((receipts.data ?? []).length, firstRows))}
+        total={visibleExpenses.length + paidRows.length + (receipts.data ?? []).length}
       />
     </article>
   );

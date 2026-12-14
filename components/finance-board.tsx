@@ -83,6 +83,7 @@ export function FinanceBoard({
   projects,
   directories,
   transactions,
+  transactionCounts,
   requests,
   canEdit,
   canDelete = false,
@@ -91,6 +92,7 @@ export function FinanceBoard({
   projects: FinanceProject[];
   directories: { id: string; name: string }[];
   transactions: FinanceTransaction[];
+  transactionCounts?: Record<string, number>;
   requests: FinanceRequest[];
   canEdit: boolean;
   canDelete?: boolean;
@@ -110,11 +112,13 @@ export function FinanceBoard({
   }
   const historyGroups = [...namedProjects.entries()].map(([id, name]) => {
     const rows = transactions.filter((row) => row.projectId === id);
+    const total = transactionCounts?.[id] ?? rows.length;
+    const more = total - rows.length;
     return {
       id,
       name,
-      count: rows.length,
-      note: `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`,
+      count: total,
+      note: `${total} ${total === 1 ? "transaction" : "transactions"}`,
       href: id ? `/projects/${id}?tab=finance` : "/finance/payments?box=paid",
       panel: rows.length === 0 ? (
         <p className="text-sm text-[#8a857c]">No expenses or client receipts on this project yet.</p>
@@ -140,6 +144,13 @@ export function FinanceBoard({
               ) : null}
             </li>
           ))}
+          {more > 0 ? (
+            <li className="px-3 py-3 text-sm">
+              <Link href={id ? `/projects/${id}?tab=finance` : "/finance/payments?box=paid"} className="text-[#6f6b64] underline-offset-4 hover:underline">
+                Latest {rows.length} shown. Open the project for all {total}.
+              </Link>
+            </li>
+          ) : null}
         </ul>
       ),
     };
