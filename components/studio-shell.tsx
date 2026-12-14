@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { markNoticeRead } from "@/app/actions/notices";
 import { BellIcon, CloseIcon, MenuIcon } from "@/components/icons";
+import { MaterialsNav } from "@/components/materials-nav";
 import { PhoneApp } from "@/components/phone-app";
 import { DeviceAlertsBar, DeviceAlertsRow } from "@/components/device-alerts";
 import { Sidebar } from "@/components/sidebar";
@@ -345,6 +346,11 @@ export function StudioShell({
           >
             {open ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
+          {pathname.startsWith("/materials") ? (
+            <div className="pointer-events-auto mr-3">
+              <MaterialsNav />
+            </div>
+          ) : null}
           <div className="pointer-events-auto relative" ref={alertsRef}>
             <button
               type="button"

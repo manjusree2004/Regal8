@@ -64,13 +64,13 @@ export function MaterialsNav() {
   }, [open]);
 
   return (
-    <div ref={root} className="relative z-20">
+    <div ref={root} className="relative z-30">
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#241f1b] px-3 py-2.5 text-left text-white shadow-[0_10px_30px_rgba(36,31,27,0.18)] sm:w-auto sm:min-w-[280px]"
+        className="flex w-auto max-w-[210px] items-center justify-between gap-3 rounded-2xl bg-[#241f1b] px-3 py-2 text-left text-white shadow-[0_10px_30px_rgba(36,31,27,0.18)] sm:max-w-none sm:min-w-[240px]"
       >
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#c6a36a] text-sm font-semibold text-[#1c1c1a]">{current.step}</span>
@@ -82,7 +82,7 @@ export function MaterialsNav() {
         <span className="shrink-0 text-xs text-[#d9c7a6]">{open ? "Close" : "Browse"}</span>
       </button>
       {open ? (
-        <div role="menu" className="absolute left-0 right-0 top-[calc(100%+8px)] grid gap-3 rounded-3xl bg-[#241f1b] p-3 text-[#f6efe4] shadow-[0_18px_50px_rgba(36,31,27,0.28)] sm:right-auto sm:w-[640px] sm:grid-cols-3">
+        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] grid w-[min(640px,calc(100vw-2.5rem))] gap-3 rounded-3xl bg-[#241f1b] p-3 text-[#f6efe4] shadow-[0_18px_50px_rgba(36,31,27,0.28)] sm:grid-cols-3">
           {groups.map((group) => (
             <div key={group.title} className="rounded-2xl bg-[#2d2823] p-3">
               <p className="px-2 text-[10px] tracking-[0.18em] text-[#c6a36a]">{group.title}</p>
