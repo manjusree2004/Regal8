@@ -1,3 +1,5 @@
+import { PriceTrend } from "@/components/materials-charts";
+import { StageHead, StagePanel, StatCard } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { money } from "@/lib/format";
 import { loadMaterialCentre, unitLabel } from "@/lib/materials";
@@ -61,6 +63,15 @@ export default async function BenchmarkPage() {
     const base = matches[0];
     return {
       key: `${group.name}-${group.specification}-${group.unit}`,
+      name: group.specification ? `${group.name} · ${group.specification}` : group.name,
+      increase,
+      lowest,
+      highest,
+      average,
+      points: [...group.prices].sort((a, b) => a.date.localeCompare(b.date) || a.price - b.price).map((item, index) => ({
+        label: item.supplier || item.date || `Rate ${index + 1}`,
+        price: item.price,
+      })),
       cells: [
         group.specification ? `${group.name} · ${group.specification}` : group.name,
         group.unit ? unitLabel(group.unit) : "—",
@@ -78,13 +89,31 @@ export default async function BenchmarkPage() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Price benchmark</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-          Increase is the gap from the lowest observed rate to the highest, for the same material and unit.
-          {baseline.data ? ` The active baseline is ${baseline.data.version}.` : " No price list is active yet, so the range uses recorded purchase rates only."}
-        </p>
-      </div>
+      <StageHead
+        step="07  Price benchmark"
+        title="Price benchmark"
+        note={baseline.data ? `Increase is the gap from the lowest observed rate to the highest, for the same material and unit. The active baseline is ${baseline.data.version}.` : "Increase is the gap from the lowest observed rate to the highest. One rate is not a comparison."}
+      />
+      {rows[0] ? (
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <StagePanel title={rows.slice().sort((a, b) => (b.increase ?? -1) - (a.increase ?? -1))[0]?.name ?? "Comparison"}>
+            <PriceTrend points={rows.slice().sort((a, b) => (b.increase ?? -1) - (a.increase ?? -1))[0]?.points ?? []} />
+          </StagePanel>
+          <div className="grid grid-cols-2 gap-3">
+            {(() => {
+              const focus = rows.slice().sort((a, b) => (b.increase ?? -1) - (a.increase ?? -1))[0];
+              return (
+                <>
+                  <StatCard label="Lowest price" value={focus?.lowest != null ? money(focus.lowest) : "—"} />
+                  <StatCard label="Highest price" value={focus?.highest != null ? money(focus.highest) : "—"} />
+                  <StatCard label="Average" value={focus?.average != null ? money(focus.average) : "—"} />
+                  <StatCard label="Increase" value={focus?.increase != null ? `${focus.increase.toFixed(2)}%` : "Insufficient"} hint="(highest − lowest) ÷ lowest" />
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      ) : null}
       <DataTable
         columns={["Item", "Unit", "Baseline", "Lowest price", "Highest price", "Average", "Latest", "Supplier", "Increase", "Against baseline"]}
         empty="No comparable prices have been recorded."

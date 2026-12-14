@@ -1,5 +1,6 @@
 import Link from "@/components/intent-link";
 import { AdminDelete } from "@/components/admin-delete";
+import { GoldButton, StageHead, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { loadMaterialCentre } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
@@ -23,27 +24,25 @@ export default async function SuppliersPage() {
 
   return (
     <section>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Suppliers</h1>
-          <p className="mt-2 text-sm text-[#6f6b64]">People and companies the studio buys materials from.</p>
-        </div>
-        {data.access.admin ? (
-          <Link href="/materials/suppliers/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Add supplier</Link>
-        ) : null}
-      </div>
+      <StageHead
+        step="03  Suppliers"
+        title="Suppliers"
+        note="Companies the studio buys from. A later price does not erase the rates already recorded."
+        action={data.access.admin ? <GoldButton href="/materials/suppliers/new">Add supplier</GoldButton> : null}
+      />
       {error ? <p className="mt-4 text-sm text-[#8a4032]">{error.message}</p> : null}
       <div className="mt-5">
         <DataTable
-          columns={["Supplier", "Contact", "Phone", "Categories", ...(data.access.admin ? ["Delete"] : [])]}
+          columns={["Supplier", "Category", "Contact", "Phone", "Status", ...(data.access.admin ? ["Delete"] : [])]}
           empty="No suppliers have been saved."
           rows={(rows ?? []).map((supplier) => ({
             key: supplier.id,
             cells: [
               <Link key="name" href={`/materials/suppliers/${supplier.id}`} className="underline-offset-4 hover:underline">{supplier.name}</Link>,
-              ("contact_person" in supplier ? supplier.contact_person : null) || "—",
-              supplier.phone || "—",
               ("categories" in supplier ? supplier.categories : null) || "—",
+              ("contact_person" in supplier ? supplier.contact_person : null) || supplier.email || "—",
+              supplier.phone || "—",
+              <StatusPill key="status" tone="good">Active</StatusPill>,
               ...(data.access.admin ? [<AdminDelete key="delete" id={supplier.id} kind="supplier" name={supplier.name} />] : []),
             ],
           }))}

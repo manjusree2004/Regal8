@@ -1,3 +1,4 @@
+import { StageHead, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
@@ -32,10 +33,7 @@ export default async function InventoryPage({
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Inventory</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Available stock is opening plus received, minus issued, plus adjustments. The available column is the store balance.</p>
-      </div>
+      <StageHead step="05  Inventory" title="Inventory" note="Available stock is opening plus received, minus issued, plus adjustments. The available column is the store balance." />
       <form className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-3 lg:items-end">
         <label className="text-sm text-[#6f6b64]">
           Category
@@ -73,7 +71,7 @@ export default async function InventoryPage({
               qty(move.issued),
               qty(move.adjustments),
               qty(item.available_qty),
-              isLowStock(item) ? "Low" : item.available_qty > 0 ? "In stock" : "Out",
+              isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : item.available_qty > 0 ? <StatusPill tone="good">In stock</StatusPill> : <StatusPill tone="bad">Out</StatusPill>,
             ],
           };
         })}

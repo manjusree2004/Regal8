@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { increasePercent, templateLines, templateNote, templateSuppliers } from "@/lib/price-template-data";
+import { historyPoints, increasePercent, materialCards, templateLines, templateNote, templateSuppliers } from "@/lib/price-template-data";
 import { materialUnits } from "@/lib/material-options";
 
 const unitValues = new Set<string>(materialUnits.map((unit) => unit.value));
@@ -127,6 +127,7 @@ export async function parseWorkbook(bytes: Buffer) {
   await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
   const rows: PriceRow[] = [];
   workbook.eachSheet((sheet) => {
+    if (/^(benchmark|notes|invoice lines)$/i.test(sheet.name)) return;
     const header = sheet.getRow(1);
     const columns = new Map<number, keyof PriceRow | "skip">();
     header.eachCell((cell, index) => {
@@ -200,15 +201,21 @@ export async function parseWorkbook(bytes: Buffer) {
   return rows;
 }
 
+function styleHeader(sheet: ExcelJS.Worksheet) {
+  const header = sheet.getRow(1);
+  header.font = { bold: true, color: { argb: "FF1C1C1A" } };
+  header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3E6D4" } };
+  header.alignment = { vertical: "middle", wrapText: true };
+  header.height = 22;
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sheet.columnCount } };
+}
+
 export async function buildTemplateWorkbook() {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "REGAL 8";
-  const cover = workbook.addWorksheet("Read me");
-  cover.addRow([templateNote]);
-  cover.addRow(["Uploading this file records prices only. It does not add stock and it does not replace older prices."]);
-  cover.addRow(["White tile glue 20 kg and grey tile glue 25 kg stay separate because the specification is different."]);
-  cover.addRow(["Gypsum powder at 17 and 18 is the same material with two observed rates."]);
-  cover.getColumn(1).width = 110;
+  const cards = materialCards();
+  const history = historyPoints();
 
   const list = workbook.addWorksheet("Price list");
   list.addRow([
@@ -216,67 +223,107 @@ export async function buildTemplateWorkbook() {
     "Supplier", "Base Price", "Minimum Price", "Maximum Price", "Currency",
     "Last Updated", "Source Reference", "Verification Status",
   ]);
-  for (const line of templateLines) {
-    const single = line.rate !== null && line.lowest === null;
+  for (const line of cards) {
+    const spread = line.lowest !== null && line.highest !== null && line.highest > line.lowest;
     list.addRow([
       "",
       line.name,
-      "",
-      "",
+      line.category,
+      line.brand,
       line.specification,
       line.unit,
       line.supplier,
-      single ? line.rate : "",
-      line.lowest ?? "",
-      line.highest ?? "",
+      line.rate ?? "",
+      spread ? line.lowest : "",
+      spread ? line.highest : "",
       "AED",
       "2026-12-10",
       line.source,
-      line.lowest !== null && line.rate === null
-        ? "Observed range. Supplier was not named in the extract."
-        : "Preliminary. Not a complete audit.",
+      spread ? "Two or more rates. Compare on the Benchmark sheet." : "One invoice rate. A second rate is needed before an increase can be calculated.",
     ]);
   }
-  list.columns.forEach((column) => { column.width = 22; });
+  list.columns.forEach((column, index) => { column.width = index === 6 ? 46 : 20; });
+  [8, 9, 10].forEach((column) => { list.getColumn(column).numFmt = "0.00"; });
+  styleHeader(list);
+
+  const points = workbook.addWorksheet("Price history");
+  points.addRow(["Item", "Specification / Size", "Category", "Unit", "Supplier", "Rate", "Qty", "Currency", "Last Updated", "Source Reference", "Verification Status"]);
+  for (const point of history) {
+    points.addRow([
+      point.name,
+      point.specification,
+      point.category,
+      point.unit,
+      point.supplier,
+      point.observed,
+      point.quantity ?? "",
+      "AED",
+      "2026-12-10",
+      point.source,
+      point.kind,
+    ]);
+  }
+  points.columns.forEach((column, index) => { column.width = index === 4 ? 46 : 22; });
+  points.getColumn(6).numFmt = "0.00";
+  styleHeader(points);
+
+  const bench = workbook.addWorksheet("Benchmark");
+  bench.addRow(["Item", "Specification / Size", "Category", "Rates found", "Lowest price", "Highest price", "Average", "Increase", "Next quote"]);
+  cards.forEach((line, index) => {
+    const row = index + 2;
+    const rates = history.filter((point) => point.name === line.name && point.specification === line.specification).map((point) => point.observed);
+    const lowest = rates.length ? Math.min(...rates) : null;
+    const highest = rates.length ? Math.max(...rates) : null;
+    const average = rates.length ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null;
+    const increase = lowest !== null && highest !== null ? increasePercent(lowest, highest) : null;
+    const enough = rates.length >= 2 && increase !== null && increase > 0;
+    bench.addRow([
+      line.name,
+      line.specification,
+      line.category,
+      { formula: `COUNTIFS('Price history'!A:A,A${row},'Price history'!B:B,B${row})`, result: rates.length },
+      { formula: `IF(D${row}<1,"",MINIFS('Price history'!F:F,'Price history'!A:A,A${row},'Price history'!B:B,B${row}))`, result: lowest ?? "" },
+      { formula: `IF(D${row}<1,"",MAXIFS('Price history'!F:F,'Price history'!A:A,A${row},'Price history'!B:B,B${row}))`, result: highest ?? "" },
+      { formula: `IF(D${row}<1,"",AVERAGEIFS('Price history'!F:F,'Price history'!A:A,A${row},'Price history'!B:B,B${row}))`, result: average ?? "" },
+      { formula: `IF(OR(D${row}<2,E${row}="",E${row}<=0),"",(F${row}-E${row})/E${row})`, result: enough ? increase / 100 : "" },
+      { formula: `IF(D${row}<2,"Insufficient price history","Flag a quote above "&TEXT(F${row},"0.00"))`, result: enough && highest !== null ? `Flag a quote above ${highest.toFixed(2)}` : "Insufficient price history" },
+    ]);
+  });
+  bench.getColumn(5).numFmt = "0.00";
+  bench.getColumn(6).numFmt = "0.00";
+  bench.getColumn(7).numFmt = "0.00";
+  bench.getColumn(8).numFmt = "0.00%";
+  bench.columns.forEach((column, index) => { column.width = index === 8 ? 36 : 24; });
+  styleHeader(bench);
 
   const invoices = workbook.addWorksheet("Invoice lines");
-  invoices.addRow(["Item", "Specification / Size", "Supplier", "Qty", "Unit", "Rate", "Net", "Currency", "Source Reference", "Verification Status"]);
+  invoices.addRow(["Item", "Category", "Specification / Size", "Supplier", "Qty", "Unit", "Rate", "Net", "Currency", "Source Reference", "Verification Status"]);
   for (const line of templateLines) {
     if (line.quantity === null || line.rate === null) continue;
     invoices.addRow([
-      line.name, line.specification, line.supplier, line.quantity, line.unit, line.rate, line.net, "AED", line.source,
+      line.name, line.category, line.specification, line.supplier, line.quantity, line.unit, line.rate, line.net, "AED", line.source,
       "Selected invoice line, excluding VAT.",
     ]);
   }
-  invoices.columns.forEach((column) => { column.width = 24; });
-
-  const spread = workbook.addWorksheet("Price variation");
-  spread.addRow(["Item", "Specification / Size", "Lowest price", "Highest price", "Increase", "Source Reference", "Verification Status"]);
-  const ranges = new Map<string, (typeof templateLines)[number]>();
-  for (const line of templateLines) {
-    if (line.lowest === null || line.highest === null) continue;
-    ranges.set(`${line.name}|${line.specification}`, line);
-  }
-  for (const line of ranges.values()) {
-    const increase = increasePercent(line.lowest!, line.highest!);
-    spread.addRow([
-      line.name,
-      line.specification,
-      line.lowest,
-      line.highest,
-      increase === null ? "" : `${increase.toFixed(2)}%`,
-      line.source,
-      "Observed historical rates. Verify brand, specification, quantity and date before treating this as a benchmark.",
-    ]);
-  }
-  spread.columns.forEach((column) => { column.width = 28; });
+  invoices.getColumn(7).numFmt = "0.00";
+  invoices.getColumn(8).numFmt = "#,##0.00";
+  invoices.columns.forEach((column, index) => { column.width = index === 3 ? 46 : 20; });
+  styleHeader(invoices);
 
   const suppliers = workbook.addWorksheet("Suppliers");
   suppliers.addRow(["Supplier", "Category", "Source Reference"]);
   for (const supplier of templateSuppliers) {
     suppliers.addRow([supplier.name, supplier.categories, supplier.notes]);
   }
-  suppliers.columns.forEach((column) => { column.width = 42; });
+  suppliers.columns.forEach((column) => { column.width = 46; });
+  styleHeader(suppliers);
+
+  const notes = workbook.addWorksheet("Notes");
+  notes.addRow([templateNote]);
+  notes.addRow(["White tile glue 20 kg and grey tile glue 25 kg stay on separate rows because the pack size is different."]);
+  notes.addRow(["Gypsum powder at 17 and 18 is one material. Both rates are on Price history, so Benchmark calculates 5.88%."]);
+  notes.addRow(["Uploading this workbook records prices. It does not add the old invoices into stock."]);
+  notes.getColumn(1).width = 120;
 
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);

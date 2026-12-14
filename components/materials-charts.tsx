@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+const colors = ["#2f7d57", "#c4a574", "#8a4032", "#9a9286"];
+
+function useMotion() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    setOn(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  return on;
+}
+
+export function StockDonut({ slices }: { slices: { name: string; value: number }[] }) {
+  const motion = useMotion();
+  const drawn = slices.filter((slice) => slice.value > 0);
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  return (
+    <div className="grid items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="relative mx-auto h-44 w-44">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={drawn.length ? drawn : [{ name: "None", value: 1 }]} dataKey="value" nameKey="name" innerRadius={52} outerRadius={72} stroke="none" paddingAngle={drawn.length > 1 ? 3 : 0} isAnimationActive={motion}>
+              {(drawn.length ? drawn : [{ name: "None", value: 1 }]).map((slice, index) => (
+                <Cell key={slice.name} fill={drawn.length ? colors[index % colors.length] : "#f3efe8"} />
+              ))}
+            </Pie>
+            <Tooltip />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="text-center">
+            <p className="text-2xl font-semibold tracking-[-0.03em]">{total}</p>
+            <p className="text-[11px] text-[#8a857c]">materials</p>
+          </div>
+        </div>
+      </div>
+      <ul className="space-y-2 text-sm">
+        {slices.map((slice, index) => (
+          <li key={slice.name} className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: colors[index % colors.length] }} />
+              {slice.name}
+            </span>
+            <span className="font-medium">{slice.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function PriceTrend({ points }: { points: { label: string; price: number }[] }) {
+  const motion = useMotion();
+  if (points.length < 2) {
+    return <p className="text-sm text-[#6f6b64]">Insufficient price history. A comparison needs two different rates for the same material.</p>;
+  }
+  return (
+    <div className="h-52 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6f6b64" }} axisLine={false} tickLine={false} />
+          <YAxis width={48} tick={{ fontSize: 11, fill: "#6f6b64" }} axisLine={false} tickLine={false} />
+          <Tooltip />
+          <Line type="monotone" dataKey="price" name="Rate" stroke="#1c1c1a" strokeWidth={2} dot={{ r: 4, fill: "#c4a574" }} isAnimationActive={motion} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

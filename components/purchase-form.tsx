@@ -19,6 +19,15 @@ export function PurchaseForm({
   const [lines, setLines] = useState([0]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [totals, setTotals] = useState({ subtotal: 0, tax: 0 });
+
+  function recount(form: HTMLFormElement) {
+    const quantities = [...form.querySelectorAll<HTMLInputElement>("input[name='lineQty']")].map((input) => Number(input.value) || 0);
+    const prices = [...form.querySelectorAll<HTMLInputElement>("input[name='linePrice']")].map((input) => Number(input.value) || 0);
+    const tax = Number((form.elements.namedItem("tax") as HTMLInputElement | null)?.value || 0);
+    const subtotal = quantities.reduce((sum, quantity, index) => sum + quantity * (prices[index] ?? 0), 0);
+    setTotals({ subtotal, tax: Number.isFinite(tax) ? tax : 0 });
+  }
 
   return (
     <form
@@ -30,6 +39,7 @@ export function PurchaseForm({
         if (result?.error) setError(result.error);
       }}
       className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-4"
+      onChange={(event) => recount(event.currentTarget)}
     >
       <div>
         <h2 className="text-lg font-semibold">New purchase</h2>
@@ -114,10 +124,15 @@ export function PurchaseForm({
         <button type="button" onClick={() => setLines((current) => [...current, current.length])} className="h-10 rounded-full border border-[#e6e1d8] px-4 text-sm">
           Add line
         </button>
-        <button disabled={pending} className="h-10 rounded-full bg-[#c4a574] px-4 text-sm text-[#1c1c1a]">
+        <button disabled={pending} className="h-10 rounded-full bg-[#c4a574] px-4 text-sm font-medium text-[#1c1c1a]">
           {pending ? "Saving" : "Save purchase"}
         </button>
       </div>
+      <dl className="grid gap-2 rounded-2xl bg-[#fbf9f6] p-4 text-sm sm:grid-cols-3">
+        <div><dt className="text-[#8a857c]">Subtotal</dt><dd className="text-lg font-semibold">{totals.subtotal.toFixed(2)}</dd></div>
+        <div><dt className="text-[#8a857c]">Tax</dt><dd className="text-lg font-semibold">{totals.tax.toFixed(2)}</dd></div>
+        <div><dt className="text-[#8a857c]">Total (AED)</dt><dd className="text-lg font-semibold">{(totals.subtotal + totals.tax).toFixed(2)}</dd></div>
+      </dl>
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
     </form>
   );

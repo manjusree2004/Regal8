@@ -1,5 +1,6 @@
 import Link from "@/components/intent-link";
 import { activateBaseline, approveBaseline, uploadPriceList } from "@/app/actions/procurement";
+import { GoldButton, StageHead, StagePanel } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { money, qty } from "@/lib/format";
 import { loadMaterialCentre } from "@/lib/materials";
@@ -27,24 +28,26 @@ export default async function PriceListPage({
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Price list</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">{templateNote} Importing a workbook stores the rows here. It does not add those invoices into stock.</p>
-        </div>
-        <Link href="/api/materials/template" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Download current workbook</Link>
-      </div>
+      <StageHead
+        step="08  Price list"
+        title="Price list"
+        note={`${templateNote} Importing stores the rows for review. It does not add those old invoices into stock.`}
+        action={<GoldButton href="/api/materials/template">Download workbook</GoldButton>}
+      />
       {query.notice === "active" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">That price list is now the active baseline. Older lists stay available.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
       {missing ? <p className="text-sm text-[#6f6b64]">The price list is not on the database yet. The workbook can still be downloaded.</p> : null}
       {data.access.admin && !missing ? (
-        <form action={uploadPriceList} className="flex flex-wrap items-end gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-4">
-          <label className="text-sm text-[#6f6b64]">
-            Excel workbook (.xlsx)
-            <input name="file" type="file" accept=".xlsx" required className="mt-1 block text-sm" />
-          </label>
-          <button className="h-11 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Upload for review</button>
-        </form>
+        <StagePanel title="Upload the workbook">
+          <form action={uploadPriceList} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-[#c4a574] bg-[#fbf9f6] px-4 py-6">
+            <label className="text-sm text-[#6f6b64]">
+              <span className="block font-medium text-[#1c1c1a]">Choose the REGAL 8 workbook</span>
+              <span className="mt-1 block">Price list, price history, and suppliers. .xlsx only.</span>
+              <input name="file" type="file" accept=".xlsx" required className="mt-3 block text-sm" />
+            </label>
+            <button className="h-11 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Upload for review</button>
+          </form>
+        </StagePanel>
       ) : null}
       {preview.data && preview.data.length > 0 ? (
         <div className="space-y-3">

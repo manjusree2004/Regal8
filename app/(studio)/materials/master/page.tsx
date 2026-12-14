@@ -1,4 +1,4 @@
-import Link from "@/components/intent-link";
+import { GoldButton, StageHead, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { money, qty } from "@/lib/format";
@@ -16,15 +16,12 @@ export default async function MaterialMasterPage({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Material master</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Each material keeps one system code. The code is assigned when the material is saved, and it is not typed or changed.</p>
-        </div>
-        {data.access.admin ? (
-          <Link href="/materials/new" className="inline-flex h-11 items-center rounded-full bg-[#c4a574] px-4 text-sm text-[#1c1c1a]">Add material</Link>
-        ) : null}
-      </div>
+      <StageHead
+        step="02  Material master"
+        title="Material master"
+        note="Each material keeps one system code. The code is assigned when the material is saved, and it is not typed or changed."
+        action={data.access.admin ? <GoldButton href="/materials/new">Add material</GoldButton> : null}
+      />
       <form className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto] lg:items-end">
         <label className="text-sm text-[#6f6b64]">
           Category
@@ -58,7 +55,7 @@ export default async function MaterialMasterPage({
             item.specification || "—",
             unitLabel(item.unit),
             qty(item.available_qty),
-            !item.active ? "Inactive" : isLowStock(item) ? "Low" : "Active",
+            !item.active ? <StatusPill tone="muted">Inactive</StatusPill> : isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : <StatusPill tone="good">Active</StatusPill>,
             ...(data.access.money ? [item.unit_cost === null ? "—" : money(item.unit_cost)] : []),
           ],
         }))}

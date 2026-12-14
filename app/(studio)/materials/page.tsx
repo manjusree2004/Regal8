@@ -3,7 +3,9 @@ import { adjustMaterial, issueMaterial, receiveMaterial, recordLoss, returnMater
 import { AdminDelete } from "@/components/admin-delete";
 import { MaterialProjects } from "@/components/material-projects";
 import { MovementForm } from "@/components/movement-form";
-import { ActionMenu, ModuleBar } from "@/components/module-nav";
+import { StockDonut } from "@/components/materials-charts";
+import { GoldButton, StageHead, StagePanel, StatCard, StatusPill } from "@/components/materials-kit";
+import { ActionMenu } from "@/components/module-nav";
 import { DataTable } from "@/components/studio-table";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
 import { increasePercent } from "@/lib/price-template-data";
@@ -40,6 +42,11 @@ export default async function MaterialsPage({
     if (!prices.includes(row.unit_cost)) prices.push(row.unit_cost);
     spreads.set(key, prices);
   }
+  const activeItems = data.catalog.filter((item) => item.active);
+  const outCount = activeItems.filter((item) => item.available_qty <= 0).length;
+  const lowOnly = activeItems.filter((item) => item.available_qty > 0 && item.available_qty <= item.minimum_qty).length;
+  const inCount = activeItems.filter((item) => item.available_qty > item.minimum_qty).length;
+  const inactiveCount = data.catalog.length - activeItems.length;
   const alerts = [...spreads.entries()].flatMap(([key, prices]) => {
     if (prices.length < 2) return [];
     const lowest = Math.min(...prices);
@@ -51,31 +58,12 @@ export default async function MaterialsPage({
 
   return (
     <section className="space-y-4">
-      <ModuleBar title="Materials" note="Add a material once. When it arrives, receive stock into that material. Issue, return, and waste stay under More.">
-        {access.admin ? (
-          <Link href="/materials/new" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
-            Add material
-          </Link>
-        ) : null}
-        {access.record ? (
-          <Link href="/materials?record=receive" className="inline-flex h-11 items-center rounded-full bg-[#2f7d57] px-4 text-sm text-white">
-            Receive stock
-          </Link>
-        ) : null}
-        {access.record ? (
-          <ActionMenu
-            label="More"
-            items={[
-              { href: "/materials?record=issue", label: "Issue to a project" },
-              { href: "/materials?record=return", label: "Return from a project" },
-              { href: "/materials?record=loss", label: "Damage or waste" },
-              ...(access.admin ? [{ href: "/materials?record=adjust", label: "Adjust stock" }] : []),
-              { href: "/materials/suppliers", label: "Suppliers" },
-              { href: "/materials/consumption", label: "Project use" },
-            ]}
-          />
-        ) : null}
-      </ModuleBar>
+      <StageHead
+        step="01  Overview"
+        title="Materials"
+        note="Stock, suppliers, and price movement for the studio. Figures come from saved materials and receipts."
+        action={access.admin ? <GoldButton href="/materials/new">Add material</GoldButton> : null}
+      />
       {record && access.record ? (
         <div id="record-form">
           {record === "receive" ? (
@@ -98,54 +86,68 @@ export default async function MaterialsPage({
       ) : null}
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}
 
-      <MaterialProjects />
-
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label="Total materials" value={String(data.catalog.length)} />
-        {access.money ? <Stat label="Inventory value" value={priced ? money(stockValue) : "No priced stock"} /> : <Stat label="Inventory value" value="Hidden" />}
-        <Stat label="Low stock" value={String(data.lowCount)} href="/materials?stock=low" />
-        <Stat label="Active suppliers" value={access.suppliers ? String(data.suppliers.length) : "Hidden"} href="/materials/suppliers" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total materials" value={String(data.catalog.length)} hint="In the material master" href="/materials/master" />
+        <StatCard label="Inventory value" value={access.money ? (priced ? money(stockValue) : "No prices") : "Hidden"} hint="On-hand quantity times latest rate" />
+        <StatCard label="Low stock" value={String(data.lowCount)} hint="At or under the minimum" href="/materials?stock=low" />
+        <StatCard label="Active suppliers" value={access.suppliers ? String(data.suppliers.length) : "Hidden"} hint="Companies the studio can buy from" href="/materials/suppliers" />
+      </div>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <StagePanel title="Stock status">
+          <StockDonut slices={[
+            { name: "In stock", value: inCount },
+            { name: "Low stock", value: lowOnly },
+            { name: "Out of stock", value: outCount },
+            { name: "Inactive", value: inactiveCount },
+          ]} />
+        </StagePanel>
+        <StagePanel title="Recent purchases" action={<Link href="/materials/purchases" className="text-sm text-[#8a6a32] underline-offset-4 hover:underline">Purchases</Link>}>
+          {recent.length === 0 ? <p className="text-sm text-[#6f6b64]">No receipts yet. A purchase or a stock receipt will show here.</p> : (
+            <ul className="space-y-3 text-sm">
+              {recent.map((row) => (
+                <li key={row.id} className="flex items-start justify-between gap-3 border-b border-[#f3efe8] pb-3 last:border-0 last:pb-0">
+                  <span>
+                    <span className="block font-medium">{row.material_name}</span>
+                    <span className="text-[#8a857c]">{row.supplier_name || "No supplier"} · {row.txn_date}</span>
+                  </span>
+                  <span className="font-medium">{access.money && row.unit_cost !== null ? money(row.unit_cost) : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </StagePanel>
+        <StagePanel title="Price alerts" action={<Link href="/materials/benchmark" className="text-sm text-[#8a6a32] underline-offset-4 hover:underline">Benchmark</Link>}>
+          {!access.money ? <p className="text-sm text-[#6f6b64]">Prices are hidden for this account.</p> : alerts.length === 0 ? <p className="text-sm text-[#6f6b64]">No material has two different rates yet. Upload the price workbook to compare the invoice ranges.</p> : (
+            <ul className="space-y-3 text-sm">
+              {alerts.map((alert) => (
+                <li key={alert.name} className="flex items-center justify-between gap-3">
+                  <span className="font-medium">{alert.name}</span>
+                  <StatusPill tone="bad">{alert.increase.toFixed(2)}%</StatusPill>
+                </li>
+              ))}
+            </ul>
+          )}
+        </StagePanel>
       </div>
       <div className="flex flex-wrap gap-2">
-        {access.admin ? <Link href="/materials/new" className="inline-flex h-10 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Add material</Link> : null}
-        {access.admin ? <Link href="/materials/suppliers/new" className="inline-flex h-10 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Add supplier</Link> : null}
-        {access.record ? <Link href="/materials/purchases" className="inline-flex h-10 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">New purchase</Link> : null}
-        {access.record ? <Link href="/materials?record=issue" className="inline-flex h-10 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Issue material</Link> : null}
-        {access.admin ? <Link href="/materials/prices" className="inline-flex h-10 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Upload price list</Link> : null}
+        {access.admin ? <GoldButton href="/materials/new">Add material</GoldButton> : null}
+        {access.admin ? <Link href="/materials/suppliers/new" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Add supplier</Link> : null}
+        {access.record ? <Link href="/materials/purchases" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">New purchase</Link> : null}
+        {access.record ? <Link href="/materials?record=issue" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Issue material</Link> : null}
+        {access.admin ? <Link href="/materials/prices" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Upload price list</Link> : null}
+        {access.record ? (
+          <ActionMenu
+            label="More"
+            items={[
+              { href: "/materials?record=receive", label: "Receive stock" },
+              { href: "/materials?record=return", label: "Return from a project" },
+              { href: "/materials?record=loss", label: "Damage or waste" },
+              ...(access.admin ? [{ href: "/materials?record=adjust", label: "Adjust stock" }] : []),
+            ]}
+          />
+        ) : null}
       </div>
-      {access.money ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
-            <h2 className="text-sm font-semibold">Recent purchases</h2>
-            {recent.length === 0 ? <p className="mt-2 text-sm text-[#6f6b64]">No receipts yet.</p> : (
-              <ul className="mt-2 space-y-2 text-sm">
-                {recent.map((row) => (
-                  <li key={row.id} className="flex justify-between gap-3">
-                    <span>{row.material_name}</span>
-                    <span className="text-[#6f6b64]">{row.txn_date} · {row.unit_cost === null ? "—" : money(row.unit_cost)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold">Price alerts</h2>
-              <Link href="/materials/benchmark" className="text-sm underline-offset-4 hover:underline">Benchmark</Link>
-            </div>
-            {alerts.length === 0 ? <p className="mt-2 text-sm text-[#6f6b64]">No material has two different purchase rates yet.</p> : (
-              <ul className="mt-2 space-y-2 text-sm">
-                {alerts.map((alert) => (
-                  <li key={alert.name} className="flex justify-between gap-3">
-                    <span>{alert.name}</span>
-                    <span className="text-[#8a4032]">{alert.increase.toFixed(2)}% · {money(alert.lowest)} to {money(alert.highest)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      ) : null}
+      <MaterialProjects />
 
       <form action="/materials" className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto] lg:items-end">
         {record ? <input type="hidden" name="record" value={record} /> : null}
@@ -181,7 +183,7 @@ export default async function MaterialsPage({
             item.category || "—",
             item.storage_location || "—",
             `${qty(item.available_qty)} ${unitLabel(item.unit)}`,
-            isLowStock(item) ? <span className="text-[#8a4032]">Low</span> : <span className="text-[#2f7d57]">In stock</span>,
+            !item.active ? <StatusPill tone="muted">Inactive</StatusPill> : item.available_qty <= 0 ? <StatusPill tone="bad">Out</StatusPill> : isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : <StatusPill tone="good">In stock</StatusPill>,
             ...(access.money ? [item.unit_cost === null ? "—" : money(item.available_qty * item.unit_cost)] : []),
             ...(access.admin ? [<AdminDelete key="delete" id={item.id} kind="material" name={item.name} />] : []),
           ],
@@ -189,17 +191,6 @@ export default async function MaterialsPage({
       />
     </section>
   );
-}
-
-function Stat({ label, value, href }: { label: string; value: string; href?: string }) {
-  const className = "rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3";
-  const body = (
-    <>
-      <span className="block text-xs text-[#8a857c]">{label}</span>
-      <span className="mt-1 block text-lg font-semibold">{value}</span>
-    </>
-  );
-  return href ? <Link href={href} className={className}>{body}</Link> : <div className={className}>{body}</div>;
 }
 
 function Blocked({ title, body }: { title: string; body: string }) {

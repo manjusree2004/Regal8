@@ -1,4 +1,5 @@
 import { saveAllocation } from "@/app/actions/procurement";
+import { StageHead } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { loadMaterialCentre, unitLabel } from "@/lib/materials";
@@ -34,10 +35,7 @@ export default async function AllocationPage({
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Project allocation</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">Allocated is the quantity set aside. Issued is what has left the store for that project. They are kept apart.</p>
-      </div>
+      <StageHead step="06  Project allocation" title="Project allocation" note="Allocated is the quantity set aside. Issued is what left the store. Consumed here is issued and not returned. Remaining is allocated minus that use." />
       {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The allocation was saved.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
       {missing ? <p className="text-sm text-[#6f6b64]">Allocation records are not on the database yet. Issuing stock to a project still works from the overview.</p> : null}
@@ -69,7 +67,7 @@ export default async function AllocationPage({
         </form>
       ) : null}
       <DataTable
-        columns={["Project", "Material", "Unit", "Allocated", "Issued", "Returned", "Remaining"]}
+        columns={["Project", "Material", "Unit", "Allocated", "Issued", "Consumed", "Remaining"]}
         empty={missing ? "Allocation will appear after the database update." : "Nothing has been allocated yet."}
         rows={(allocations.data ?? []).map((row) => {
           const project = row.projects as { name?: string } | { name?: string }[] | null;
@@ -78,7 +76,8 @@ export default async function AllocationPage({
           const materialName = Array.isArray(material) ? material[0]?.name : material?.name;
           const unit = Array.isArray(material) ? material[0]?.unit : material?.unit;
           const flow = moved.get(`${row.project_id}:${row.material_item_id}`) ?? { issued: 0, returned: 0 };
-          const remaining = Number(row.allocated_qty) - flow.issued + flow.returned;
+          const consumed = Math.max(0, flow.issued - flow.returned);
+          const remaining = Number(row.allocated_qty) - consumed;
           return {
             key: row.id,
             cells: [
@@ -87,7 +86,7 @@ export default async function AllocationPage({
               unit ? unitLabel(unit) : "—",
               qty(Number(row.allocated_qty)),
               qty(flow.issued),
-              qty(flow.returned),
+              qty(consumed),
               qty(remaining),
             ],
           };

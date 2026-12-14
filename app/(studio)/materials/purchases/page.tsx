@@ -1,4 +1,5 @@
 import { savePurchase } from "@/app/actions/procurement";
+import { StageHead } from "@/components/materials-kit";
 import { PurchaseForm } from "@/components/purchase-form";
 import { DataTable } from "@/components/studio-table";
 import { loadMaterialCentre } from "@/lib/materials";
@@ -22,10 +23,7 @@ export default async function PurchasesPage({
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Purchases</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">A saved invoice receives stock once. Opening the same invoice again does not add the quantity a second time.</p>
-      </div>
+      <StageHead step="04  Purchases" title="Purchases" note="A saved invoice receives stock once. Saving the same invoice again does not add the quantity a second time. Line total is quantity times unit price. The invoice total adds tax." />
       {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The purchase was saved and the stock was received.</p> : null}
       {data.access.record ? (
         <PurchaseForm
