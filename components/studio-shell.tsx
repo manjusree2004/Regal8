@@ -347,7 +347,7 @@ export function StudioShell({
             {open ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
           {pathname.startsWith("/materials") ? (
-            <div className="pointer-events-auto mr-3">
+            <div className="pointer-events-auto mr-2 min-w-0 max-w-[calc(100%-7.5rem)] sm:max-w-[15rem] lg:max-w-[18rem]">
               <MaterialsNav />
             </div>
           ) : null}

@@ -64,16 +64,16 @@ export function MaterialsNav() {
   }, [open]);
 
   return (
-    <div ref={root} className="relative z-30">
+    <div ref={root} className="relative z-30 min-w-0 max-w-full">
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-auto max-w-[210px] items-center justify-between gap-3 rounded-2xl bg-[#241f1b] px-3 py-2 text-left text-white shadow-[0_10px_30px_rgba(36,31,27,0.18)] sm:max-w-none sm:min-w-[240px]"
+        className="flex w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-2xl bg-[#241f1b] px-2.5 py-2 text-left text-white shadow-[0_10px_30px_rgba(36,31,27,0.18)] sm:px-3"
       >
-        <span className="flex min-w-0 items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#c6a36a] text-sm font-semibold text-[#1c1c1a]">{current.step}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#c6a36a] text-sm font-semibold text-[#1c1c1a]">{current.step}</span>
           <span className="min-w-0">
             <span className="block text-[10px] tracking-[0.2em] text-[#c6a36a]">MATERIALS</span>
             <span className="block truncate text-sm font-medium">{current.label}</span>
@@ -82,7 +82,7 @@ export function MaterialsNav() {
         <span className="shrink-0 text-xs text-[#d9c7a6]">{open ? "Close" : "Browse"}</span>
       </button>
       {open ? (
-        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] grid w-[min(640px,calc(100vw-2.5rem))] gap-3 rounded-3xl bg-[#241f1b] p-3 text-[#f6efe4] shadow-[0_18px_50px_rgba(36,31,27,0.28)] sm:grid-cols-3">
+        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] grid max-h-[min(70vh,28rem)] w-[min(40rem,calc(100vw-5.5rem))] gap-3 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl bg-[#241f1b] p-3 text-[#f6efe4] shadow-[0_18px_50px_rgba(36,31,27,0.28)] lg:w-[min(40rem,calc(100vw-22rem))] min-[840px]:grid-cols-3">
           {groups.map((group) => (
             <div key={group.title} className="rounded-2xl bg-[#2d2823] p-3">
               <p className="px-2 text-[10px] tracking-[0.18em] text-[#c6a36a]">{group.title}</p>
@@ -96,11 +96,11 @@ export function MaterialsNav() {
                         role="menuitem"
                         className={`block rounded-xl px-2 py-2 ${active ? "bg-[#c6a36a] text-[#1c1c1a]" : "hover:bg-[#3a342e]"}`}
                       >
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${active ? "bg-[#241f1b] text-[#f6efe4]" : "bg-[#241f1b] text-[#c6a36a]"}`}>{item.step}</span>
-                          {item.label}
+                        <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${active ? "bg-[#241f1b] text-[#f6efe4]" : "bg-[#241f1b] text-[#c6a36a]"}`}>{item.step}</span>
+                          <span className="min-w-0 break-words">{item.label}</span>
                         </span>
-                        <span className={`mt-0.5 block pl-7 text-xs ${active ? "text-[#3a342e]" : "text-[#b7ab9c]"}`}>{item.hint}</span>
+                        <span className={`mt-0.5 block break-words pl-7 text-xs ${active ? "text-[#3a342e]" : "text-[#b7ab9c]"}`}>{item.hint}</span>
                       </Link>
                     </li>
                   );

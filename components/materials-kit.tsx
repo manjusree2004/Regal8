@@ -23,9 +23,9 @@ export function ModuleScreen({
   return (
     <section className="space-y-4">
       {step > 1 ? (
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-[#ead9bc] text-base font-semibold text-[#1c1c1a]">{step}</span>
-          <h1 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ead9bc] text-base font-semibold text-[#1c1c1a]">{step}</span>
+          <h1 className="min-w-0 break-words text-[22px] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
         </div>
       ) : null}
       <div className="rounded-[28px] border border-white/70 bg-[rgba(255,251,246,0.72)] p-4 shadow-[0_8px_22px_rgba(90,60,20,0.04)] sm:p-6">
@@ -39,7 +39,7 @@ export function ModuleScreen({
         </p>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[22px] font-semibold tracking-[-0.03em]">{heading}</h2>
+            <h2 className="break-words text-[22px] font-semibold tracking-[-0.03em]">{heading}</h2>
             <p className="mt-1 text-sm text-[#6f6b64]">{note}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">{action}{extra}</div>
@@ -52,7 +52,7 @@ export function ModuleScreen({
 
 export function GoldButton({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#c6a36a] px-4 text-sm font-medium text-[#1c1c1a]">
+    <Link href={href} className="inline-flex h-auto min-h-10 max-w-full items-center gap-1 whitespace-normal rounded-full bg-[#c6a36a] px-4 py-2 text-center text-sm font-medium leading-snug text-[#1c1c1a]">
       <span aria-hidden>+</span>
       {children}
     </Link>
@@ -61,7 +61,7 @@ export function GoldButton({ href, children }: { href: string; children: ReactNo
 
 export function OutlineButton({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/50 bg-[rgba(255,255,255,0.2)] px-4 text-sm text-[#1c1c1a]">
+    <Link href={href} className="inline-flex h-auto min-h-11 w-full min-w-0 items-center justify-center gap-2 whitespace-normal rounded-full border border-white/50 bg-[rgba(255,255,255,0.2)] px-3 py-2 text-center text-sm leading-snug text-[#1c1c1a]">
       <span aria-hidden className="text-[#8a857c]">+</span>
       {children}
     </Link>
@@ -77,11 +77,11 @@ export function StatCard({ label, value, tone = "ink", icon }: { label: string; 
       : "bg-[linear-gradient(180deg,rgba(255,250,243,0.94),rgba(246,234,214,0.9))]";
   const badge = tone === "bad" ? "bg-[#f8d5ce] text-[#c4554a]" : tone === "good" ? "bg-[#d7f0e0] text-[#217a45]" : "bg-[#f3e2c4] text-[#8a6232]";
   return (
-    <div className={`flex items-center gap-3 rounded-[20px] border border-white/70 px-4 py-4 shadow-[0_8px_22px_rgba(90,60,20,0.05)] ${wash}`}>
-      {icon ? <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${badge}`}>{icon}</span> : null}
-      <span>
-        <p className="text-xs text-[#8a857c]">{label}</p>
-        <p className={`mt-1 text-[26px] font-semibold leading-none tracking-[-0.03em] ${color}`}>{value}</p>
+    <div className={`flex min-w-0 items-center gap-3 rounded-[20px] border border-white/70 px-3 py-4 shadow-[0_8px_22px_rgba(90,60,20,0.05)] sm:px-4 ${wash}`}>
+      {icon ? <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl sm:h-11 sm:w-11 ${badge}`}>{icon}</span> : null}
+      <span className="min-w-0">
+        <p className="text-xs leading-4 text-[#8a857c]">{label}</p>
+        <p className={`mt-1 break-words text-[22px] font-semibold leading-none tracking-[-0.03em] sm:text-[26px] ${color}`}>{value}</p>
       </span>
     </div>
   );
