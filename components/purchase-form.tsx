@@ -88,8 +88,8 @@ export function PurchaseForm({
 
       <div>
         <h3 className="text-sm font-semibold">Purchase Items</h3>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="mt-3 w-full max-w-full overflow-x-auto overscroll-x-contain">
+          <table className="w-full min-w-[36rem] text-left text-sm">
             <thead>
               <tr className="text-xs text-[#8a857c]">
                 <th className="pb-2 font-medium">Material</th>

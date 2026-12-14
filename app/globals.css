@@ -227,6 +227,8 @@ header[class*="bg-white"]:not(.studio-bar) {
 main input,
 main select:not(.status-select),
 main textarea {
+  min-width: 0;
+  max-width: 100%;
   background-color: #fff;
   box-shadow: none;
   -webkit-backdrop-filter: none;
@@ -359,6 +361,7 @@ main a[class*="rounded-[22px]"]:hover {
 }
 
 main h1:not(.brand-title) {
+  overflow-wrap: anywhere;
   background-image: linear-gradient(#c4a574, #c4a574);
   background-repeat: no-repeat;
   background-size: 2.25rem 2px;

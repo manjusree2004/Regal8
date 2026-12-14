@@ -83,10 +83,10 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
           No permissions have been defined. <Link href="/settings/access/permissions" className="underline-offset-4 hover:underline">Add them in Permission structure</Link>.
         </p>
       ) : (
-        <form action={saveRoleGrants} className="mt-4 overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
+        <form action={saveRoleGrants} className="mt-4 min-w-0 max-w-full rounded-2xl border border-[#e6e1d8] bg-white">
           <input type="hidden" name="role" value={requested} />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
+          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#e6e1d8] bg-[#fbf9f6] text-left text-xs text-[#8a857c]">
                   <th className="px-4 py-3 font-medium">Grant</th>

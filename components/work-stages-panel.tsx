@@ -61,7 +61,7 @@ export async function WorkStagesPanel({
           const percent = own.length === 0 ? (stage.status === "completed" ? 100 : 0) : Math.round(own.reduce((sum, row) => sum + row.completion_percent, 0) / own.length);
           const done = own.filter((row) => row.status === "completed").length;
           return (
-            <Link key={stage.id} href={`/tasks/stages/${stage.id}`} className="flex items-center gap-3 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
+            <Link key={stage.id} href={`/tasks/stages/${stage.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#f0ece6] px-4 py-3 last:border-b-0 hover:bg-[#fbf9f6]">
               <span className="w-8 text-xs text-[#8a857c]">{String(index + 1).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{stage.title}</span>

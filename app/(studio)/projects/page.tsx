@@ -199,7 +199,7 @@ export default async function ProjectsPage({
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search projects"
-          className="h-10 min-w-52 flex-1 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm"
+          className="h-10 w-full min-w-0 flex-1 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:w-auto"
         />
       </form>
 

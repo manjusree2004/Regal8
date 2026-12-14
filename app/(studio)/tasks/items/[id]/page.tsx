@@ -36,9 +36,9 @@ export default async function DailyItemPage({ params, searchParams }: { params: 
         {activity.data ? <Link href={`/tasks/activities/${activity.data.id}`} className="hover:underline"> / {activity.data.title}</Link> : null}
         <span> / {item.data.title}</span>
       </p>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{item.data.title}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[32px]">{item.data.title}</h1>
           <p className="mt-1 text-sm text-[#6f6b64]">{item.data.progress_percent}% complete · {assignee.data?.full_name?.trim() || "Unassigned"} · {measure}</p>
         </div>
         <span className="flex flex-wrap items-center gap-2">

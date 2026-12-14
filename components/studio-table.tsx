@@ -34,8 +34,8 @@ export function DataTable({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="overflow-x-auto rounded-[22px] border border-[#e6e1d8] bg-white">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-[22px] border border-[#e6e1d8] bg-white">
+        <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-[#e6e1d8] bg-[#fbf9f6] text-left text-xs tracking-[0.08em] text-[#8a857c]">
               {columns.map((column) => (
@@ -53,8 +53,8 @@ export function DataTable({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-[22px] border border-[#e6e1d8] bg-white">
-      <table className="w-full min-w-[640px] border-collapse text-sm">
+    <div className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-[22px] border border-[#e6e1d8] bg-white">
+      <table className="w-full min-w-[36rem] border-collapse text-sm">
         <thead>
           <tr className="border-b border-[#e6e1d8] bg-[#fbf9f6] text-left text-xs tracking-[0.08em] text-[#8a857c]">
             {columns.map((column) => (

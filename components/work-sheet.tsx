@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import Link from "@/components/intent-link";
 import { StatusPill } from "@/components/status-mark";
 
@@ -39,9 +39,9 @@ export function WorkSheet({
 }) {
   const width = Math.max(0, Math.min(100, percent));
   return (
-    <section className="overflow-hidden rounded-[28px] border border-[#e6e1d8] bg-[#fbfaf7]">
-      <div className="px-5 pt-5 sm:px-6">
-        <p className="text-xs text-[#8a857c]">
+    <section className="min-w-0 max-w-full rounded-[28px] border border-[#e6e1d8] bg-[#fbfaf7]">
+      <div className="px-4 pt-5 sm:px-6">
+        <p className="break-words text-xs leading-5 text-[#8a857c]">
           {crumbs.map((crumb, index) => (
             <span key={`${crumb.label}-${index}`}>
               {index > 0 ? <span> / </span> : null}
@@ -49,15 +49,15 @@ export function WorkSheet({
             </span>
           ))}
         </p>
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-6">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{title}</h1>
+        <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <div className="min-w-0">
+            <h1 className="break-words text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[32px]">{title}</h1>
             <p className="mt-3 text-sm font-medium">{width}% Complete</p>
-            <div className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-[#ece7df]">
+            <div className="mt-2 h-2 w-full max-w-md overflow-hidden rounded-full bg-[#ece7df]">
               <div className="h-full rounded-full bg-[#c4a574]" style={{ width: `${width}%` }} />
             </div>
           </div>
-          <dl className="grid gap-2 text-sm sm:text-right">
+          <dl className="grid gap-1.5 text-sm sm:text-right">
             {facts.map((fact) => (
               <div key={fact.label}>
                 <dt className="inline text-[#8a857c]">{fact.label}: </dt>
@@ -66,7 +66,7 @@ export function WorkSheet({
             ))}
           </dl>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {tabs.map((tab) => (
               <Link
@@ -79,12 +79,12 @@ export function WorkSheet({
               </Link>
             ))}
           </div>
-          {action}
+          {action ? <div className="self-start">{action}</div> : null}
         </div>
         {notice ? <p className="mt-3 text-sm text-[#2f7d57]">{notice}</p> : null}
         {error ? <p className="mt-3 text-sm text-[#8a4032]">{error}</p> : null}
       </div>
-      <div className="p-4 sm:p-5">{children}</div>
+      <div className="min-w-0 p-3 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -112,17 +112,49 @@ export function MiniMeter({ percent }: { percent: number }) {
 }
 
 export function SheetTable({ columns, children }: { columns: string[]; children: ReactNode }) {
+  const rows = Children.toArray(children);
   return (
-    <div className="overflow-x-auto rounded-2xl border border-[#e6e1d8] bg-white">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead>
-          <tr className="border-b border-[#f0ece6] text-xs text-[#8a857c]">
-            {columns.map((column) => <th key={column} className="px-4 py-3 font-medium">{column}</th>)}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+    <>
+      <div className="space-y-2 md:hidden">
+        {rows.map((row, rowIndex) => {
+          if (!isValidElement<{ children?: ReactNode }>(row)) return <div key={rowIndex}>{row}</div>;
+          const cells = Children.toArray(row.props.children).filter((cell) => isValidElement<{ children?: ReactNode; colSpan?: number }>(cell));
+          if (cells.length <= 1) {
+            const only = cells[0];
+            return (
+              <div key={rowIndex} className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-6 text-sm text-[#6f6b64]">
+                {isValidElement<{ children?: ReactNode }>(only) ? only.props.children : null}
+              </div>
+            );
+          }
+          return (
+            <div key={rowIndex} className="relative rounded-2xl border border-[#e6e1d8] bg-white px-4 py-2">
+              {cells.map((cell, index) => {
+                if (!isValidElement<{ children?: ReactNode }>(cell)) return null;
+                const label = columns[index] ?? "";
+                if (!label) return null;
+                return (
+                  <div key={`${rowIndex}-${index}`} className="flex items-center justify-between gap-3 border-b border-[#f0ece6] py-2.5 last:border-b-0">
+                    {label ? <span className="shrink-0 text-xs text-[#8a857c]">{label}</span> : <span />}
+                    <div className="min-w-0 text-right text-sm">{cell.props.children}</div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <div className="hidden w-full max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-[#e6e1d8] bg-white md:block">
+        <table className="w-full min-w-[36rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-[#f0ece6] text-xs text-[#8a857c]">
+              {columns.map((column) => <th key={column} className="px-4 py-3 font-medium">{column}</th>)}
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

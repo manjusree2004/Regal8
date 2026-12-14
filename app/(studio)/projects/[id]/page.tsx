@@ -106,13 +106,13 @@ export default async function ProjectDetailPage({
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <Link href="/projects" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All projects</Link>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <p className="text-xs tracking-[0.16em] text-[#8a857c]">{data.code}</p>
+            <p className="break-words text-xs tracking-[0.16em] text-[#8a857c]">{data.code}</p>
             <StatusPill status={data.status} />
           </div>
-          <h1 className="mt-1 text-[32px] font-semibold tracking-[-0.03em]">{data.name}</h1>
+          <h1 className="mt-1 break-words text-[28px] font-semibold leading-tight tracking-[-0.03em] sm:text-[32px]">{data.name}</h1>
           <p className="mt-2 text-sm text-[#6f6b64]">
             {clientName(data.clients as { name?: string } | { name?: string }[] | null)}
             {data.location ? ` · ${data.location}` : ""}
