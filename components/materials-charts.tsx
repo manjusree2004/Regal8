@@ -6,7 +6,7 @@ import { Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAx
 const colorFor: Record<string, string> = {
   "In Stock": "#3c9d63",
   "Low Stock": "#e0b15a",
-  "Out of Stock": "#8b5a3c",
+  "Out of Stock": "#a87432",
   Inactive: "#c5bfb6",
 };
 
@@ -23,11 +23,11 @@ export function StockDonut({ slices }: { slices: { name: string; value: number }
   const drawn = slices.filter((slice) => slice.value > 0);
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   return (
-    <div className="grid items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-      <div className="relative mx-auto h-44 w-44">
+    <div className="grid items-center gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <div className="relative mx-auto h-48 w-48">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie data={drawn.length ? drawn : [{ name: "None", value: 1 }]} dataKey="value" nameKey="name" innerRadius={52} outerRadius={72} stroke="none" paddingAngle={drawn.length > 1 ? 3 : 0} isAnimationActive={motion}>
+            <Pie data={drawn.length ? drawn : [{ name: "None", value: 1 }]} dataKey="value" nameKey="name" innerRadius={58} outerRadius={84} stroke="none" paddingAngle={drawn.length > 1 ? 2 : 0} isAnimationActive={motion}>
               {(drawn.length ? drawn : [{ name: "None", value: 1 }]).map((slice) => (
                 <Cell key={slice.name} fill={drawn.length ? colorFor[slice.name] ?? "#c5bfb6" : "#f3efe8"} />
               ))}
@@ -37,7 +37,7 @@ export function StockDonut({ slices }: { slices: { name: string; value: number }
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="text-center">
-            <p className="text-2xl font-semibold tracking-[-0.03em]">{total}</p>
+            <p className="text-[32px] font-semibold leading-none tracking-[-0.04em]">{total}</p>
             <p className="text-[11px] text-[#8a857c]">Materials</p>
           </div>
         </div>

@@ -28,7 +28,7 @@ export function ModuleScreen({
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
         </div>
       ) : null}
-      <div className="rounded-[28px] border border-white/40 bg-[rgba(255,255,255,0.22)] p-4 sm:p-6">
+      <div className="rounded-[28px] border border-white/70 bg-[rgba(255,251,246,0.72)] p-4 shadow-[0_8px_22px_rgba(90,60,20,0.04)] sm:p-6">
         <p className="text-xs text-[#8a857c]">
           {crumb.map((item, index) => (
             <span key={item.label}>
@@ -68,21 +68,33 @@ export function OutlineButton({ href, children }: { href: string; children: Reac
   );
 }
 
-export function StatCard({ label, value, tone = "ink" }: { label: string; value: string; tone?: "ink" | "bad" | "good" }) {
-  const color = tone === "bad" ? "text-[#c4554a]" : tone === "good" ? "text-[#2f7d57]" : "text-[#1c1c1a]";
+export function StatCard({ label, value, tone = "ink", icon }: { label: string; value: string; tone?: "ink" | "bad" | "good"; icon?: ReactNode }) {
+  const color = tone === "bad" ? "text-[#d15a4a]" : tone === "good" ? "text-[#2f7d57]" : "text-[#1c1c1a]";
+  const wash = tone === "bad"
+    ? "bg-[linear-gradient(180deg,rgba(255,247,245,0.94),rgba(253,228,224,0.9))]"
+    : tone === "good"
+      ? "bg-[linear-gradient(180deg,rgba(245,251,247,0.94),rgba(225,244,232,0.9))]"
+      : "bg-[linear-gradient(180deg,rgba(255,250,243,0.94),rgba(246,234,214,0.9))]";
+  const badge = tone === "bad" ? "bg-[#f8d5ce] text-[#c4554a]" : tone === "good" ? "bg-[#d7f0e0] text-[#217a45]" : "bg-[#f3e2c4] text-[#8a6232]";
   return (
-    <div className="rounded-2xl border border-white/40 bg-[rgba(255,255,255,0.2)] px-4 py-4">
-      <p className="text-xs text-[#8a857c]">{label}</p>
-      <p className={`mt-2 text-[26px] font-semibold leading-none tracking-[-0.03em] ${color}`}>{value}</p>
+    <div className={`flex items-center gap-3 rounded-[20px] border border-white/70 px-4 py-4 shadow-[0_8px_22px_rgba(90,60,20,0.05)] ${wash}`}>
+      {icon ? <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${badge}`}>{icon}</span> : null}
+      <span>
+        <p className="text-xs text-[#8a857c]">{label}</p>
+        <p className={`mt-1 text-[26px] font-semibold leading-none tracking-[-0.03em] ${color}`}>{value}</p>
+      </span>
     </div>
   );
 }
 
-export function StagePanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function StagePanel({ title, action, icon, children }: { title: string; action?: ReactNode; icon?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/40 bg-[rgba(255,255,255,0.18)] p-4">
+    <section className="rounded-[22px] border border-white/70 bg-[rgba(255,251,246,0.86)] p-4 shadow-[0_8px_22px_rgba(90,60,20,0.05)]">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          {icon ? <span className="text-[#8a6232]">{icon}</span> : null}
+          {title}
+        </h3>
         {action}
       </div>
       {children}
