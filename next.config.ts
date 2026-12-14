@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Face library and models (about 21 MB): fetched once per phone, then kept for a week.
+        // Bump the folder name if a model ever changes.
+        source: "/face/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, immutable" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

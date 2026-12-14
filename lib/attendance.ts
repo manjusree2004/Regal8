@@ -25,6 +25,9 @@ export type AttendanceWorker = {
   wageType: string | null;
   remarks: string | null;
   supervisorNote: string | null;
+  // Set by the face scanner; these times cannot be edited on the sheet.
+  faceIn: boolean;
+  faceOut: boolean;
 };
 
 export type AttendanceEdit = {
@@ -226,6 +229,8 @@ export async function loadAttendance(filters: {
       wageType: attendance.wage_type ?? "daily",
       remarks,
       supervisorNote: attendance.supervisor_note ?? null,
+      faceIn: Boolean(attendance.face_in_check),
+      faceOut: Boolean(attendance.face_out_check),
     }];
   }).sort((a, b) => a.name.localeCompare(b.name));
 

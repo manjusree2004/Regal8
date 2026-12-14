@@ -33,9 +33,16 @@ export default async function ProjectAttendancePage({
           </p>
         </div>
         {data.session.signedIn && data.projectId && !data.error ? (
-          <a className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
-            Export day
-          </a>
+          <div className="flex gap-2">
+            {data.canMark ? (
+              <Link className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white sm:flex-none" href={`/attendance/${data.projectId}/face`}>
+                Face check-in
+              </Link>
+            ) : null}
+            <a className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:flex-none" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
+              Export day
+            </a>
+          </div>
         ) : null}
       </div>
 

@@ -51,7 +51,14 @@ function blankLine(name: string, trade: string, quantity: number): AttendanceWor
     wageType: "daily",
     remarks: null,
     supervisorNote: null,
+    faceIn: false,
+    faceOut: false,
   };
+}
+
+// Time set by the face scanner (blink + fingers + face match + site GPS); locked on the sheet.
+function FaceMark() {
+  return <span title="Set by face check-in. Cannot be edited." className="ml-1.5 inline-flex items-center rounded-full bg-[#e7efe4] px-1.5 py-px align-middle text-[10px] font-medium text-[#3f6b3a]">Face ✓</span>;
 }
 
 function sameLine(row: AttendanceWorker, name: string, trade: string) {
@@ -286,7 +293,7 @@ export function AttendanceSheet({
                     </span>
                   </div>
                   {canMark ? (
-                    <button type="button" disabled={disabled} onClick={() => { setSaved(false); setRows((current) => current.filter((row) => row.id !== worker.id)); }} className="shrink-0 text-sm text-[#6f6b64] underline-offset-4 hover:underline disabled:opacity-50">
+                    <button type="button" disabled={disabled || worker.faceIn || worker.faceOut} title={worker.faceIn || worker.faceOut ? "Face-checked lines can only be removed by an Owner / Admin" : undefined} onClick={() => { setSaved(false); setRows((current) => current.filter((row) => row.id !== worker.id)); }} className="shrink-0 text-sm text-[#6f6b64] underline-offset-4 hover:underline disabled:opacity-50">
                       Remove
                     </button>
                   ) : null}
@@ -316,12 +323,12 @@ export function AttendanceSheet({
                     </span>
                   </p>
                   <label className="min-w-0 text-xs text-[#8a857c]">
-                    In
-                    <input type="time" aria-label={`In time for ${worker.name}`} value={worker.timeIn ?? ""} disabled={disabled} onChange={(event) => patch(worker.id, { timeIn: event.target.value || null })} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] px-3 text-sm text-[#1c1c1a] disabled:opacity-50" />
+                    In{worker.faceIn ? <FaceMark /> : null}
+                    <input type="time" aria-label={`In time for ${worker.name}`} value={worker.timeIn ?? ""} disabled={disabled || worker.faceIn} onChange={(event) => patch(worker.id, { timeIn: event.target.value || null })} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] px-3 text-sm text-[#1c1c1a] disabled:opacity-50" />
                   </label>
                   <label className="min-w-0 text-xs text-[#8a857c]">
-                    Out
-                    <input type="time" aria-label={`Out time for ${worker.name}`} value={worker.timeOut ?? ""} disabled={disabled} onChange={(event) => patch(worker.id, { timeOut: event.target.value || null })} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] px-3 text-sm text-[#1c1c1a] disabled:opacity-50" />
+                    Out{worker.faceOut ? <FaceMark /> : null}
+                    <input type="time" aria-label={`Out time for ${worker.name}`} value={worker.timeOut ?? ""} disabled={disabled || worker.faceOut} onChange={(event) => patch(worker.id, { timeOut: event.target.value || null })} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] px-3 text-sm text-[#1c1c1a] disabled:opacity-50" />
                   </label>
                 </div>
                 {canSeeWages ? (
@@ -412,20 +419,22 @@ export function AttendanceSheet({
                         type="time"
                         aria-label={`In time for ${worker.name}`}
                         value={worker.timeIn ?? ""}
-                        disabled={disabled}
+                        disabled={disabled || worker.faceIn}
                         onChange={(event) => patch(worker.id, { timeIn: event.target.value || null })}
                         className="h-10 w-[8.5rem] min-w-0 rounded-lg border border-[#e6e1d8] px-3 text-[#1c1c1a] disabled:opacity-50"
                       />
+                      {worker.faceIn ? <FaceMark /> : null}
                     </td>
                     <td className="px-4 py-3">
                       <input
                         type="time"
                         aria-label={`Out time for ${worker.name}`}
                         value={worker.timeOut ?? ""}
-                        disabled={disabled}
+                        disabled={disabled || worker.faceOut}
                         onChange={(event) => patch(worker.id, { timeOut: event.target.value || null })}
                         className="h-10 w-[8.5rem] min-w-0 rounded-lg border border-[#e6e1d8] px-3 text-[#1c1c1a] disabled:opacity-50"
                       />
+                      {worker.faceOut ? <FaceMark /> : null}
                     </td>
                     <td className="px-4 py-3 text-[#1c1c1a]">
                       {invalidSpan ? <span className="text-[#8a4032]">Out is before in</span> : hours === null ? "—" : Math.round(hours * 100) / 100}
@@ -479,7 +488,7 @@ export function AttendanceSheet({
                     ) : null}
                     {canMark ? (
                       <td className="px-4 py-3">
-                        <button type="button" disabled={disabled} onClick={() => { setSaved(false); setRows((current) => current.filter((row) => row.id !== worker.id)); }} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline disabled:opacity-50">
+                        <button type="button" disabled={disabled || worker.faceIn || worker.faceOut} title={worker.faceIn || worker.faceOut ? "Face-checked lines can only be removed by an Owner / Admin" : undefined} onClick={() => { setSaved(false); setRows((current) => current.filter((row) => row.id !== worker.id)); }} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline disabled:opacity-50">
                           Remove
                         </button>
                       </td>
