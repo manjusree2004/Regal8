@@ -46,7 +46,7 @@ export default async function PriceListPage({
       {missing ? <p className="text-sm text-[#6f6b64]">The price list is not on the database yet. The workbook can still be downloaded.</p> : null}
       {data.access.admin && !missing ? (
         <form action={uploadPriceList} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div className="grid min-h-44 place-items-center rounded-2xl border border-dashed border-[#d9c7a6] bg-[#fffcf8] px-6 py-8 text-center text-sm text-[#6f6b64]">
+          <div className="grid min-h-44 place-items-center rounded-2xl border border-dashed border-[#d9c7a6] bg-[rgba(255,255,255,0.2)] px-6 py-8 text-center text-sm text-[#6f6b64]">
             <label htmlFor="price-file" className="cursor-pointer">
               <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-[#e7f6ee] text-lg text-[#217a45]">X</span>
               <span className="block font-medium text-[#1c1c1a]">Drag & drop your Excel file here</span>

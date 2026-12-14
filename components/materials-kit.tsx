@@ -28,7 +28,7 @@ export function ModuleScreen({
           <h1 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
         </div>
       ) : null}
-      <div className="rounded-[28px] border border-[#e7d3b4] bg-[linear-gradient(180deg,rgba(255,248,239,0.94),rgba(245,233,214,0.96))] p-4 shadow-[0_16px_40px_rgba(120,84,36,0.08)] sm:p-6">
+      <div className="rounded-[28px] border border-white/40 bg-[rgba(255,255,255,0.22)] p-4 sm:p-6">
         <p className="text-xs text-[#8a857c]">
           {crumb.map((item, index) => (
             <span key={item.label}>
@@ -61,7 +61,7 @@ export function GoldButton({ href, children }: { href: string; children: ReactNo
 
 export function OutlineButton({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#e4d0b2] bg-[#fff6ea] px-4 text-sm text-[#1c1c1a]">
+    <Link href={href} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/50 bg-[rgba(255,255,255,0.2)] px-4 text-sm text-[#1c1c1a]">
       <span aria-hidden className="text-[#8a857c]">+</span>
       {children}
     </Link>
@@ -71,7 +71,7 @@ export function OutlineButton({ href, children }: { href: string; children: Reac
 export function StatCard({ label, value, tone = "ink" }: { label: string; value: string; tone?: "ink" | "bad" | "good" }) {
   const color = tone === "bad" ? "text-[#c4554a]" : tone === "good" ? "text-[#2f7d57]" : "text-[#1c1c1a]";
   return (
-    <div className="rounded-2xl border border-[#ead9bc] bg-[#fff4e4] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+    <div className="rounded-2xl border border-white/40 bg-[rgba(255,255,255,0.2)] px-4 py-4">
       <p className="text-xs text-[#8a857c]">{label}</p>
       <p className={`mt-2 text-[26px] font-semibold leading-none tracking-[-0.03em] ${color}`}>{value}</p>
     </div>
@@ -80,7 +80,7 @@ export function StatCard({ label, value, tone = "ink" }: { label: string; value:
 
 export function StagePanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-[#ead9bc] bg-[#fff8ee] p-4">
+    <section className="rounded-2xl border border-white/40 bg-[rgba(255,255,255,0.18)] p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">{title}</h3>
         {action}
@@ -106,14 +106,14 @@ export function SearchField({ name, defaultValue, placeholder }: { name: string;
       name={name}
       defaultValue={defaultValue}
       placeholder={placeholder}
-      className="h-11 w-full rounded-full border border-[#e7e0d4] bg-white px-4 text-sm text-[#1c1c1a] outline-none"
+      className="h-11 w-full rounded-full border border-white/50 bg-[rgba(255,255,255,0.28)] px-4 text-sm text-[#1c1c1a] outline-none"
     />
   );
 }
 
 export function FilterSelect({ name, defaultValue, children }: { name: string; defaultValue?: string; children: ReactNode }) {
   return (
-    <select name={name} defaultValue={defaultValue} className="h-11 w-full rounded-full border border-[#e7e0d4] bg-white px-4 text-sm text-[#1c1c1a]">
+    <select name={name} defaultValue={defaultValue} className="h-11 w-full rounded-full border border-white/50 bg-[rgba(255,255,255,0.28)] px-4 text-sm text-[#1c1c1a]">
       {children}
     </select>
   );
