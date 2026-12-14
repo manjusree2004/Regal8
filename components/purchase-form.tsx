@@ -24,9 +24,11 @@ export function PurchaseForm({
   function recount(form: HTMLFormElement) {
     const quantities = [...form.querySelectorAll<HTMLInputElement>("input[name='lineQty']")].map((input) => Number(input.value) || 0);
     const prices = [...form.querySelectorAll<HTMLInputElement>("input[name='linePrice']")].map((input) => Number(input.value) || 0);
-    const tax = Number((form.elements.namedItem("tax") as HTMLInputElement | null)?.value || 0);
     const subtotal = quantities.reduce((sum, quantity, index) => sum + quantity * (prices[index] ?? 0), 0);
-    setTotals({ subtotal, tax: Number.isFinite(tax) ? tax : 0 });
+    const tax = Math.round(subtotal * 5) / 100;
+    const taxInput = form.elements.namedItem("tax") as HTMLInputElement | null;
+    if (taxInput) taxInput.value = tax.toFixed(2);
+    setTotals({ subtotal, tax });
   }
 
   return (
@@ -38,102 +40,123 @@ export function PurchaseForm({
         setPending(false);
         if (result?.error) setError(result.error);
       }}
-      className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-4"
+      className="space-y-5"
       onChange={(event) => recount(event.currentTarget)}
     >
       <div>
-        <h2 className="text-lg font-semibold">New purchase</h2>
-        <p className="mt-1 text-sm text-[#6f6b64]">Saving a verified invoice receives the stock once. The same invoice is not received again.</p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm text-[#6f6b64]">
-          Supplier
-          <select name="supplierId" required className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]">
-            <option value="">Choose a supplier</option>
-            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.label}</option>)}
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Or type a new supplier
-          <input name="supplierName" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Invoice number
-          <input name="invoice" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Invoice date
-          <input name="invoiceDate" type="date" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Purchase date
-          <input name="date" type="date" required className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Project, if this delivery is for one
-          <select name="projectId" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]">
-            <option value="">Store only</option>
-            {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Tax (AED)
-          <input name="tax" type="number" min="0" step="0.01" defaultValue="0" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <label className="text-sm text-[#6f6b64]">
+        <h3 className="text-sm font-semibold">Purchase Details</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs text-[#6f6b64]">
+            Supplier *
+            <select name="supplierId" required className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm text-[#1c1c1a]">
+              <option value="">Choose a supplier</option>
+              {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.label}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-[#6f6b64]">
+            Invoice No.
+            <input name="invoice" className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm" />
+          </label>
+          <label className="text-xs text-[#6f6b64]">
+            Purchase Date *
+            <input name="date" type="date" required className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm" />
+          </label>
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs text-[#6f6b64]">
+            Or type a new supplier
+            <input name="supplierName" className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm" />
+          </label>
+          <label className="text-xs text-[#6f6b64]">
+            Invoice date
+            <input name="invoiceDate" type="date" className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm" />
+          </label>
+          <label className="text-xs text-[#6f6b64]">
+            Project, if this delivery is for one
+            <select name="projectId" className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm text-[#1c1c1a]">
+              <option value="">Store only</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <input name="tax" type="hidden" defaultValue="0" />
+        <label className="mt-3 block text-xs text-[#6f6b64]">
           Notes
-          <input name="notes" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
+          <input name="notes" className="mt-1 h-11 w-full rounded-xl border border-[#e7e0d4] px-3 text-sm" />
         </label>
       </div>
-      <div className="space-y-3">
-        {lines.map((line) => (
-          <div key={line} className="grid gap-2 rounded-2xl border border-[#e6e1d8] p-3 sm:grid-cols-2 lg:grid-cols-6">
-            <label className="text-sm text-[#6f6b64] lg:col-span-2">
-              Material
-              <select name="lineMaterial" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3 text-[#1c1c1a]">
-                <option value="">Choose, or type a new one</option>
-                {materials.map((material) => <option key={material.id} value={material.id}>{material.label}</option>)}
-              </select>
-            </label>
-            <label className="text-sm text-[#6f6b64]">
-              New material name
-              <input name="lineName" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-            </label>
-            <label className="text-sm text-[#6f6b64]">
-              Specification
-              <input name="lineSpec" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-            </label>
-            <label className="text-sm text-[#6f6b64]">
-              Quantity
-              <input name="lineQty" type="number" min="0" step="0.001" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-            </label>
-            <label className="text-sm text-[#6f6b64]">
-              Unit
-              <select name="lineUnit" defaultValue="bag" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3">
-                {materialUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
-              </select>
-            </label>
-            <label className="text-sm text-[#6f6b64]">
-              Unit price (AED)
-              <input name="linePrice" type="number" min="0" step="0.01" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-            </label>
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setLines((current) => [...current, current.length])} className="h-10 rounded-full border border-[#e6e1d8] px-4 text-sm">
-          Add line
-        </button>
-        <button disabled={pending} className="h-10 rounded-full bg-[#c4a574] px-4 text-sm font-medium text-[#1c1c1a]">
-          {pending ? "Saving" : "Save purchase"}
+
+      <div>
+        <h3 className="text-sm font-semibold">Purchase Items</h3>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="text-xs text-[#8a857c]">
+                <th className="pb-2 font-medium">Material</th>
+                <th className="pb-2 font-medium">Qty</th>
+                <th className="pb-2 font-medium">Unit</th>
+                <th className="pb-2 font-medium">Unit Price (AED)</th>
+                <th className="pb-2 font-medium">Total (AED)</th>
+                <th className="pb-2 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <Line key={line} materials={materials} onRemove={() => setLines((current) => current.filter((item) => item !== line))} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" onClick={() => setLines((current) => [...current, (current.at(-1) ?? 0) + 1])} className="mt-3 text-sm text-[#8a6a32]">
+          + Add Item
         </button>
       </div>
-      <dl className="grid gap-2 rounded-2xl bg-[#fbf9f6] p-4 text-sm sm:grid-cols-3">
-        <div><dt className="text-[#8a857c]">Subtotal</dt><dd className="text-lg font-semibold">{totals.subtotal.toFixed(2)}</dd></div>
-        <div><dt className="text-[#8a857c]">Tax</dt><dd className="text-lg font-semibold">{totals.tax.toFixed(2)}</dd></div>
-        <div><dt className="text-[#8a857c]">Total (AED)</dt><dd className="text-lg font-semibold">{(totals.subtotal + totals.tax).toFixed(2)}</dd></div>
+
+      <dl className="ml-auto w-full max-w-xs space-y-2 text-sm">
+        <div className="flex justify-between"><dt className="text-[#8a857c]">Subtotal</dt><dd>{totals.subtotal.toFixed(2)}</dd></div>
+        <div className="flex justify-between"><dt className="text-[#8a857c]">VAT (5%)</dt><dd>{totals.tax.toFixed(2)}</dd></div>
+        <div className="flex justify-between border-t border-[#efe6d8] pt-2 text-base font-semibold"><dt>Total Amount (AED)</dt><dd>{(totals.subtotal + totals.tax).toFixed(2)}</dd></div>
       </dl>
+      <button disabled={pending} className="h-10 rounded-full bg-[#c6a36a] px-4 text-sm font-medium text-[#1c1c1a]">
+        {pending ? "Saving" : "Save purchase"}
+      </button>
       {error ? <p className="text-sm text-[#8a4032]">{error}</p> : null}
     </form>
+  );
+}
+
+function Line({ materials, onRemove }: { materials: Choice[]; onRemove: () => void }) {
+  const [qty, setQty] = useState(0);
+  const [price, setPrice] = useState(0);
+  return (
+    <tr className="border-t border-[#f3efe8]">
+      <td className="py-2 pr-2">
+        <select name="lineMaterial" className="h-10 w-full min-w-[160px] rounded-xl border border-[#e7e0d4] px-2 text-sm">
+          <option value="">Choose, or type below</option>
+          {materials.map((material) => <option key={material.id} value={material.id}>{material.label}</option>)}
+        </select>
+        <input name="lineName" placeholder="New material name" className="mt-1 h-9 w-full rounded-xl border border-[#e7e0d4] px-2 text-xs" />
+        <input name="lineSpec" placeholder="Specification" className="mt-1 h-9 w-full rounded-xl border border-[#e7e0d4] px-2 text-xs" />
+      </td>
+      <td className="py-2 pr-2 align-top">
+        <input name="lineQty" type="number" min="0" step="0.001" onChange={(event) => setQty(Number(event.target.value) || 0)} className="h-10 w-20 rounded-xl border border-[#e7e0d4] px-2 text-sm" />
+      </td>
+      <td className="py-2 pr-2 align-top">
+        <select name="lineUnit" defaultValue="bag" className="h-10 rounded-xl border border-[#e7e0d4] px-2 text-sm">
+          {materialUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+        </select>
+      </td>
+      <td className="py-2 pr-2 align-top">
+        <input name="linePrice" type="number" min="0" step="0.01" onChange={(event) => setPrice(Number(event.target.value) || 0)} className="h-10 w-24 rounded-xl border border-[#e7e0d4] px-2 text-sm" />
+      </td>
+      <td className="py-2 pr-2 align-top">{(qty * price).toFixed(2)}</td>
+      <td className="py-2 align-top">
+        <button type="button" onClick={onRemove} aria-label="Remove item" className="grid h-10 w-10 place-items-center rounded-xl text-[#c4554a]">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7h16M9 7V5h6v2M8 7l1 13h6l1-13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      </td>
+    </tr>
   );
 }

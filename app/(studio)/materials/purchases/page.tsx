@@ -1,7 +1,8 @@
 import { savePurchase } from "@/app/actions/procurement";
-import { StageHead } from "@/components/materials-kit";
+import { GoldButton, ModuleScreen } from "@/components/materials-kit";
 import { PurchaseForm } from "@/components/purchase-form";
 import { DataTable } from "@/components/studio-table";
+import { displayDate } from "@/lib/format";
 import { loadMaterialCentre } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,16 +23,24 @@ export default async function PurchasesPage({
   const missing = purchases.error && /does not exist|schema cache|could not find/i.test(purchases.error.message);
 
   return (
-    <section className="space-y-5">
-      <StageHead step="04  Purchases" title="Purchases" note="A saved invoice receives stock once. Saving the same invoice again does not add the quantity a second time. Line total is quantity times unit price. The invoice total adds tax." />
-      {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The purchase was saved and the stock was received.</p> : null}
+    <ModuleScreen
+      step={4}
+      title="Purchases / Stock Inward"
+      crumb={[{ href: "/materials", label: "Materials" }, { label: "Purchases" }]}
+      heading="Material Purchase (Stock Inward)"
+      note="Record material purchases and update inventory."
+      action={data.access.record ? <GoldButton href="#new-purchase">New Purchase</GoldButton> : null}
+    >
+      {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The purchase was saved and the stock was received once.</p> : null}
       {data.access.record ? (
-        <PurchaseForm
-          action={savePurchase}
-          suppliers={data.suppliers.map((supplier) => ({ id: supplier.id, label: supplier.name }))}
-          materials={data.catalog.map((item) => ({ id: item.id, label: item.specification ? `${item.name} · ${item.specification}` : item.name }))}
-          projects={data.projects.map((project) => ({ id: project.id, label: project.name }))}
-        />
+        <div id="new-purchase">
+          <PurchaseForm
+            action={savePurchase}
+            suppliers={data.suppliers.map((supplier) => ({ id: supplier.id, label: supplier.name }))}
+            materials={data.catalog.map((item) => ({ id: item.id, label: item.specification ? `${item.name} · ${item.specification}` : item.name }))}
+            projects={data.projects.map((project) => ({ id: project.id, label: project.name }))}
+          />
+        </div>
       ) : null}
       {missing ? <p className="text-sm text-[#6f6b64]">Purchase invoices are not on the database yet. Receive stock on the overview still updates the store.</p> : null}
       {purchases.error && !missing ? <p className="text-sm text-[#8a4032]">{purchases.error.message}</p> : null}
@@ -43,10 +52,10 @@ export default async function PurchasesPage({
           const name = Array.isArray(supplier) ? supplier[0]?.name : supplier?.name;
           return {
             key: purchase.id,
-            cells: [purchase.purchase_date, name || "—", purchase.invoice_no || "—", purchase.status],
+            cells: [displayDate(purchase.purchase_date), name || "—", purchase.invoice_no || "—", purchase.status],
           };
         })}
       />
-    </section>
+    </ModuleScreen>
   );
 }

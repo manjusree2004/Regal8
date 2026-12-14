@@ -1,5 +1,6 @@
 import { saveAllocation } from "@/app/actions/procurement";
-import { StageHead } from "@/components/materials-kit";
+import { AutoForm } from "@/components/auto-form";
+import { FilterSelect, GoldButton, ModuleScreen, StatCard } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { loadMaterialCentre, unitLabel } from "@/lib/materials";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AllocationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; error?: string }>;
+  searchParams: Promise<{ notice?: string; error?: string; project?: string }>;
 }) {
   const query = await searchParams;
   const data = await loadMaterialCentre();
@@ -33,12 +34,61 @@ export default async function AllocationPage({
   }
   const missing = allocations.error && /does not exist|schema cache|could not find/i.test(allocations.error.message);
 
+  const tableRows = (allocations.data ?? []).map((row) => {
+    const material = row.material_items as { name?: string; unit?: string } | { name?: string; unit?: string }[] | null;
+    const materialName = Array.isArray(material) ? material[0]?.name : material?.name;
+    const unit = Array.isArray(material) ? material[0]?.unit : material?.unit;
+    const flow = moved.get(`${row.project_id}:${row.material_item_id}`) ?? { issued: 0, returned: 0 };
+    const consumed = Math.max(0, flow.issued - flow.returned);
+    const remaining = Number(row.allocated_qty) - consumed;
+    return {
+      key: row.id,
+      projectId: row.project_id,
+      cells: [
+        materialName || "—",
+        qty(Number(row.allocated_qty)),
+        qty(flow.issued),
+        qty(consumed),
+        qty(remaining),
+        unit ? unitLabel(unit) : "—",
+      ],
+      allocated: Number(row.allocated_qty),
+      issued: flow.issued,
+      consumed,
+      remaining,
+    };
+  }).filter((row) => !query.project || row.projectId === query.project);
+  const totals = tableRows.reduce((sum, row) => ({
+    allocated: sum.allocated + row.allocated,
+    issued: sum.issued + row.issued,
+    consumed: sum.consumed + row.consumed,
+    remaining: sum.remaining + row.remaining,
+  }), { allocated: 0, issued: 0, consumed: 0, remaining: 0 });
+
   return (
-    <section className="space-y-5">
-      <StageHead step="06  Project allocation" title="Project allocation" note="Allocated is the quantity set aside. Issued is what left the store. Consumed here is issued and not returned. Remaining is allocated minus that use." />
+    <ModuleScreen
+      step={6}
+      title="Project Allocation & Consumption"
+      crumb={[{ href: "/materials", label: "Materials" }, { label: "Project Allocation" }]}
+      heading="Project Material Allocation"
+      note="Issue materials to projects and track consumption."
+      action={<GoldButton href="/materials?record=issue">Issue Material</GoldButton>}
+    >
       {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The allocation was saved.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
       {missing ? <p className="text-sm text-[#6f6b64]">Allocation records are not on the database yet. Issuing stock to a project still works from the overview.</p> : null}
+      <AutoForm action="/materials/allocation" className="max-w-sm">
+        <FilterSelect name="project" defaultValue={query.project ?? ""}>
+          <option value="">All projects</option>
+          {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </FilterSelect>
+      </AutoForm>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Allocated" value={qty(totals.allocated)} />
+        <StatCard label="Issued" value={qty(totals.issued)} />
+        <StatCard label="Consumed" value={qty(totals.consumed)} />
+        <StatCard label="Remaining" value={qty(totals.remaining)} />
+      </div>
       {data.access.record && !missing ? (
         <form action={saveAllocation} className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2">
           <label className="text-sm text-[#6f6b64]">
@@ -67,31 +117,10 @@ export default async function AllocationPage({
         </form>
       ) : null}
       <DataTable
-        columns={["Project", "Material", "Unit", "Allocated", "Issued", "Consumed", "Remaining"]}
+        columns={["Material", "Allocated", "Issued", "Consumed", "Remaining", "Unit"]}
         empty={missing ? "Allocation will appear after the database update." : "Nothing has been allocated yet."}
-        rows={(allocations.data ?? []).map((row) => {
-          const project = row.projects as { name?: string } | { name?: string }[] | null;
-          const material = row.material_items as { name?: string; unit?: string } | { name?: string; unit?: string }[] | null;
-          const projectName = Array.isArray(project) ? project[0]?.name : project?.name;
-          const materialName = Array.isArray(material) ? material[0]?.name : material?.name;
-          const unit = Array.isArray(material) ? material[0]?.unit : material?.unit;
-          const flow = moved.get(`${row.project_id}:${row.material_item_id}`) ?? { issued: 0, returned: 0 };
-          const consumed = Math.max(0, flow.issued - flow.returned);
-          const remaining = Number(row.allocated_qty) - consumed;
-          return {
-            key: row.id,
-            cells: [
-              projectName || "—",
-              materialName || "—",
-              unit ? unitLabel(unit) : "—",
-              qty(Number(row.allocated_qty)),
-              qty(flow.issued),
-              qty(consumed),
-              qty(remaining),
-            ],
-          };
-        })}
+        rows={tableRows}
       />
-    </section>
+    </ModuleScreen>
   );
 }

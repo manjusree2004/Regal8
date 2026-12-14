@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const colors = ["#2f7d57", "#c4a574", "#8a4032", "#9a9286"];
+const colorFor: Record<string, string> = {
+  "In Stock": "#3c9d63",
+  "Low Stock": "#e0b15a",
+  "Out of Stock": "#8b5a3c",
+  Inactive: "#c5bfb6",
+};
 
 function useMotion() {
   const [on, setOn] = useState(true);
@@ -23,8 +28,8 @@ export function StockDonut({ slices }: { slices: { name: string; value: number }
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={drawn.length ? drawn : [{ name: "None", value: 1 }]} dataKey="value" nameKey="name" innerRadius={52} outerRadius={72} stroke="none" paddingAngle={drawn.length > 1 ? 3 : 0} isAnimationActive={motion}>
-              {(drawn.length ? drawn : [{ name: "None", value: 1 }]).map((slice, index) => (
-                <Cell key={slice.name} fill={drawn.length ? colors[index % colors.length] : "#f3efe8"} />
+              {(drawn.length ? drawn : [{ name: "None", value: 1 }]).map((slice) => (
+                <Cell key={slice.name} fill={drawn.length ? colorFor[slice.name] ?? "#c5bfb6" : "#f3efe8"} />
               ))}
             </Pie>
             <Tooltip />
@@ -33,15 +38,15 @@ export function StockDonut({ slices }: { slices: { name: string; value: number }
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="text-center">
             <p className="text-2xl font-semibold tracking-[-0.03em]">{total}</p>
-            <p className="text-[11px] text-[#8a857c]">materials</p>
+            <p className="text-[11px] text-[#8a857c]">Materials</p>
           </div>
         </div>
       </div>
       <ul className="space-y-2 text-sm">
-        {slices.map((slice, index) => (
+        {slices.map((slice) => (
           <li key={slice.name} className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: colors[index % colors.length] }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: colorFor[slice.name] ?? "#c5bfb6" }} />
               {slice.name}
             </span>
             <span className="font-medium">{slice.value}</span>

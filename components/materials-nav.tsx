@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 
 const links = [
   { href: "/materials", label: "Overview" },
-  { href: "/materials/master", label: "Material master" },
+  { href: "/materials/master", label: "Material Master" },
   { href: "/materials/suppliers", label: "Suppliers" },
   { href: "/materials/purchases", label: "Purchases" },
   { href: "/materials/inventory", label: "Inventory" },
-  { href: "/materials/allocation", label: "Allocation" },
-  { href: "/materials/benchmark", label: "Benchmark" },
-  { href: "/materials/prices", label: "Price list" },
+  { href: "/materials/allocation", label: "Project Allocation" },
+  { href: "/materials/benchmark", label: "Price Benchmark" },
+  { href: "/materials/prices", label: "Price Database" },
 ];
 
 export function MaterialsNav() {

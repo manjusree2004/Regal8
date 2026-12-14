@@ -1,4 +1,5 @@
-import { StageHead, StatusPill } from "@/components/materials-kit";
+import { AutoForm } from "@/components/auto-form";
+import { FilterSelect, ModuleScreen, SearchField, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
@@ -30,36 +31,49 @@ export default async function InventoryPage({
     else if (move.kind === "damage" || move.kind === "waste") current.adjustments -= Math.abs(quantity);
     byItem.set(move.material_item_id, current);
   }
+  const visible = data.items.filter((item) => {
+    if (filters.stock === "in") return item.active && item.available_qty > 0 && !isLowStock(item);
+    if (filters.stock === "low") return isLowStock(item);
+    if (filters.stock === "out") return item.active && item.available_qty <= 0;
+    if (filters.stock === "inactive") return !item.active;
+    return true;
+  });
 
   return (
-    <section className="space-y-4">
-      <StageHead step="05  Inventory" title="Inventory" note="Available stock is opening plus received, minus issued, plus adjustments. The available column is the store balance." />
-      <form className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-3 lg:items-end">
-        <label className="text-sm text-[#6f6b64]">
-          Category
-          <select name="category" defaultValue={filters.category ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3">
-            <option value="">All categories</option>
-            {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Stock
-          <select name="stock" defaultValue={filters.stock ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3">
-            <option value="">All</option>
-            <option value="low">Low stock</option>
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Search
-          <input name="q" defaultValue={filters.q ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-      </form>
+    <ModuleScreen
+      step={5}
+      title="Inventory / Stock Status"
+      crumb={[{ href: "/materials", label: "Materials" }, { label: "Inventory" }]}
+      heading="Inventory"
+      note="Current stock position and material availability."
+    >
+      <AutoForm action="/materials/inventory" className="grid gap-3 sm:grid-cols-3">
+        <FilterSelect name="category" defaultValue={filters.category ?? ""}>
+          <option value="">All Categories</option>
+          {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
+        </FilterSelect>
+        <FilterSelect name="stock" defaultValue={filters.stock ?? ""}>
+          <option value="">All Status</option>
+          <option value="in">In Stock</option>
+          <option value="low">Low Stock</option>
+          <option value="out">Out of Stock</option>
+          <option value="inactive">Inactive</option>
+        </FilterSelect>
+        <SearchField name="q" defaultValue={filters.q ?? ""} placeholder="Search material..." />
+      </AutoForm>
       <DataTable
-        columns={["Material", "Unit", "Opening", "Received", "Issued", "Adjustments", "Available", "Status"]}
+        columns={["Material", "Unit", "Opening", "Received", "Issued", "Available", "Status"]}
         empty="No materials match."
-        rows={data.items.map((item) => {
+        rows={visible.map((item) => {
           const move = byItem.get(item.id) ?? { received: 0, issued: 0, adjustments: 0 };
           const opening = item.available_qty - move.received + move.issued - move.adjustments;
+          const status = !item.active
+            ? <StatusPill tone="muted">Inactive</StatusPill>
+            : item.available_qty <= 0
+              ? <StatusPill tone="bad">Out of Stock</StatusPill>
+              : isLowStock(item)
+                ? <StatusPill tone="warn">Low Stock</StatusPill>
+                : <StatusPill tone="good">In Stock</StatusPill>;
           return {
             key: item.id,
             href: `/materials/${item.id}`,
@@ -69,13 +83,12 @@ export default async function InventoryPage({
               qty(opening),
               qty(move.received),
               qty(move.issued),
-              qty(move.adjustments),
               qty(item.available_qty),
-              isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : item.available_qty > 0 ? <StatusPill tone="good">In stock</StatusPill> : <StatusPill tone="bad">Out</StatusPill>,
+              status,
             ],
           };
         })}
       />
-    </section>
+    </ModuleScreen>
   );
 }

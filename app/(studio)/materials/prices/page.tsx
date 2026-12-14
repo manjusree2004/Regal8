@@ -1,8 +1,7 @@
-import Link from "@/components/intent-link";
 import { activateBaseline, approveBaseline, uploadPriceList } from "@/app/actions/procurement";
-import { GoldButton, StageHead, StagePanel } from "@/components/materials-kit";
+import { ModuleScreen, StagePanel, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
-import { money, qty } from "@/lib/format";
+import { displayDate, money, qty } from "@/lib/format";
 import { loadMaterialCentre } from "@/lib/materials";
 import { increasePercent, purchaseLines, reportExceptions, templateNote, variationLines } from "@/lib/price-template-data";
 import { unitLabel } from "@/lib/materials";
@@ -28,13 +27,113 @@ export default async function PriceListPage({
     : { data: [], error: null };
 
   return (
-    <section className="space-y-5">
-      <StageHead
-        step="08  Price list"
-        title="Price list"
-        note={`${templateNote} Importing stores the rows for review. It does not add those old invoices into stock.`}
-        action={<GoldButton href="/api/materials/template">Download workbook</GoldButton>}
-      />
+    <ModuleScreen
+      step={8}
+      title="Price List Upload (Excel) & Version Control"
+      crumb={[{ href: "/materials", label: "Materials" }, { label: "Price Database" }]}
+      heading="Material Price Database"
+      note="Upload the approved Excel price list to update base prices and benchmarks."
+      action={data.access.admin && !missing ? (
+        <label htmlFor="price-file" className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full bg-[#c6a36a] px-4 text-sm font-medium text-[#1c1c1a]">
+          <span aria-hidden>+</span>
+          Upload Excel Price List
+        </label>
+      ) : null}
+      extra={<a href="/api/materials/template" className="inline-flex h-10 items-center rounded-full border border-[#e7e0d4] px-4 text-sm">Download workbook</a>}
+    >
+      {query.notice === "active" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">That price list is now the active baseline. Older lists stay available.</p> : null}
+      {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
+      {missing ? <p className="text-sm text-[#6f6b64]">The price list is not on the database yet. The workbook can still be downloaded.</p> : null}
+      {data.access.admin && !missing ? (
+        <form action={uploadPriceList} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="grid min-h-44 place-items-center rounded-2xl border border-dashed border-[#d9c7a6] bg-[#fffcf8] px-6 py-8 text-center text-sm text-[#6f6b64]">
+            <label htmlFor="price-file" className="cursor-pointer">
+              <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-[#e7f6ee] text-lg text-[#217a45]">X</span>
+              <span className="block font-medium text-[#1c1c1a]">Drag & drop your Excel file here</span>
+              <span className="mt-1 block">or click to browse</span>
+              <span className="mt-2 block text-xs">(.xlsx, .xls)</span>
+            </label>
+            <input id="price-file" name="file" type="file" accept=".xlsx,.xls" required className="sr-only" />
+            <button className="mt-4 h-10 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Upload for review</button>
+          </div>
+          <div>
+            <h3 className="mb-3 text-sm font-semibold">Version History</h3>
+            <DataTable
+              columns={["Version", "File Name", "Materials", "Suppliers", "Uploaded On", "Status"]}
+              empty="No price list has been uploaded."
+              rows={(lists.data ?? []).map((list) => ({
+                key: list.id,
+                href: `/materials/prices?baseline=${list.id}`,
+                cells: [
+                  list.version,
+                  list.filename || "—",
+                  String(list.material_count),
+                  String(list.supplier_count),
+                  displayDate(list.created_at),
+                  list.status === "active" ? <StatusPill tone="good">Active</StatusPill> : <StatusPill tone="warn">{list.status === "archived" ? "Archived" : list.status}</StatusPill>,
+                ],
+              }))}
+            />
+          </div>
+        </form>
+      ) : (
+        <DataTable
+          columns={["Version", "File Name", "Materials", "Suppliers", "Uploaded On", "Status"]}
+          empty={missing ? "Versions will appear after the database update." : "No price list has been uploaded."}
+          rows={(lists.data ?? []).map((list) => ({
+            key: list.id,
+            href: `/materials/prices?baseline=${list.id}`,
+            cells: [
+              list.version,
+              list.filename || "—",
+              String(list.material_count),
+              String(list.supplier_count),
+              displayDate(list.created_at),
+              list.status === "active" ? <StatusPill tone="good">Active</StatusPill> : <StatusPill tone="warn">{list.status === "archived" ? "Archived" : list.status}</StatusPill>,
+            ],
+          }))}
+        />
+      )}
+      {preview.data && preview.data.length > 0 ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Review before import</h2>
+            {data.access.admin ? (
+              <form action={approveBaseline}>
+                <input type="hidden" name="id" value={query.baseline} />
+                <button className="h-10 rounded-full bg-[#c4a574] px-4 text-sm text-[#1c1c1a]">Approve rows without errors</button>
+              </form>
+            ) : null}
+          </div>
+          <DataTable
+            columns={["Item", "Specification", "Supplier", "Qty", "Rate", "Lowest", "Highest", "Check"]}
+            empty="No rows."
+            rows={preview.data.map((row) => ({
+              key: row.id,
+              cells: [
+                row.name,
+                row.specification || "—",
+                row.supplier_name || "—",
+                row.quantity != null ? qty(Number(row.quantity)) : "—",
+                row.base_price != null ? money(Number(row.base_price)) : "—",
+                row.minimum_price != null ? money(Number(row.minimum_price)) : "—",
+                row.maximum_price != null ? money(Number(row.maximum_price)) : "—",
+                row.row_error || row.row_status,
+              ],
+            }))}
+          />
+        </div>
+      ) : null}
+      {(lists.data ?? []).some((list) => list.status !== "active" && list.status !== "review") ? (
+        <div className="flex flex-wrap gap-3">
+          {(lists.data ?? []).filter((list) => list.status !== "active" && list.status !== "review").map((list) => (
+            <form key={list.id} action={activateBaseline}>
+              <input type="hidden" name="id" value={list.id} />
+              <button className="text-sm underline-offset-4 hover:underline">Make {list.version} active</button>
+            </form>
+          ))}
+        </div>
+      ) : null}
       <StagePanel title="Materials and values from the attached image and procurement report">
         <DataTable
           columns={["Item", "Supplier", "Qty", "Value"]}
@@ -75,76 +174,7 @@ export default async function PriceListPage({
           }))}
         />
       </StagePanel>
-      {query.notice === "active" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">That price list is now the active baseline. Older lists stay available.</p> : null}
-      {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
-      {missing ? <p className="text-sm text-[#6f6b64]">The price list is not on the database yet. The workbook can still be downloaded.</p> : null}
-      {data.access.admin && !missing ? (
-        <StagePanel title="Upload the workbook">
-          <form action={uploadPriceList} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-[#c4a574] bg-[#fbf9f6] px-4 py-6">
-            <label className="text-sm text-[#6f6b64]">
-              <span className="block font-medium text-[#1c1c1a]">Choose the REGAL 8 workbook</span>
-              <span className="mt-1 block">Price list, price history, and suppliers. .xlsx only.</span>
-              <input name="file" type="file" accept=".xlsx" required className="mt-3 block text-sm" />
-            </label>
-            <button className="h-11 rounded-full bg-[#1c1c1a] px-4 text-sm text-white">Upload for review</button>
-          </form>
-        </StagePanel>
-      ) : null}
-      {preview.data && preview.data.length > 0 ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Review before import</h2>
-            {data.access.admin ? (
-              <form action={approveBaseline}>
-                <input type="hidden" name="id" value={query.baseline} />
-                <button className="h-10 rounded-full bg-[#c4a574] px-4 text-sm text-[#1c1c1a]">Approve rows without errors</button>
-              </form>
-            ) : null}
-          </div>
-          <DataTable
-            columns={["Item", "Specification", "Supplier", "Qty", "Rate", "Lowest", "Highest", "Check"]}
-            empty="No rows."
-            rows={preview.data.map((row) => ({
-              key: row.id,
-              cells: [
-                row.name,
-                row.specification || "—",
-                row.supplier_name || "—",
-                row.quantity != null ? qty(Number(row.quantity)) : "—",
-                row.base_price != null ? money(Number(row.base_price)) : "—",
-                row.minimum_price != null ? money(Number(row.minimum_price)) : "—",
-                row.maximum_price != null ? money(Number(row.maximum_price)) : "—",
-                row.row_error || row.row_status,
-              ],
-            }))}
-          />
-        </div>
-      ) : null}
-      <DataTable
-        columns={["Version", "File", "Materials", "Suppliers", "Status", ""]}
-        empty={missing ? "Versions will appear after the database update." : "No price list has been uploaded."}
-        rows={(lists.data ?? []).map((list) => ({
-          key: list.id,
-          cells: [
-            list.version,
-            list.filename || "—",
-            String(list.material_count),
-            String(list.supplier_count),
-            list.status,
-            list.status === "active" ? "Active" : (
-              <span key={list.id} className="flex gap-3">
-                <Link href={`/materials/prices?baseline=${list.id}`} className="underline-offset-4 hover:underline">Review</Link>
-                {data.access.admin && list.status !== "review" ? (
-                  <form action={activateBaseline}>
-                    <input type="hidden" name="id" value={list.id} />
-                    <button className="underline-offset-4 hover:underline">Make active</button>
-                  </form>
-                ) : null}
-              </span>
-            ),
-          ],
-        }))}
-      />
-    </section>
+      <p className="text-xs leading-5 text-[#8a857c]">{templateNote} Importing stores the rows for review. It does not add those old invoices into stock.</p>
+    </ModuleScreen>
   );
 }

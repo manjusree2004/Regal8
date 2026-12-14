@@ -1,7 +1,8 @@
-import { GoldButton, StageHead, StatusPill } from "@/components/materials-kit";
+import { AutoForm } from "@/components/auto-form";
+import { FilterSelect, GoldButton, ModuleScreen, SearchField, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
-import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
-import { money, qty } from "@/lib/format";
+import { loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -15,36 +16,24 @@ export default async function MaterialMasterPage({
   if (!data.access.view) return <p className="text-sm text-[#6f6b64]">This account cannot open the material master.</p>;
 
   return (
-    <section className="space-y-4">
-      <StageHead
-        step="02  Material master"
-        title="Material master"
-        note="Each material keeps one system code. The code is assigned when the material is saved, and it is not typed or changed."
-        action={data.access.admin ? <GoldButton href="/materials/new">Add material</GoldButton> : null}
-      />
-      <form className="grid gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_auto] lg:items-end">
-        <label className="text-sm text-[#6f6b64]">
-          Category
-          <select name="category" defaultValue={filters.category ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3">
-            <option value="">All categories</option>
-            {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64]">
-          Status
-          <select name="stock" defaultValue={filters.stock ?? ""} className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3">
-            <option value="">All</option>
-            <option value="low">Low stock</option>
-          </select>
-        </label>
-        <label className="text-sm text-[#6f6b64] sm:col-span-2 lg:col-span-1">
-          Search
-          <input name="q" defaultValue={filters.q ?? ""} placeholder="Name, code, specification" className="mt-1 h-11 w-full rounded-xl border border-[#e6e1d8] px-3" />
-        </label>
-        <button className="h-11 rounded-full bg-[#1c1c1a] px-5 text-sm text-white">Search</button>
-      </form>
+    <ModuleScreen
+      step={2}
+      title="Material Master (Material Register)"
+      crumb={[{ href: "/materials", label: "Materials" }, { label: "Material Master" }]}
+      heading="Material Master"
+      note="Manage material items, categories and units."
+      action={data.access.admin ? <GoldButton href="/materials/new">Add Material</GoldButton> : null}
+    >
+      <AutoForm action="/materials/master" className="grid gap-3 sm:grid-cols-[1fr_220px]">
+        <SearchField name="q" defaultValue={filters.q ?? ""} placeholder="Search material..." />
+        <FilterSelect name="category" defaultValue={filters.category ?? ""}>
+          <option value="">All Categories</option>
+          {data.categories.map((category) => <option key={category} value={category}>{category}</option>)}
+        </FilterSelect>
+        {filters.stock ? <input type="hidden" name="stock" value={filters.stock} /> : null}
+      </AutoForm>
       <DataTable
-        columns={["Code", "Material", "Specification", "Unit", "On hand", "Status", ...(data.access.money ? ["Base price"] : [])]}
+        columns={["Code", "Material Name", "Category", "Unit", "Base Price", "Status"]}
         empty="No materials match."
         rows={data.items.map((item) => ({
           key: item.id,
@@ -52,14 +41,13 @@ export default async function MaterialMasterPage({
           cells: [
             item.code || "—",
             item.name,
-            item.specification || "—",
+            item.category || "—",
             unitLabel(item.unit),
-            qty(item.available_qty),
-            !item.active ? <StatusPill tone="muted">Inactive</StatusPill> : isLowStock(item) ? <StatusPill tone="warn">Low</StatusPill> : <StatusPill tone="good">Active</StatusPill>,
-            ...(data.access.money ? [item.unit_cost === null ? "—" : money(item.unit_cost)] : []),
+            data.access.money ? (item.unit_cost === null ? "—" : money(item.unit_cost)) : "—",
+            !item.active ? <StatusPill tone="muted">Inactive</StatusPill> : <StatusPill tone="good">Active</StatusPill>,
           ],
         }))}
       />
-    </section>
+    </ModuleScreen>
   );
 }
