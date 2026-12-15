@@ -28,6 +28,9 @@ export type AttendanceWorker = {
   // Set by the face scanner; these times cannot be edited on the sheet.
   faceIn: boolean;
   faceOut: boolean;
+  engagement: string | null;
+  agreedDays: number | null;
+  daysHere: number | null;
 };
 
 export type AttendanceEdit = {
@@ -200,10 +203,18 @@ export async function loadAttendance(filters: {
   };
   const markedRows = marked.data ?? [];
   const workerIds = [...new Set(markedRows.map((row) => row.worker_id as string))];
-  const workers = workerIds.length > 0
-    ? await supabase.from("workers").select("id, code, full_name, trade, user_id").in("id", workerIds)
-    : { data: [] as { id: string; code: string; full_name: string; trade: string | null; user_id: string | null }[], error: null };
+  type WorkerRow = { id: string; code: string; full_name: string; trade: string | null; user_id: string | null; engagement?: string | null; agreed_days?: number | null };
+  const readWorkers = async (): Promise<{ data: WorkerRow[] | null; error: { message: string } | null }> => {
+    if (workerIds.length === 0) return { data: [], error: null };
+    const full = await supabase.from("workers").select("id, code, full_name, trade, user_id, engagement, agreed_days").in("id", workerIds);
+    // Until migration 0022 is applied these two columns are not there; the sheet still opens.
+    return full.error && /engagement|agreed_days/.test(full.error.message)
+      ? supabase.from("workers").select("id, code, full_name, trade, user_id").in("id", workerIds)
+      : full;
+  };
+  const [workers, worked] = await Promise.all([readWorkers(), supabase.rpc("worker_days", { target_project: projectId })]);
   const byId = new Map((workers.data ?? []).map((worker) => [worker.id, worker]));
+  const daysOf = new Map(((worked.data ?? []) as { worker_id: string; days_here: number }[]).map((row) => [row.worker_id, row.days_here]));
 
   const error = workers.error?.message ?? marked.error?.message ?? report.error?.message ?? null;
   const rows: AttendanceWorker[] = markedRows.flatMap((attendance) => {
@@ -231,6 +242,9 @@ export async function loadAttendance(filters: {
       supervisorNote: attendance.supervisor_note ?? null,
       faceIn: Boolean(attendance.face_in_check),
       faceOut: Boolean(attendance.face_out_check),
+      engagement: worker.engagement ?? null,
+      agreedDays: worker.agreed_days ?? null,
+      daysHere: daysOf.get(worker.id) ?? null,
     }];
   }).sort((a, b) => a.name.localeCompare(b.name));
 

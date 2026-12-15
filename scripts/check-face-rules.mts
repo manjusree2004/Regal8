@@ -1,5 +1,6 @@
 // Unit checks for lib/face-rules.ts. Run: node scripts/check-face-rules.mts
 import { averageDescriptor, bestMatch, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor } from "../lib/face-rules.ts";
+import { daysLabel, idVerdict, readEmiratesId, readPhone, showEmiratesId } from "../lib/worker-rules.ts";
 
 let passed = 0;
 function check(name: string, ok: boolean) {
@@ -73,5 +74,20 @@ check("manual line without IN gets IN", nextDirection({ timeIn: null, timeOut: n
 
 const late = uaeClock(new Date("2026-12-14T20:30:00Z"));
 check("UAE clock crosses midnight (UTC+4)", late.date === "2026-12-15" && late.time === "00:30");
+
+// Worker register.
+check("Emirates ID with dashes is read", readEmiratesId("784-1990-1234567-1", 2026) === "784199012345671");
+check("Emirates ID prints back the same", showEmiratesId("784199012345671") === "784-1990-1234567-1");
+check("wrong country code is refused", readEmiratesId("785-1990-1234567-1", 2026) === null);
+check("14 digits is refused", readEmiratesId("78419901234567", 2026) === null);
+check("a birth year in the future is refused", readEmiratesId("784-2090-1234567-1", 2026) === null);
+check("phone with spaces is read", readPhone("+971 50 123 4567") === "+971 50 123 4567");
+check("letters are not a phone", readPhone("call Ravi") === null);
+check("right card passes", idVerdict("784199012345671", "5671") === null);
+check("another person's card is refused", /does not belong/.test(idVerdict("784199012345671", "1234") ?? ""));
+check("no card digits is refused", idVerdict("784199012345671", "") !== null);
+check("worker without a saved ID is refused", /no Emirates ID/.test(idVerdict(null, "5671") ?? ""));
+check("refusal never reveals the digits", !/5671/.test(idVerdict("784199012345671", "1234") ?? ""));
+check("days against agreed days", daysLabel(12, 30) === "12 of 30 days" && daysLabel(1, null) === "1 day");
 
 console.log(`face rules checks: ${passed} passed`);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { enrolWorkerFace, removeWorkerFace, setSitePin, startFaceChallenge, submitFaceScan } from "@/app/actions/face";
+import { enrolWorkerFace, setSitePin, startFaceChallenge, submitFaceScan } from "@/app/actions/face";
 
 // The face library (vladmandic/human, MIT) and its models are served from /public/face and only
 // loaded on this screen. Everything runs on the phone; only numbers and one small photo are sent.
@@ -84,12 +84,14 @@ export function FaceScanner({
   workers,
   isAdmin,
   site,
+  firstWorker = "",
 }: {
   projectId: string;
   mode: "scan" | "enrol" | "site";
   workers: FaceWorker[];
   isAdmin: boolean;
   site: { lat: number; lng: number; radius: number } | null;
+  firstWorker?: string;
 }) {
   const router = useRouter();
   const video = useRef<HTMLVideoElement>(null);
@@ -101,7 +103,8 @@ export function FaceScanner({
   const [prompt, setPrompt] = useState("");
   const [asked, setAsked] = useState(0);
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [workerId, setWorkerId] = useState("");
+  const [workerId, setWorkerId] = useState(firstWorker);
+  const [idDigits, setIdDigits] = useState("");
   const [consent, setConsent] = useState(false);
   const [radius, setRadius] = useState(String(site?.radius ?? 150));
   const [busy, setBusy] = useState(false);
@@ -282,8 +285,11 @@ export function FaceScanner({
     if (!got) return;
     setStage("sending");
     setPrompt("Checking...");
-    const result = await submitFaceScan(proofForm(got.challengeId, got.proof));
+    const form = proofForm(got.challengeId, got.proof);
+    form.set("idDigits", idDigits);
+    const result = await submitFaceScan(form);
     if (result.ok) {
+      setIdDigits("");
       setStage("done");
       setMessage({ tone: "good", text: `${result.name} - ${result.direction === "in" ? "IN" : "OUT"} at ${result.time}${result.distanceM !== null ? ` (${result.distanceM} m from site)` : ""}` });
       router.refresh();
@@ -330,17 +336,6 @@ export function FaceScanner({
     const result = await setSitePin(form);
     setBusy(false);
     setMessage(result.error ? { tone: "bad", text: result.error } : { tone: "good", text: "Site location saved." });
-    if (!result.error) router.refresh();
-  }
-
-  async function forget(id: string) {
-    const form = new FormData();
-    form.set("projectId", projectId);
-    form.set("workerId", id);
-    setBusy(true);
-    const result = await removeWorkerFace(form);
-    setBusy(false);
-    setMessage(result.error ? { tone: "bad", text: result.error } : { tone: "good", text: "Face removed." });
     if (!result.error) router.refresh();
   }
 
@@ -400,6 +395,21 @@ export function FaceScanner({
         </div>
       ) : null}
 
+      {mode === "scan" ? (
+        <label className="block rounded-[22px] border border-[#e6e1d8] bg-white p-4 text-sm text-[#6f6b64]">
+          Ask for the Emirates ID card. Type its last 4 digits.
+          <input
+            value={idDigits}
+            disabled={live}
+            onChange={(event) => setIdDigits(event.target.value.replace(/\D/g, "").slice(0, 4))}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="0000"
+            className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3 text-center text-xl tracking-[0.4em] text-[#1c1c1a]"
+          />
+        </label>
+      ) : null}
+
       <div className="overflow-hidden rounded-[22px] border border-[#e6e1d8] bg-[#1c1c1a]">
         <div className="relative aspect-[3/4] w-full sm:aspect-video">
           <video ref={video} playsInline muted className={`h-full w-full -scale-x-100 object-cover ${live || stage === "done" || stage === "failed" ? "" : "opacity-0"}`} />
@@ -424,12 +434,12 @@ export function FaceScanner({
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[#6f6b64]">{gpsNote}{site ? ` · site radius ${site.radius} m` : " · no site pin yet"}</p>
+        <p className="text-sm text-[#6f6b64]">{mode === "enrol" ? "" : `${gpsNote}${site ? ` · site radius ${site.radius} m` : " · no site pin yet"}`}</p>
         {live ? (
           <button type="button" onClick={() => { stopCamera(); setStage("idle"); }} className="h-11 rounded-full border border-[#e6e1d8] bg-white px-5 text-sm">Cancel</button>
         ) : mode === "scan" ? (
-          <button type="button" onClick={scan} className="h-12 rounded-full bg-[#1c1c1a] px-6 text-sm font-medium text-white">
-            {stage === "done" || stage === "failed" ? "Scan next worker" : "Start scan"}
+          <button type="button" disabled={idDigits.length !== 4} onClick={scan} className="h-12 rounded-full bg-[#1c1c1a] px-6 text-sm font-medium text-white disabled:opacity-40">
+            {stage === "done" ? "Scan next worker" : stage === "failed" ? "Scan again" : "Start scan"}
           </button>
         ) : (
           <button type="button" disabled={!workerId || !consent} onClick={enrol} className="h-12 rounded-full bg-[#1c1c1a] px-6 text-sm font-medium text-white disabled:opacity-40">
@@ -439,23 +449,6 @@ export function FaceScanner({
       </div>
       {banner}
 
-      {mode === "enrol" ? (
-        <details className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
-          <summary className="cursor-pointer text-sm font-medium">Enrolled on this project ({workers.filter((worker) => worker.enrolled).length} of {workers.length})</summary>
-          <ul className="mt-3 divide-y divide-[#f0ece6] text-sm">
-            {workers.map((worker) => (
-              <li key={worker.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate">{worker.name} <span className="text-[#8a857c]">{worker.code}</span></span>
-                {worker.enrolled ? (
-                  isAdmin ? (
-                    <button type="button" disabled={busy} onClick={() => forget(worker.id)} className="shrink-0 text-[#8a4032] underline-offset-4 hover:underline disabled:opacity-50">Delete face</button>
-                  ) : <span className="shrink-0 text-[#3f6b3a]">Enrolled</span>
-                ) : <span className="shrink-0 text-[#8a857c]">Not enrolled</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
     </div>
   );
 }

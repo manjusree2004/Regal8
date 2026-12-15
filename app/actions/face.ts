@@ -17,12 +17,14 @@ import {
   type Fix,
   type LiveProof,
 } from "@/lib/face-rules";
+import { idVerdict, readEmiratesId, readPhone } from "@/lib/worker-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
 const bucket = "face-checks";
 let bucketReady = false;
+const needsMigration = "Apply database migration 0022_worker_register.sql first.";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -174,6 +176,15 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
     reason = found.reason;
   }
 
+  // The Emirates ID shown must belong to the person whose face was matched.
+  let idOk: boolean | null = null;
+  if (!reason && match.workerId) {
+    const card = await admin.from("worker_ids").select("emirates_id").eq("worker_id", match.workerId).maybeSingle();
+    if (card.error) return { ok: false, error: /worker_ids/.test(card.error.message) ? needsMigration : card.error.message };
+    reason = idVerdict(card.data?.emirates_id ?? null, String(formData.get("idDigits") ?? ""));
+    idOk = reason === null;
+  }
+
   let direction: "in" | "out" | null = null;
   let existing: { id: string; time_in: string | null; time_out: string | null; face_in_check: string | null } | null = null;
   let reportId: string | null = null;
@@ -219,6 +230,7 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
       runner_up_score: match.runnerUp || null,
       live_score: proof.live,
       real_score: proof.real,
+      id_ok: idOk,
       fingers: proof.fingers >= 0 ? proof.fingers : null,
       photo_path: photoPath,
       scanned_by: userId,
@@ -315,6 +327,114 @@ export async function enrolWorkerFace(formData: FormData) {
   if (error) return { error: error.message };
   revalidatePath(`/attendance/${projectId}/face`);
   return { error: null };
+}
+
+// Adds a worker to the project, or updates their details. Freelance / contract, a contact number
+// and the Emirates ID (number + card photo) are required, because check-in needs them. Once saved,
+// the Emirates ID can only be changed by an Owner / Admin.
+export async function saveWorker(formData: FormData): Promise<{ error: string } | { error: null; workerId: string; note: string | null }> {
+  const projectId = String(formData.get("projectId") ?? "");
+  const access = await gate(projectId);
+  if (access.error !== null) return { error: access.error };
+  const { admin, userId, isAdmin } = access;
+  const text = (name: string, limit = 120) => String(formData.get(name) ?? "").trim().slice(0, limit) || null;
+  const day = (name: string) => {
+    const value = text(name);
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
+  };
+
+  const workerId = text("workerId");
+  const name = text("name");
+  const engagement = text("engagement");
+  const phone = readPhone(formData.get("phone"));
+  if (!name) return { error: "Type the worker's full name." };
+  if (engagement !== "freelance" && engagement !== "contract") return { error: "Choose Freelance or Contract." };
+  if (!phone) return { error: "Type a contact number, like +971 50 123 4567." };
+  const agreedText = text("agreedDays");
+  const agreedDays = agreedText === null ? null : Number(agreedText);
+  if (agreedDays !== null && (!Number.isInteger(agreedDays) || agreedDays < 1 || agreedDays > 3650)) return { error: "Agreed days must be a whole number from 1 to 3650." };
+
+  let saved: { emirates_id: string; photo_path: string | null } | null = null;
+  if (workerId) {
+    const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
+    if (!linked.data) return { error: "That worker is not on this project." };
+    const card = await admin.from("worker_ids").select("emirates_id, photo_path").eq("worker_id", workerId).maybeSingle();
+    if (card.error) return { error: /worker_ids/.test(card.error.message) ? needsMigration : card.error.message };
+    saved = card.data;
+  }
+
+  const photo = readPhoto(formData);
+  const idLocked = Boolean(saved) && !isAdmin;
+  const typedId = idLocked ? null : text("emiratesId");
+  const emiratesId = typedId ? readEmiratesId(typedId, Number(uaeClock(new Date()).date.slice(0, 4))) : null;
+  if (typedId && !emiratesId) return { error: "The Emirates ID must be 15 digits, like 784-1990-1234567-1." };
+  if (!saved && !emiratesId) return { error: "Type the worker's Emirates ID number." };
+  if (!saved && !photo) return { error: "Take a photo of the Emirates ID card." };
+
+  if (emiratesId) {
+    const owner = await admin.from("worker_ids").select("worker_id, workers(full_name, code)").eq("emirates_id", emiratesId).maybeSingle();
+    if (owner.error) return { error: /worker_ids/.test(owner.error.message) ? needsMigration : owner.error.message };
+    if (owner.data && owner.data.worker_id !== workerId) {
+      const twin = owner.data.workers as unknown as { full_name: string; code: string } | null;
+      const label = twin ? `${twin.full_name} (${twin.code})` : "another worker";
+      if (workerId) return { error: `This Emirates ID already belongs to ${label}.` };
+      // Same person, new project: use the worker we already have instead of making a second one.
+      const joined = await admin.from("worker_projects").upsert({ worker_id: owner.data.worker_id, project_id: projectId }, { onConflict: "worker_id,project_id", ignoreDuplicates: true });
+      if (joined.error) return { error: joined.error.message };
+      revalidatePath("/attendance", "layout");
+      return { error: null, workerId: owner.data.worker_id, note: `This Emirates ID is already registered as ${label}. They are now on this project; their saved details were kept.` };
+    }
+  }
+
+  const details = {
+    full_name: name,
+    trade: text("trade", 60),
+    phone,
+    engagement,
+    agreed_days: agreedDays,
+    joined_on: day("joinedOn") ?? uaeClock(new Date()).date,
+    nationality: text("nationality", 60),
+    emergency_contact: text("emergency"),
+  };
+  let id = workerId;
+  if (id) {
+    const { error } = await admin.from("workers").update(details).eq("id", id);
+    if (error) return { error: /engagement|agreed_days/.test(error.message) ? needsMigration : error.message };
+  } else {
+    const made = await admin.from("workers").insert({ ...details, code: `SW-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: "active", created_by: userId }).select("id").single();
+    if (made.error) return { error: /engagement|agreed_days/.test(made.error.message) ? needsMigration : made.error.message };
+    id = made.data.id as string;
+  }
+
+  let photoPath = saved?.photo_path ?? null;
+  let failed: string | null = null;
+  if (!idLocked) {
+    if (photo) {
+      failed = await ensureBucket(admin);
+      if (!failed) {
+        const object = `ids/${id}/${crypto.randomUUID()}.jpg`;
+        const stored = await admin.storage.from(bucket).upload(object, new Uint8Array(await photo.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
+        if (stored.error) failed = stored.error.message;
+        else photoPath = object;
+      }
+    }
+    if (!failed) {
+      const card = await admin.from("worker_ids").upsert({ worker_id: id, emirates_id: emiratesId ?? saved?.emirates_id, expires_on: day("idExpiry"), photo_path: photoPath, saved_by: userId, saved_at: new Date().toISOString() });
+      failed = card.error?.message ?? null;
+    }
+  }
+  if (!failed && !workerId) {
+    const joined = await admin.from("worker_projects").insert({ worker_id: id, project_id: projectId });
+    failed = joined.error?.message ?? null;
+  }
+  if (failed) {
+    // Nothing half-saved: a new worker without an ID or project is taken out again.
+    if (!workerId) await admin.from("workers").delete().eq("id", id);
+    return { error: failed };
+  }
+  if (photo && saved?.photo_path && photoPath !== saved.photo_path) await admin.storage.from(bucket).remove([saved.photo_path]);
+  revalidatePath("/attendance", "layout");
+  return { error: null, workerId: id, note: null };
 }
 
 export async function removeWorkerFace(formData: FormData) {

@@ -29,14 +29,19 @@ export default async function ProjectAttendancePage({
           <Link href={`/attendance?date=${data.date}`} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All projects</Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{project ? project.name : "Attendance"}</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            {project ? `${project.code} · ` : ""}{longDate(data.date)}. Add a trade or a name, the number of people, then in and out time. A wage can be for one person or for the whole line.
+            {project ? `${project.code} · ` : ""}{longDate(data.date)}. A worker joins this list only after a face and Emirates ID check-in.
           </p>
         </div>
         {data.session.signedIn && data.projectId && !data.error ? (
           <div className="flex gap-2">
             {data.canMark ? (
               <Link className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white sm:flex-none" href={`/attendance/${data.projectId}/face`}>
-                Face check-in
+                Check-in
+              </Link>
+            ) : null}
+            {data.canMark ? (
+              <Link className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:flex-none" href={`/attendance/${data.projectId}/face?tab=enrol`}>
+                Workers
               </Link>
             ) : null}
             <a className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:flex-none" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>

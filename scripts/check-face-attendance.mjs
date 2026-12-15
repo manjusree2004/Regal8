@@ -1,4 +1,4 @@
-// Checks the face-attendance migration (0020) on an in-memory Postgres:
+// Checks the face-attendance migration (0020) and the worker register (0022) on an in-memory Postgres:
 // browser sessions cannot forge or edit a face-verified time; the server (no auth.uid) can.
 // Run: node scripts/check-face-attendance.mjs
 import { readFileSync, readdirSync } from "node:fs";
@@ -74,14 +74,47 @@ await as(sup);
 check("supervisor cannot move a face IN time", await refused(`update public.attendance set time_in = '06:00' where worker_id = '${ravi}'`, /IN time was set by a face check/));
 check("supervisor cannot attach a scan to another row", await refused(
   `insert into public.attendance (daily_report_id, project_id, worker_id, work_date, status, time_in, time_out, wage_type, wage_rate, face_in_check) values ('${report}', '${project}', '${arun}', '2026-12-14', 'present', '08:00', '17:00', 'daily', 0, '${scan}')`,
-  /face scanner only/,
+  /only after a face and Emirates ID check-in/,
 ));
 check("supervisor cannot clear the face link", await refused(`update public.attendance set face_in_check = null where worker_id = '${ravi}'`, /face scanner only/));
 check("supervisor cannot delete a face row", await refused(`delete from public.attendance where worker_id = '${ravi}'`, /Owner \/ Admin/));
 await db.exec(`update public.attendance set time_out = '17:00' where worker_id = '${ravi}'`);
 check("supervisor can still type an OUT time when there is no face OUT", (await db.query(`select time_out::text from public.attendance where worker_id = '${ravi}'`)).rows[0].time_out === "17:00:00");
-await db.exec(`insert into public.attendance (daily_report_id, project_id, worker_id, work_date, status, time_in, time_out, wage_type, wage_rate) values ('${report}', '${project}', '${arun}', '2026-12-14', 'present', '08:00', '17:00', 'daily', 0)`);
-check("manual lines still work", (await db.query(`select count(*)::int n from public.attendance`)).rows[0].n === 2);
+const manual = (day) => `insert into public.attendance (daily_report_id, project_id, worker_id, work_date, status, time_in, time_out, wage_type, wage_rate) values ('${report}', '${project}', '${arun}', '${day}', 'present', '08:00', '17:00', 'daily', 0)`;
+check("supervisor cannot type a worker into the list", await refused(manual("2026-12-14"), /only after a face and Emirates ID check-in/));
+await as(admin);
+check("owner cannot type a worker into the list either", await refused(manual("2026-12-14"), /only after a face and Emirates ID check-in/));
+// A line from before this rule (written here as the server) stays editable but cannot be moved.
+await as(null);
+await db.exec(manual("2026-12-14"));
+await as(sup);
+await db.exec(`update public.attendance set time_out = '18:00', headcount = 3 where worker_id = '${arun}'`);
+check("older typed lines can still be corrected", (await db.query(`select time_out::text t, headcount h from public.attendance where worker_id = '${arun}'`)).rows.every((row) => row.t === "18:00:00" && row.h === 3));
+check("a line cannot be moved to another worker", await refused(`update public.attendance set worker_id = '${ravi}', work_date = '2026-12-13' where worker_id = '${arun}'`, /cannot be moved/));
+check("a face check-in counts one person", await refused(`update public.attendance set headcount = 5 where worker_id = '${ravi}'`, /counts one person/));
+
+// Emirates ID: one ID, one worker, right shape.
+await as(null);
+await db.exec(`insert into public.worker_ids (worker_id, emirates_id) values ('${ravi}', '784199012345671')`);
+check("one Emirates ID cannot be two workers", await refused(`insert into public.worker_ids (worker_id, emirates_id) values ('${arun}', '784199012345671')`, /worker_ids_emirates_id_key/));
+check("a short Emirates ID is refused", await refused(`insert into public.worker_ids (worker_id, emirates_id) values ('${arun}', '7841990')`, /check/));
+check("only freelance or contract", await refused(`update public.workers set engagement = 'other' where id = '${arun}'`, /workers_engagement_check/));
+
+// Days worked: second project, an absent day and a half day.
+await db.exec(`insert into public.projects (name, client_id, code) values ('Tower', '${client}', '')`);
+const tower = (await db.query(`select id from public.projects where name = 'Tower'`)).rows[0].id;
+await db.exec(`insert into public.worker_projects (worker_id, project_id) values ('${arun}', '${project}'), ('${arun}', '${tower}')`);
+for (const [where, day, status] of [[project, "2026-12-11", "half_day"], [project, "2026-12-12", "absent"], [tower, "2026-12-13", "present"]]) {
+  const made = (await db.query(`insert into public.daily_reports (project_id, report_date, status) values ('${where}', '${day}', 'draft') returning id`)).rows[0].id;
+  await db.exec(`insert into public.attendance (daily_report_id, project_id, worker_id, work_date, status, time_in, time_out, wage_type, wage_rate) values ('${made}', '${where}', '${arun}', '${day}', '${status}', '08:00', '17:00', 'daily', 0)`);
+}
+await as(sup);
+const worked = (await db.query(`select * from public.worker_days('${project}')`)).rows;
+check("days worked: 2 here, 3 in all, absent not counted", worked.length === 1 && worked[0].days_here === 2 && worked[0].days_total === 3);
+check("no days shown for a project that is not theirs", (await db.query(`select * from public.worker_days('${tower}')`)).rows.length === 0);
+const ids = (await db.query(`select has_table_privilege('authenticated', 'public.worker_ids', 'select') s, has_table_privilege('authenticated', 'public.worker_ids', 'insert') i, has_table_privilege('anon', 'public.worker_ids', 'select') a, has_column_privilege('authenticated', 'public.workers', 'engagement', 'select') e, has_column_privilege('authenticated', 'public.workers', 'wage_rate', 'select') w`)).rows[0];
+check("browser roles cannot read or write Emirates IDs", !ids.s && !ids.i && !ids.a);
+check("freelance / contract is readable, the wage still is not", ids.e && !ids.w);
 const viewRow = (await db.query(`select face_in_check from public.attendance_for_user where worker_id = '${ravi}'`)).rows[0];
 check("view exposes the face link", viewRow.face_in_check === scan);
 

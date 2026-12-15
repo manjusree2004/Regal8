@@ -1,16 +1,18 @@
 import Link from "@/components/intent-link";
-import { FaceScanner, type FaceWorker } from "@/components/face-scanner";
+import { FaceScanner } from "@/components/face-scanner";
+import { WorkerRegister, type RegisterWorker } from "@/components/worker-register";
 import { uaeClock } from "@/lib/face-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { showEmiratesId } from "@/lib/worker-rules";
 
 export const dynamic = "force-dynamic";
 
 const tabs = [
-  { key: "scan", label: "Check IN / OUT" },
-  { key: "enrol", label: "Enrol faces" },
-  { key: "site", label: "Site location" },
+  { key: "scan", label: "Check-in" },
+  { key: "enrol", label: "Workers" },
+  { key: "site", label: "Site" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["key"];
@@ -50,13 +52,42 @@ export default async function FaceAttendancePage({
   const today = uaeClock(new Date()).date;
   const linked = await supabase.from("worker_projects").select("worker_id").eq("project_id", projectId);
   const ids = (linked.data ?? []).map((row) => row.worker_id as string);
-  const [workerRows, faceRows, checks] = await Promise.all([
-    ids.length ? supabase.from("workers").select("id, full_name, code, trade").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
+  const [workerRows, faceRows, checks, idRows, days] = await Promise.all([
+    ids.length ? supabase.from("workers").select("id, full_name, code, trade, phone, engagement, agreed_days, joined_on, nationality, emergency_contact").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
     ids.length ? admin.from("worker_faces").select("worker_id").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
     supabase.from("face_checks").select("id, worker_id, direction, result, reason, clock_time, distance_m, match_score").eq("project_id", projectId).eq("work_date", today).order("checked_at", { ascending: false }).limit(40),
+    ids.length ? admin.from("worker_ids").select("worker_id, emirates_id, expires_on, photo_path").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
+    supabase.rpc("worker_days", { target_project: projectId }),
   ]);
   const enrolled = new Set((faceRows.data ?? []).map((row) => row.worker_id as string));
-  const workers: FaceWorker[] = (workerRows.data ?? []).map((row) => ({ id: row.id, name: row.full_name, code: row.code, trade: row.trade, enrolled: enrolled.has(row.id) }));
+  if (workerRows.error && /engagement|agreed_days|joined_on/.test(workerRows.error.message)) return <Notice>Apply database migration 0022_worker_register.sql first.</Notice>;
+  const cards = new Map((idRows.data ?? []).map((row) => [row.worker_id as string, row]));
+  const worked = new Map(((days.data ?? []) as { worker_id: string; days_here: number; days_total: number}[]).map((row) => [row.worker_id, row]));
+  // The Emirates ID number goes only to an Owner / Admin. A supervisor is told that it is saved, not
+  // what it is, so the digits at check-in have to come from the worker's card.
+  const workers: RegisterWorker[] = (workerRows.data ?? []).map((row) => {
+    const card = cards.get(row.id);
+    return {
+      id: row.id,
+      name: row.full_name,
+      code: row.code,
+      trade: row.trade,
+      phone: row.phone,
+      engagement: row.engagement,
+      agreedDays: row.agreed_days,
+      joinedOn: row.joined_on,
+      nationality: row.nationality,
+      emergency: row.emergency_contact,
+      daysHere: worked.get(row.id)?.days_here ?? 0,
+      daysTotal: worked.get(row.id)?.days_total ?? 0,
+      enrolled: enrolled.has(row.id),
+      hasId: Boolean(card),
+      idExpired: Boolean(card?.expires_on && card.expires_on < today),
+      emiratesId: isAdmin && card ? showEmiratesId(card.emirates_id) : null,
+      idExpiry: isAdmin ? card?.expires_on ?? null : null,
+      hasCard: isAdmin && Boolean(card?.photo_path),
+    };
+  });
   const names = new Map(workers.map((worker) => [worker.id, worker.name]));
   const site = project.data.site_lat !== null && project.data.site_lng !== null
     ? { lat: Number(project.data.site_lat), lng: Number(project.data.site_lng), radius: Number(project.data.site_radius_m) }
@@ -67,9 +98,9 @@ export default async function FaceAttendancePage({
     <section className="mx-auto max-w-2xl space-y-3">
       <div>
         <Link href={`/attendance/${projectId}?date=${today}`} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Back to the attendance sheet</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">Face check-in</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{tab === "enrol" ? "Workers" : "Check-in"}</h1>
         <p className="mt-1 text-sm leading-6 text-[#6f6b64]">
-          {project.data.code} · {project.data.name}. The time comes from the server clock (UAE), never from the phone.
+          {project.data.code} · {project.data.name}.{tab === "scan" ? " The time comes from the server clock (UAE), never from the phone." : ""}
         </p>
       </div>
 
@@ -85,11 +116,11 @@ export default async function FaceAttendancePage({
         ))}
       </nav>
 
-      {tab === "scan" && !site ? <Notice>No site location yet. An Owner / Admin opens Site location while standing at the site.</Notice> : null}
-      {tab === "scan" && workers.length > 0 && enrolled.size === 0 ? <Notice>No worker on this project has an enrolled face yet. Use Enrol faces first.</Notice> : null}
-      {tab === "enrol" && workers.length === 0 ? <Notice>No workers on this project yet. Add them on the attendance sheet first.</Notice> : null}
-
-      <FaceScanner key={tab} projectId={projectId} mode={tab} workers={workers} isAdmin={isAdmin} site={site} />
+      {tab === "scan" && !site ? <Notice>No site location yet. An Owner / Admin opens Site while standing at the site.</Notice> : null}
+      {tab === "scan" && !workers.some((worker) => worker.enrolled && worker.hasId) ? <Notice>No worker is ready to check in yet. Open Workers and add their Emirates ID and face first.</Notice> : null}
+      {tab === "enrol"
+        ? <WorkerRegister projectId={projectId} workers={workers} isAdmin={isAdmin} today={today} />
+        : <FaceScanner key={tab} projectId={projectId} mode={tab} workers={workers} isAdmin={isAdmin} site={site} />}
 
       {tab === "scan" ? (
         <details className="rounded-[22px] border border-[#e6e1d8] bg-white p-4" open={accepted.length > 0}>
