@@ -70,13 +70,19 @@ export function metresBetween(lat1: number, lng1: number, lat2: number, lng2: nu
 export type Site = { lat: number | null; lng: number | null; radiusM: number };
 export type Fix = { lat: number; lng: number; accuracyM: number } | null;
 
+// Kilometres away usually means the site location was saved in the wrong place, not a worker off site.
+function farReason(distanceM: number, radiusM: number) {
+  if (distanceM < 5000) return `This phone is ${distanceM} m from the site; the limit is ${radiusM} m.`;
+  return `This phone is ${Math.round(distanceM / 1000).toLocaleString("en-US")} km from the site location saved for this project. If you are at the site, an Owner / Admin must stand here and save it again under Site.`;
+}
+
 // Inside the site circle. The GPS error is NOT added to the radius: a phone must show it is on site.
 export function placeVerdict(site: Site, fix: Fix) {
   if (site.lat === null || site.lng === null) return { ok: false, distanceM: null, reason: "This project has no site location yet. An Owner / Admin sets it on this screen, standing at the site." };
   if (!fix) return { ok: false, distanceM: null, reason: "Location is off. Turn on location for this browser and scan again." };
   if (fix.accuracyM > worstAccuracyM) return { ok: false, distanceM: null, reason: `Location is too rough (±${fix.accuracyM} m). Step outside or wait a few seconds, then scan again.` };
   const distanceM = metresBetween(site.lat, site.lng, fix.lat, fix.lng);
-  if (distanceM > site.radiusM) return { ok: false, distanceM, reason: `This phone is ${distanceM} m from the site; the limit is ${site.radiusM} m.` };
+  if (distanceM > site.radiusM) return { ok: false, distanceM, reason: farReason(distanceM, site.radiusM) };
   return { ok: true, distanceM, reason: null };
 }
 

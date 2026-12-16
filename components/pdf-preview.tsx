@@ -59,9 +59,9 @@ export function PdfPreview({ src }: { src: string }) {
     <div>
       {state === "loading" ? <p className="py-10 text-center text-sm text-[#8a857c]">Making the PDF preview...</p> : null}
       {state === "error" ? (
-        <p className="py-10 text-center text-sm text-[#8a4032]">The preview did not load. Save PDF still gives the full file.</p>
+        <p className="py-10 text-center text-sm text-[#8a4032]">The preview did not load. The file can still be saved.</p>
       ) : null}
-      {state === "ready" ? <p className="mb-2 text-xs text-[#8a857c]">{pages === 1 ? "1 page" : `${pages} pages`} · exactly what Save PDF gives</p> : null}
+      {state === "ready" ? <p className="mb-2 text-xs text-[#8a857c]">{pages === 1 ? "1 page" : `${pages} pages`} · exactly what will be saved</p> : null}
       <div ref={holder} className="space-y-3" />
     </div>
   );

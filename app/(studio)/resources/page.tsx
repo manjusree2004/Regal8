@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { AdminDelete } from "@/components/admin-delete";
 import { EquipmentForm, ResourceUpload } from "@/components/resource-forms";
@@ -119,7 +120,7 @@ export default async function ResourcesPage({
                     row.category,
                     projectName(row.projects),
                     shortDate(String(row.created_at).slice(0, 10)),
-                    <a key={row.id} className="rounded-full bg-[#1c1c1a] px-3 py-1.5 text-xs text-white" href={`/resources/open/${row.id}`}>Open</a>,
+                    <FileButton key={row.id} title={row.title} className="rounded-full bg-[#1c1c1a] px-3 py-1.5 text-xs text-white" href={`/resources/open/${row.id}`}>Open</FileButton>,
                     ...(canDelete ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="document" name={row.title} />] : []),
                   ],
                 };

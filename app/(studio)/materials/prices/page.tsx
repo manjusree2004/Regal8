@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import { activateBaseline, approveBaseline, uploadPriceList } from "@/app/actions/procurement";
 import { ModuleScreen, StagePanel, StatusPill } from "@/components/materials-kit";
 import { DataTable } from "@/components/studio-table";
@@ -39,7 +40,7 @@ export default async function PriceListPage({
           Upload Excel Price List
         </label>
       ) : null}
-      extra={<a href="/api/materials/template" className="inline-flex h-10 items-center rounded-full border border-[#e7e0d4] px-4 text-sm">Download workbook</a>}
+      extra={<FileButton href="/api/materials/template" className="inline-flex h-10 items-center rounded-full border border-[#e7e0d4] px-4 text-sm">Download workbook</FileButton>}
     >
       {query.notice === "active" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">That price list is now the active baseline. Older lists stay available.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}

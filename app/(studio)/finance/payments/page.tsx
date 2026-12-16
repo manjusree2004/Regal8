@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { AdminDelete } from "@/components/admin-delete";
 import { loadPayments, paymentStatusLabel } from "@/lib/payments";
@@ -123,7 +124,7 @@ export default async function PaymentsPage({
       <p className="text-sm text-[#6f6b64]">
         <Link href="/finance" className="underline-offset-4 hover:underline">Back to finance</Link>
         {" · "}
-        <Link href="/finance/payments/export" className="underline-offset-4 hover:underline">Export this list as CSV</Link>
+        <FileButton href="/finance/payments/export" className="underline-offset-4 hover:underline">Export this list as CSV</FileButton>
       </p>
     </section>
   );

@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { AttendanceSheet } from "@/components/attendance-sheet";
 import { loadAttendance } from "@/lib/attendance";
@@ -47,9 +48,9 @@ export default async function ProjectAttendancePage({
                 Workers
               </Link>
             ) : null}
-            <a className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:flex-none" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
+            <FileButton className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm sm:flex-none" href={`/attendance/export?date=${data.date}&project=${data.projectId}`}>
               Export day
-            </a>
+            </FileButton>
           </div>
         ) : null}
       </div>
@@ -105,9 +106,9 @@ export default async function ProjectAttendancePage({
             </p>
           )}
           <Link className="mr-4 mt-3 inline-block text-sm underline-offset-4 hover:underline" href={`/attendance/history?project=${data.projectId}`}>History</Link>
-          <a className="mt-3 inline-block text-sm underline-offset-4 hover:underline" href={`/attendance/export?project=${data.projectId}&from=${bounds.start}&to=${bounds.end}`}>
+          <FileButton className="mt-3 inline-block text-sm underline-offset-4 hover:underline" href={`/attendance/export?project=${data.projectId}&from=${bounds.start}&to=${bounds.end}`}>
             Export month
-          </a>
+          </FileButton>
         </article>
       ) : null}
     </section>

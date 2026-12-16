@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
 import { BooksEditor } from "@/components/finance-board";
@@ -367,9 +368,9 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
               file.title,
               file.category,
               <span key={file.id} className="flex items-center gap-2">
-                <a href={`/resources/open/${file.id}`} className="inline-flex h-8 items-center rounded-full border border-[#e6e1d8] px-3 text-xs">
+                <FileButton title={file.title} href={`/resources/open/${file.id}`} className="inline-flex h-8 items-center rounded-full border border-[#e6e1d8] px-3 text-xs">
                   Open
-                </a>
+                </FileButton>
                 {canManage ? <RemoveFile projectId={projectId} fileId={file.id} name={file.title} /> : null}
               </span>,
             ],

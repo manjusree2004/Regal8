@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { loadHistory, readHistoryFilters } from "@/lib/attendance-history";
 import { createClient } from "@/lib/supabase/server";
@@ -35,7 +36,7 @@ export default async function AttendanceHistoryPage({ searchParams }: { searchPa
           <Link href="/attendance" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Attendance</Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">Attendance history</h1>
         </div>
-        <a href={`/attendance/history/export?${query}`} className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Export this list</a>
+        <FileButton href={`/attendance/history/export?${query}`} className="inline-flex h-11 items-center justify-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Export this list</FileButton>
       </div>
       <form action="/attendance/history" className="grid grid-cols-2 gap-3 rounded-[22px] border border-[#e6e1d8] bg-white p-4 text-sm text-[#6f6b64] lg:grid-cols-4">
         <label className="col-span-2 block min-w-0 lg:col-span-1">Project<select name="project" defaultValue={filters.project ?? ""} className={field}><option value="">All projects</option>{(projects.data ?? []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>

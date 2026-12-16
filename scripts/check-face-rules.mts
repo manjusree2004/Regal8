@@ -1,5 +1,6 @@
 // Unit checks for lib/face-rules.ts. Run: node scripts/check-face-rules.mts
 import { averageDescriptor, bestMatch, challengeSteps, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor, workerVerdict } from "../lib/face-rules.ts";
+import { parseCsv } from "../lib/csv.ts";
 import { attendanceLabel, daysLabel, faceStatusLabel, readEmiratesId, readPhone, showEmiratesId } from "../lib/worker-rules.ts";
 
 let passed = 0;
@@ -102,5 +103,9 @@ check("phone with spaces is read", readPhone("+971 50 123 4567") === "+971 50 12
 check("letters are not a phone", readPhone("call Ravi") === null);
 check("labels", faceStatusLabel("failed") === "Enrolment failed" && attendanceLabel("sick_leave") === "Sick leave");
 check("days against agreed days", daysLabel(12, 30) === "12 of 30 days" && daysLabel(1, null) === "1 day");
+
+const far = placeVerdict({ lat: 11.6, lng: 79.5, radiusM: 150 }, { lat: 25.4, lng: 55.6, accuracyM: 7 });
+check("a site saved in another country says so in km", !far.ok && /^This phone is [\d,]+ km from the site location saved/.test(far.reason ?? ""));
+check("an export reads back with commas, quotes, line breaks and the Excel mark", JSON.stringify(parseCsv('\uFEFFName,Note\r\n"Ali, Omar","said ""ok""\nthen left"\r\nRavi,')) === JSON.stringify([["Name", "Note"], ["Ali, Omar", 'said "ok"\nthen left'], ["Ravi", ""]]));
 
 console.log(`face rules checks: ${passed} passed`);

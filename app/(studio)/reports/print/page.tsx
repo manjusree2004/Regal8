@@ -1,3 +1,4 @@
+import { FileButton } from "@/components/file-button";
 import Link from "@/components/intent-link";
 import { PrintButton } from "@/components/print-button";
 import { SaveFileLink } from "@/components/save-file-link";
@@ -32,9 +33,9 @@ export default async function ReportPreviewPage({
       <SaveFileLink href={`/reports/pdf?${query.toString()}`} className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-5 text-sm text-white">
         Save PDF
       </SaveFileLink>
-      <SaveFileLink href={`/reports/export?${query.toString()}`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">
+      <FileButton href={`/reports/export?${query.toString()}`} className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">
         CSV
-      </SaveFileLink>
+      </FileButton>
       <span className="hidden lg:inline-flex"><PrintButton /></span>
     </div>
   );
