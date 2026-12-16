@@ -9,6 +9,7 @@ import { MaterialsNav } from "@/components/materials-nav";
 import { PhoneApp } from "@/components/phone-app";
 import { DeviceAlertsBar, DeviceAlertsRow } from "@/components/device-alerts";
 import { Sidebar } from "@/components/sidebar";
+import { liveScreenNeedsRefresh } from "@/lib/live-refresh";
 import { cleanNoticeText } from "@/lib/notice-text";
 
 export type ShellNotice = {
@@ -58,8 +59,8 @@ function noticeHref(link: string) {
   }
 }
 
-// Tables whose changes refresh open pages (see the "Live pages" effect). Must match
-// supabase/migrations/0016_live_pages.sql, which adds them to the realtime publication.
+// Tables published for live updates (supabase/migrations/0016_live_pages.sql).
+// A change refreshes only the screen that shows that table. See lib/live-refresh.ts.
 const liveTables = [
   "tasks",
   "task_updates",
@@ -95,6 +96,8 @@ export function StudioShell({
   const search = useSearchParams().toString();
   const router = useRouter();
   const routerRef = useRef(router);
+  const placeRef = useRef({ pathname, search });
+  placeRef.current = { pathname, search };
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
@@ -221,11 +224,11 @@ export function StudioShell({
     };
   }, [signedIn, userId]);
 
-  // Live pages: when anyone adds or changes a task, project, attendance line, report, document,
-  // payment or material, every open screen re-reads its page within about a second. Before
-  // this, a task added by one person only appeared for others after they reloaded.
-  // A separate channel from the bell, so a table missing from the realtime publication can
-  // never break notifications. Row-level security decides which changes each person hears.
+  // Live pages: a change re-reads the open screen only when that screen shows the changed
+  // table. An attendance mark does not reload Finance, and a site photo does not reload Tasks.
+  // The bell above is a separate channel, so a missing table cannot break notifications.
+  // Row-level security still decides which changes each person hears. The person who saved
+  // already refreshes their own screen from the action that saved.
   useEffect(() => {
     if (!signedIn || !userId) return;
     let active = true;
@@ -262,7 +265,14 @@ export function StudioShell({
 
       let channel = supabase.channel(`live-${userId}`);
       for (const table of liveTables) {
-        channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, schedule);
+        channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
+          const next = payload.new as { project_id?: unknown; current_path?: unknown } | null;
+          const previous = payload.old as { project_id?: unknown; current_path?: unknown } | null;
+          const row = next && Object.keys(next).length > 0 ? next : previous;
+          const here = placeRef.current;
+          if (!liveScreenNeedsRefresh(here.pathname, here.search, table, row)) return;
+          schedule();
+        });
       }
       channel.subscribe((status) => {
         if (active && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) console.warn("[live] channel", status);
