@@ -68,9 +68,10 @@ function eyeOpen(face: FaceOut) {
 }
 
 type Fix = { lat: number; lng: number; acc: number } | null;
-// Which way the mesh angles grow. Set from a measured scan, so "left" is the worker's own left.
-const leftSign = 1;
-const upSign = 1;
+// Which way the library's angles grow, measured 2026-12-16 on 222 faces (yaw against nose position:
+// -0.99): turning to your own right, and looking down, are positive.
+const leftSign = -1;
+const upSign = -1;
 type Stage = "idle" | "loading" | "face" | "moves" | "sending" | "verified" | "done" | "failed";
 type Proof = { steps: Move[]; real: number; live: number; descriptors: number[][] };
 export type ScanWorker = { id: string; name: string; code: string };
@@ -83,8 +84,7 @@ const badge: Record<Outcome, string> = {
   location: "Location problem",
   blocked: "Cannot mark",
 };
-// Head turn and tilt, in radians from the worker's own straight look. Measured, not guessed:
-// see scripts/check-face-rules.mts for the rule side and the scan test notes in the project log.
+// Head turn and tilt in radians from the worker's own straight look: about 17 and 10 degrees.
 const turnBy = 0.3;
 const tiltBy = 0.17;
 const straight = 0.14;

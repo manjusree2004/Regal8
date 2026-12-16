@@ -83,7 +83,7 @@ export function placeVerdict(site: Site, fix: Fix) {
 // Movements the phone can ask for. Blink is always one of them; the order is random every time.
 export const moves = ["blink", "left", "right", "up", "down"] as const;
 export type Move = (typeof moves)[number];
-export const moveLabel: Record<Move, string> = { blink: "Blink", left: "Turn left", right: "Turn right", up: "Look up", down: "Look down" };
+export const moveLabel: Record<Move, string> = { blink: "Blink slowly", left: "Turn left", right: "Turn right", up: "Look up", down: "Look down" };
 
 // pick(n) returns a whole number from 0 to n - 1; the server passes a secure random one.
 export function challengeSteps(pick: (n: number) => number): Move[] {

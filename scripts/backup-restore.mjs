@@ -36,7 +36,7 @@ const tables = [
   "company_settings", "profiles", "clients", "projects", "project_members", "invitations",
   "workers", "worker_projects", "suppliers", "material_items", "equipment_items",
   "tasks", "task_updates", "deadline_changes", "daily_reports", "work_progress",
-  "worker_ids", "worker_faces", "face_challenges", "face_checks", "attendance",
+  "worker_ids", "worker_faces", "face_challenges", "face_checks", "attendance_exceptions", "attendance", "worker_identity_log",
   "material_movements", "material_transactions", "equipment_usage",
   "expenses", "client_receipts", "payment_requests", "payment_request_events",
   "snags", "snag_events", "snag_comments", "snag_files",

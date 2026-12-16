@@ -111,7 +111,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: {
     <div className="space-y-3">
       <button type="button" onClick={() => open({ kind: "form", worker: null })} className="h-12 w-full rounded-full bg-[#1c1c1a] px-6 text-sm font-medium text-white">Add a worker</button>
       <form onSubmit={join} className="flex gap-2">
-        <input name="code" aria-label="Worker ID" autoComplete="off" placeholder="Already registered? WRK-001" className="h-11 min-w-0 flex-1 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm" />
+        <input name="code" aria-label="Worker ID" autoComplete="off" placeholder="WRK-001" className="h-11 min-w-0 flex-1 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm" />
         <button disabled={busy} className="h-11 shrink-0 rounded-full border border-[#e6e1d8] bg-white px-4 text-sm disabled:opacity-50">Add by Worker ID</button>
       </form>
       {banner}

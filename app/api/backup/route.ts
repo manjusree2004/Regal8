@@ -18,7 +18,7 @@ const tables = [
   "profiles", "clients", "projects", "project_members", "invitations", "company_settings",
   "tasks", "task_updates", "deadline_changes", "work_progress", "daily_reports",
   "work_stages", "work_activities", "daily_work_items", "site_updates",
-  "attendance", "workers", "worker_projects", "worker_ids", "worker_faces", "face_challenges", "face_checks",
+  "attendance", "workers", "worker_projects", "worker_ids", "worker_faces", "face_challenges", "face_checks", "attendance_exceptions", "worker_identity_log",
   "material_items", "material_movements", "material_transactions", "suppliers",
   "purchases", "purchase_items", "price_history", "price_baselines", "price_baseline_items", "material_allocations",
   "equipment_items", "equipment_usage",
