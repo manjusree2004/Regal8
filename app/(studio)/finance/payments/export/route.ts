@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { toCsv } from "@/lib/format";
+import { datedName, nameHeader } from "@/lib/file-name";
+import { todayIso, toCsv } from "@/lib/format";
 import { loadPayments } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   return new NextResponse(toCsv([header, ...body]), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": "attachment; filename=\"payment-requests.csv\"",
+      "Content-Disposition": nameHeader(datedName(todayIso(), "Payment requests", ".csv")),
     },
   });
 }

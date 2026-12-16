@@ -2,6 +2,7 @@ import { ownerBooksDescription } from "@/lib/finance-books";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { monthBounds, todayIso } from "@/lib/format";
+import { datedName } from "@/lib/file-name";
 import { fetchAll } from "@/lib/fetch-all";
 import { loadSnagStatusCounts, loadTaskStatusCounts, type StatusCount } from "@/lib/screen-summaries";
 import { isUuid } from "@/lib/settings-query";
@@ -393,4 +394,11 @@ function dailyBriefing(input: {
     .sort((a, b) => b.spent - b.received - (a.spent - a.received))[0];
   if (over) lines.push(`${over.project} has recorded costs above money received in the project summary.`);
   return lines;
+}
+
+// "2026-12-16 Daily report P3.pdf" for one day, "2026-12-01 to 2026-12-16 Report.csv" for a range.
+export function reportFileName(data: { from: string; to: string; projectId: string; projects: { id: string; name: string }[] }, ending: string) {
+  const project = data.projects.find((item) => item.id === data.projectId)?.name ?? "";
+  const oneDay = data.from === data.to;
+  return datedName(oneDay ? data.from : `${data.from} to ${data.to}`, `${oneDay ? "Daily report" : "Report"} ${project}`, ending);
 }

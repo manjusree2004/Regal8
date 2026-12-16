@@ -1,6 +1,7 @@
 // Unit checks for lib/face-rules.ts. Run: node scripts/check-face-rules.mts
 import { averageDescriptor, bestMatch, challengeSteps, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor, workerVerdict } from "../lib/face-rules.ts";
 import { parseCsv } from "../lib/csv.ts";
+import { datedName, nameFromHeader, nameHeader } from "../lib/file-name.ts";
 import { attendanceLabel, daysLabel, faceStatusLabel, readEmiratesId, readPhone, showEmiratesId } from "../lib/worker-rules.ts";
 
 let passed = 0;
@@ -107,5 +108,10 @@ check("days against agreed days", daysLabel(12, 30) === "12 of 30 days" && daysL
 const far = placeVerdict({ lat: 11.6, lng: 79.5, radiusM: 150 }, { lat: 25.4, lng: 55.6, accuracyM: 7 });
 check("a site saved in another country says so in km", !far.ok && /^This phone is [\d,]+ km from the site location saved/.test(far.reason ?? ""));
 check("an export reads back with commas, quotes, line breaks and the Excel mark", JSON.stringify(parseCsv('\uFEFFName,Note\r\n"Ali, Omar","said ""ok""\nthen left"\r\nRavi,')) === JSON.stringify([["Name", "Note"], ["Ali, Omar", 'said "ok"\nthen left'], ["Ravi", ""]]));
+
+check("a file name is the date, then the title", datedName("2026-12-16", "Attendance P3", ".csv") === "2026-12-16 Attendance P3.csv" && datedName("2026-12-16", "Attendance ", ".csv") === "2026-12-16 Attendance.csv" && datedName("2026-12-16", 'Bill 12/05: "A"') === "2026-12-16 Bill 12-05- -A-");
+for (const name of ["2026-12-16 Attendance P3.csv", "2026-12-16 \u0645\u0648\u0642\u0639 (1)'s 50%.pdf"]) {
+  check(`a file name survives its header: ${name.length}`, nameFromHeader(nameHeader(name)) === name && /^[\x20-\x7e]+$/.test(nameHeader(name)));
+}
 
 console.log(`face rules checks: ${passed} passed`);

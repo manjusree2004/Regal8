@@ -1,7 +1,8 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { NextResponse } from "next/server";
 import { ReportDocument } from "@/components/report-document";
-import { loadReports } from "@/lib/reports";
+import { nameHeader } from "@/lib/file-name";
+import { loadReports, reportFileName } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,11 +16,10 @@ export async function GET(request: Request) {
   });
   if (!data.signedIn) return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
   const buffer = await renderToBuffer(<ReportDocument data={data} />);
-  const name = data.from === data.to ? `regal-daily-${data.from}.pdf` : `regal-report-${data.from}-to-${data.to}.pdf`;
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${name}"`,
+      "Content-Disposition": nameHeader(reportFileName(data, ".pdf")),
     },
   });
 }

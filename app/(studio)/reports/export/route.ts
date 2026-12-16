@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { nameHeader } from "@/lib/file-name";
 import { toCsv } from "@/lib/format";
-import { loadReports } from "@/lib/reports";
+import { loadReports, reportFileName } from "@/lib/reports";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   return new NextResponse(toCsv(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="regal-report-${data.from}-to-${data.to}.csv"`,
+      "Content-Disposition": nameHeader(reportFileName(data, ".csv")),
     },
   });
 }

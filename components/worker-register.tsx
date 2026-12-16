@@ -174,7 +174,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: {
                     <button type="button" onClick={() => open({ kind: "face", workerId: worker.id })} className="h-11 rounded-full border border-[#e6e1d8] px-4">{worker.enrolled ? "Replace face" : "Enrol face"}</button>
                   ) : null}
                   {worker.hasCard ? (
-                    <FileButton href={`/attendance/${projectId}/card/${worker.id}`} title={`${worker.name} Emirates ID`} className="h-11 rounded-full border border-[#e6e1d8] px-4">ID card</FileButton>
+                    <FileButton href={`/attendance/${projectId}/card/${worker.id}`} title={`Emirates ID ${worker.name}`} className="h-11 rounded-full border border-[#e6e1d8] px-4">ID card</FileButton>
                   ) : null}
                   {worker.enrolled && isAdmin ? (
                     <button type="button" disabled={busy} onClick={() => forget(worker)} className="h-11 px-2 text-[#8a4032] underline-offset-4 hover:underline disabled:opacity-50">Delete face</button>

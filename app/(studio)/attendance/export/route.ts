@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { loadAttendance } from "@/lib/attendance";
 import { shiftHours } from "@/lib/crew-pay";
-import { monthBounds, toCsv } from "@/lib/format";
+import { datedName, nameHeader } from "@/lib/file-name";
+import { toCsv } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
@@ -61,11 +62,13 @@ export async function GET(request: Request) {
       if (showWages) line.push(row.final_wage ?? "");
       return line;
     });
-    const label = monthBounds(from).label;
+    const site = await supabase.from("projects").select("name").eq("id", project).maybeSingle();
+    // A whole month is named "2026-12", which sorts just before its own days.
+    const when = from.slice(0, 7) === to.slice(0, 7) ? from.slice(0, 7) : `${from} to ${to}`;
     return new NextResponse(toCsv([header, ...body]), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="attendance-${label.replaceAll(" ", "-").toLowerCase()}.csv"`,
+        "Content-Disposition": nameHeader(datedName(when, `Attendance ${site.data?.name ?? ""}`, ".csv")),
       },
     });
   }
@@ -96,7 +99,7 @@ export async function GET(request: Request) {
   return new NextResponse(toCsv([header, ...body]), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="attendance-${data.date}.csv"`,
+      "Content-Disposition": nameHeader(datedName(data.date, `Attendance ${projectName}`, ".csv")),
     },
   });
 }

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PdfPreview } from "@/components/pdf-preview";
 import { parseCsv } from "@/lib/csv";
+import { datedName, nameFromHeader } from "@/lib/file-name";
+import { todayIso } from "@/lib/format";
 import { giveFile } from "@/lib/give-file";
 
 // Every export and saved document opens here first, inside the app: read it, then press Save, or
@@ -51,7 +53,7 @@ function FileView({ href, title, onClose }: { href: string; title?: string; onCl
         throw new Error(typeof said?.error === "string" ? said.error : "The file could not be opened.");
       }
       const blob = await response.blob();
-      const name = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? title ?? "regal-file";
+      const name = nameFromHeader(response.headers.get("Content-Disposition")) ?? datedName(todayIso(), title ?? "File");
       const type = blob.type.split(";")[0] || "application/octet-stream";
       const file = new File([blob], withEnding(name, type), { type });
       const rows = type === "text/csv" ? parseCsv(await blob.text()) : null;

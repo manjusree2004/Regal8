@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { nameFromHeader } from "@/lib/file-name";
 
 // On a phone, opening a PDF or CSV link shows the file with no Save button, and inside the
 // home-screen app there is no way back to REGAL 8. So on phones this fetches the file and
@@ -82,7 +83,7 @@ export function SaveFileLink({
           const response = await fetch(href, { credentials: "same-origin" });
           if (!response.ok) throw new Error("The file was not made.");
           const blob = await response.blob();
-          const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "regal-report";
+          const name = nameFromHeader(response.headers.get("Content-Disposition")) ?? "Report";
           const next = new File([blob], name, { type: blob.type || "application/octet-stream" });
           if (typeof navigator.canShare === "function" && navigator.canShare({ files: [next] })) {
             setFile(next);
