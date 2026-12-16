@@ -92,7 +92,8 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
   // One round trip instead of three: memberships, the lists and the settings do not depend on
   // each other. Suppliers are fetched up front and dropped below if this person may not see them.
   const [membershipsResult, stock, ledger, projects, suppliersResult, settings] = await Promise.all([
-    supabase.from("project_members").select("can_view_costs"),
+    // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
+    supabase.from("project_members").select("can_view_costs").eq("user_id", session.userId ?? ""),
     supabase.from("material_stock").select("id, code, name, category, unit, minimum_qty, storage_location, notes, specification, active, unit_cost, supplier_id, supplier_name, available_qty").order("name"),
     filters?.includeLedger
       ? supabase.from("material_ledger").select("id, material_item_id, project_id, kind, quantity, txn_date, reference, notes, material_name, material_code, unit, project_name, unit_cost, amount, supplier_name, actor_name").order("txn_date", { ascending: false }).limit(300)

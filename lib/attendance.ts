@@ -160,7 +160,8 @@ export async function loadAttendance(filters: {
 
   const [projects, memberships, settings] = await Promise.all([
     supabase.from("projects").select("id, name, code").order("name"),
-    supabase.from("project_members").select("project_id, can_edit, can_view_wages"),
+    // Own rows only: RLS also returns teammates' rows, and their rights are not this person's.
+    supabase.from("project_members").select("project_id, can_edit, can_view_wages").eq("user_id", session.userId ?? ""),
     supabase.from("company_settings").select("standard_hours, ot_multiplier, currency").eq("id", 1).maybeSingle(),
   ]);
   if (projects.error) return { ...empty, error: projects.error.message };

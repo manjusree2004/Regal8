@@ -202,7 +202,8 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     stockResult,
     ledgerResult,
   ] = await Promise.all([
-    supabase.from("project_members").select("can_edit, can_upload, can_view_costs"),
+    // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
+    supabase.from("project_members").select("can_edit, can_upload, can_view_costs").eq("user_id", session.userId ?? ""),
     supabase.from("projects").select("id, name, status, expected_completion, budget, clients(name)"),
     fetchAll(() => supabase.from("tasks").select("id, project_id, title, status, deadline, completion_percent, updated_at", { count: "exact" }).order("id")),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),

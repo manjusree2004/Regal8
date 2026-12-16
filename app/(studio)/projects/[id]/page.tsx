@@ -77,7 +77,8 @@ export default async function ProjectDetailPage({
       .select("id, title, status, priority, deadline, completion_percent, assignee_id")
       .eq("project_id", id)
       .order("deadline", { ascending: true, nullsFirst: false }),
-    supabase!.from("project_members").select("can_view_costs").eq("project_id", id),
+    // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
+    supabase!.from("project_members").select("can_view_costs").eq("project_id", id).eq("user_id", session.userId ?? ""),
   ]);
   const projectResult = withBuilding.error?.message.includes("building_config")
     ? await supabase!
