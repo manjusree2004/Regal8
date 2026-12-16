@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = await loadMaterialCentre();
+  const data = await loadMaterialCentre({ includeStock: false, includeProjects: false, includeSuppliers: false, includeSettings: false });
   if (!data.access.suppliers) return <p className="text-sm text-[#6f6b64]">Supplier details are hidden for this account.</p>;
   const supabase = await createClient();
   if (!supabase) return <p className="text-sm text-[#6f6b64]">Supabase is not connected.</p>;

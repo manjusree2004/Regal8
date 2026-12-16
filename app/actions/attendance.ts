@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { clockMinutes } from "@/lib/crew-pay";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 
 const wageTypes = new Set(["daily", "hourly", "fixed"]);
@@ -50,6 +51,7 @@ export async function submitAttendance(formData: FormData) {
   if (updateError) return { error: updateError.message };
   revalidatePath("/attendance", "layout");
   revalidatePath("/reports");
+  forgetReports();
   return { error: null };
 }
 
@@ -175,6 +177,7 @@ export async function saveAttendanceDay(formData: FormData) {
   }
   revalidatePath("/attendance", "layout");
   revalidatePath("/reports");
+  forgetReports();
   if (wageNote.length > 0) {
     return { error: "Attendance was saved. The wage rate was not updated for every worker. Apply the latest database migration, then save again." };
   }

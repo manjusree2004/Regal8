@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deliverPushes } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
 
@@ -60,12 +61,14 @@ export async function createPaymentRequest(formData: FormData) {
     if (attached.error) {
       // The request itself is saved. Staying on the form invited a second Save and a duplicate
       // request, so open the saved request and say there that the document is missing.
+      forgetReports();
       revalidatePath("/finance/payments");
       revalidatePath("/finance");
       await deliverPushes();
       redirect(`/finance/payments/${data.id}?attachment=failed`);
     }
   }
+  forgetReports();
   revalidatePath("/finance/payments");
   revalidatePath("/finance");
   await deliverPushes();
@@ -85,6 +88,7 @@ export async function decidePaymentRequest(formData: FormData) {
     .update({ status, decision_note: String(formData.get("note") ?? "").trim() || null })
     .eq("id", id);
   if (updateError) return { error: updateError.message };
+  forgetReports();
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance/payments");
   revalidatePath("/finance");
@@ -135,6 +139,7 @@ export async function savePaymentProof(formData: FormData) {
     })
     .eq("id", id);
   if (updateError) return { error: updateError.message };
+  forgetReports();
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
   revalidatePath("/finance/transactions");
@@ -151,6 +156,7 @@ export async function confirmPayment(formData: FormData) {
   if (!id) return { error: "Choose a payment request." };
   const { error: updateError } = await supabase.from("payment_requests").update({ status: "paid" }).eq("id", id);
   if (updateError) return { error: updateError.message };
+  forgetReports();
   revalidatePath(`/finance/payments/${id}`);
   revalidatePath("/finance");
   revalidatePath("/finance/transactions");

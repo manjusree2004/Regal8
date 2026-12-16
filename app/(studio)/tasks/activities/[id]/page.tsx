@@ -63,10 +63,11 @@ export default async function ActivityPage({ params, searchParams }: { params: P
   const rows = (items.data ?? []) as Item[];
   const names = new Map((people.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
   const projectId = stage.data?.project_id ?? "";
+  const showUpdates = view === "updates";
   const [project, photos, updates, membership] = await Promise.all([
     projectId ? supabase!.from("projects").select("name, code").eq("id", projectId).maybeSingle() : Promise.resolve({ data: null }),
-    projectId ? loadSitePhotos(projectId) : Promise.resolve({ error: null, days: [] as { date: string; photos: SitePhoto[] }[], lastStage: "", lastZone: "", zones: [] as string[] }),
-    rows.length
+    showUpdates && projectId ? loadSitePhotos(projectId) : Promise.resolve({ error: null, days: [] as { date: string; photos: SitePhoto[] }[], lastStage: "", lastZone: "", zones: [] as string[] }),
+    showUpdates && rows.length
       ? supabase!.from("site_updates").select("id, item_id, update_date, title, notes, workers_count, work_hours").in("item_id", rows.map((row) => row.id)).order("update_date", { ascending: false })
       : Promise.resolve({ data: [] as Update[] }),
     session.userId && projectId

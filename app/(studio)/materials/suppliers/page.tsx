@@ -15,7 +15,7 @@ export default async function SuppliersPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const filters = await searchParams;
-  const data = await loadMaterialCentre({ includeLedger: true });
+  const data = await loadMaterialCentre({ includeLedger: true, includeStock: false, includeProjects: false, includeSuppliers: false, includeSettings: false });
   if (!data.access.suppliers) {
     return <p className="text-sm text-[#6f6b64]">Supplier details are hidden for this account.</p>;
   }

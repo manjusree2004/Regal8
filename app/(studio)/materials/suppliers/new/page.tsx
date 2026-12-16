@@ -1,12 +1,12 @@
 import { saveSupplier } from "@/app/actions/materials";
 import { Field, RecordForm } from "@/components/record-form";
-import { loadMaterialCentre } from "@/lib/materials";
+import { loadMaterialGate } from "@/lib/materials";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewSupplierPage() {
-  const data = await loadMaterialCentre();
-  if (!data.access.admin) return <p className="text-sm text-[#6f6b64]">Only an admin can add a supplier.</p>;
+  const access = await loadMaterialGate();
+  if (!access.admin) return <p className="text-sm text-[#6f6b64]">Only an admin can add a supplier.</p>;
   return (
     <RecordForm title="Add supplier" description="The supplier can then be chosen on materials and receipts." action={saveSupplier}>
       <Field label="Name" name="name" required />

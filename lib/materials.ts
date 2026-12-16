@@ -69,7 +69,21 @@ function num(value: unknown) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export async function loadMaterialCentre(filters?: { q?: string; category?: string; stock?: string; includeLedger?: boolean }) {
+export async function loadMaterialGate() {
+  const session = await loadStudioSession();
+  return materialAccess(session, false);
+}
+
+export async function loadMaterialCentre(filters?: {
+  q?: string;
+  category?: string;
+  stock?: string;
+  includeLedger?: boolean;
+  includeStock?: boolean;
+  includeProjects?: boolean;
+  includeSuppliers?: boolean;
+  includeSettings?: boolean;
+}) {
   const session = await loadStudioSession();
   const access = materialAccess(session, false);
   const empty = {
@@ -91,16 +105,24 @@ export async function loadMaterialCentre(filters?: { q?: string; category?: stri
 
   // One round trip instead of three: memberships, the lists and the settings do not depend on
   // each other. Suppliers are fetched up front and dropped below if this person may not see them.
+  const wantStock = filters?.includeStock !== false;
+  const wantLedger = Boolean(filters?.includeLedger);
+  const wantProjects = filters?.includeProjects !== false;
+  const wantSuppliers = filters?.includeSuppliers !== false;
+  const wantSettings = filters?.includeSettings !== false;
+  const none = { data: [] as never[], error: null };
   const [membershipsResult, stock, ledger, projects, suppliersResult, settings] = await Promise.all([
     // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
     supabase.from("project_members").select("can_view_costs").eq("user_id", session.userId ?? ""),
-    supabase.from("material_stock").select("id, code, name, category, unit, minimum_qty, storage_location, notes, specification, active, unit_cost, supplier_id, supplier_name, available_qty").order("name"),
-    filters?.includeLedger
+    wantStock
+      ? supabase.from("material_stock").select("id, code, name, category, unit, minimum_qty, storage_location, notes, specification, active, unit_cost, supplier_id, supplier_name, available_qty").order("name")
+      : Promise.resolve(none),
+    wantLedger
       ? supabase.from("material_ledger").select("id, material_item_id, project_id, kind, quantity, txn_date, reference, notes, material_name, material_code, unit, project_name, unit_cost, amount, supplier_name, actor_name").order("txn_date", { ascending: false }).limit(300)
-      : Promise.resolve({ data: [], error: null }),
-    supabase.from("projects").select("id, name").order("name"),
-    supabase.from("suppliers").select("id, name").eq("active", true).order("name"),
-    supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle(),
+      : Promise.resolve(none),
+    wantProjects ? supabase.from("projects").select("id, name").order("name") : Promise.resolve(none),
+    wantSuppliers ? supabase.from("suppliers").select("id, name").eq("active", true).order("name") : Promise.resolve(none),
+    wantSettings ? supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const money = session.role === "admin" || (membershipsResult.data ?? []).some((row) => row.can_view_costs);
   const allowed = materialAccess(session, money);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deliverPushes, notifyAssignee } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 import { snagCategories } from "@/lib/snags";
 import { studioToday } from "@/lib/today";
@@ -91,6 +92,7 @@ export async function createSnag(formData: FormData) {
   }
 
   const fileNote = await storeSnagFiles(supabase, snag.id, userId, formData.getAll("files"), "reference");
+  forgetReports();
   revalidatePath(`/projects/${projectId}`);
   await deliverPushes();
   if (fileNote) return { error: `The snag was saved, but a file was not: ${fileNote}` };
@@ -110,6 +112,7 @@ export async function updateSnagStatus(formData: FormData) {
   const { error: updateError } = await supabase.from("snags").update({ status, remarks: remarks || null }).eq("id", id);
   if (updateError) return { error: updateError.message };
   const taskError = await syncTask(supabase, current.task_id, status);
+  forgetReports();
   revalidatePath(`/projects/${projectId || current.project_id}`);
   revalidatePath(`/projects/${projectId || current.project_id}/snags/${id}`);
   await deliverPushes();

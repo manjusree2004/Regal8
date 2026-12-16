@@ -98,6 +98,27 @@ function monthLabel(key: string) {
   return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("en-GB", { month: "short" });
 }
 
+function monthSeries(completedByMonth: Map<string, number>) {
+  const months = [2, 1, 0].map((offset) => {
+    const date = new Date();
+    // Step back from the 1st: on the 29th-31st, "Dec 31 minus one month" rolled over to Dec 1.
+    date.setDate(1);
+    date.setMonth(date.getMonth() - offset);
+    return monthKey(date);
+  });
+  return months.map((key) => ({
+    label: monthLabel(key),
+    count: completedByMonth.get(key) ?? 0,
+  }));
+}
+
+function momentumMessage(completed: number, open: number, hasRecords: boolean) {
+  if (!hasRecords) return null;
+  if (completed === 0) return "Work is on record. No task has been marked complete yet.";
+  if (open === 0) return `The studio has completed ${completed} task${completed === 1 ? "" : "s"}.`;
+  return `${completed} task${completed === 1 ? "" : "s"} completed, ${open} still open.`;
+}
+
 function paceFor(status: string, deadline: string | null, today: string, openLate: boolean): Pace {
   if (status === "completed") return "Completed";
   if (deadline && deadline < today) return "Delayed";
@@ -285,17 +306,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   const openTasks = tasks.filter((task) => task.status !== "completed");
   const progressPercent = tasks.length === 0 ? null : Math.round((completed.length / tasks.length) * 100);
 
-  const months = [2, 1, 0].map((offset) => {
-    const date = new Date();
-    // Step back from the 1st: on the 29th-31st, "Dec 31 minus one month" rolled over to Dec 1.
-    date.setDate(1);
-    date.setMonth(date.getMonth() - offset);
-    return monthKey(date);
-  });
-  const monthCounts = months.map((key) => ({
-    label: monthLabel(key),
-    count: totals.completedByMonth.get(key) ?? 0,
-  }));
+  const monthCounts = monthSeries(totals.completedByMonth);
 
   const crewLines = attendance.length;
 
@@ -341,13 +352,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
   }
 
   const hasRecords = projects.length + tasks.length + attendance.length + (documentsResult.count ?? 0) > 0;
-  const message = !hasRecords
-    ? null
-    : completed.length === 0
-      ? "Work is on record. No task has been marked complete yet."
-      : openTasks.length === 0
-        ? `The studio has completed ${completed.length} task${completed.length === 1 ? "" : "s"}.`
-        : `${completed.length} task${completed.length === 1 ? "" : "s"} completed, ${openTasks.length} still open.`;
+  const message = momentumMessage(completed.length, openTasks.length, hasRecords);
 
   return {
     session,
@@ -388,6 +393,51 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     actions: actionsFor(session.role, canEdit, canUpload, canSeeFinance),
     canSeeFinance,
     ...summarizeMaterials(stockResult, ledgerResult, session.role, canSeeFinance),
+  };
+}
+
+// Progress only shows the task percentage, the open/completed line, and the three month counts.
+// It does not read stock, today's crew, documents, or project cards.
+export async function loadStudioMomentum() {
+  const session = await loadStudioSession();
+  const blank = {
+    session,
+    error: null as string | null,
+    hasRecords: false,
+    progressPercent: null as number | null,
+    tasksCompleted: 0,
+    tasksOpen: 0,
+    monthCounts: [] as { label: string; count: number }[],
+    message: null as string | null,
+  };
+  if (!getSupabaseEnv() || !session.signedIn) return blank;
+
+  const supabase = await createClient();
+  if (!supabase) return blank;
+
+  const [tasksResult, projectsResult, attendanceResult, documentsResult, totals] = await Promise.all([
+    fetchAll(() => supabase.from("tasks").select("id, status", { count: "exact" }).order("id")),
+    supabase.from("projects").select("id", { count: "exact", head: true }),
+    supabase.from("attendance").select("id", { count: "exact", head: true }).eq("work_date", studioToday()),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("archived", false).or("current_path.is.null,current_path.not.like.site-photos/*"),
+    loadDashboardTotals(supabase, momentumSince()),
+  ]);
+  const firstError = [projectsResult.error, tasksResult.error, attendanceResult.error].find(Boolean);
+  if (firstError) return { ...blank, error: firstError.message };
+
+  const tasks = tasksResult.data ?? [];
+  const completed = tasks.filter((task) => task.status === "completed").length;
+  const open = tasks.length - completed;
+  const hasRecords = (projectsResult.count ?? 0) + tasks.length + (attendanceResult.count ?? 0) + (documentsResult.count ?? 0) > 0;
+  return {
+    session,
+    error: null,
+    hasRecords,
+    progressPercent: tasks.length === 0 ? null : Math.round((completed / tasks.length) * 100),
+    tasksCompleted: completed,
+    tasksOpen: open,
+    monthCounts: monthSeries(totals.completedByMonth),
+    message: momentumMessage(completed, open, hasRecords),
   };
 }
 

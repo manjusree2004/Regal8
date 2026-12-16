@@ -45,6 +45,11 @@ function defaultFrom() {
 
 const reportCache = ((globalThis as { reportCache?: Map<string, { at: number; bundle: ReportBundle }> }).reportCache ??= new Map());
 
+// A save of money, attendance, stock, tasks, or snags must not leave the last report on screen.
+export function forgetReports() {
+  reportCache.clear();
+}
+
 export async function loadReports(filters: { from?: string; to?: string; project?: string }): Promise<ReportBundle> {
   const session = await loadStudioSession();
   const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : defaultFrom();

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { materialUnits } from "@/lib/materials";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 
 const units = new Set<string>(materialUnits.map((unit) => unit.value));
@@ -184,6 +185,7 @@ async function movement(formData: FormData, kind: "receipt" | "issue" | "damage"
     allow_negative: formData.get("allowNegative") === "on",
   }).select("id").single();
   if (insertError) return { error: insertError.message };
+  forgetReports();
   redirect("/materials");
 }
 

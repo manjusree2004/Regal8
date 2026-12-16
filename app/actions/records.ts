@@ -7,6 +7,7 @@ import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
 
@@ -251,6 +252,7 @@ export async function updateTask(formData: FormData) {
   if (current.status !== status) {
     await notifyTaskStatus(current, status, { id: session.userId, name: session.name });
   }
+  forgetReports();
   revalidatePath("/tasks");
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath(`/projects/${data.project_id}`);
@@ -285,6 +287,7 @@ export async function createExpense(formData: FormData) {
     approval_status: "approved",
   }).select("id").single();
   if (expenseError) return { error: expenseError.message };
+  forgetReports();
   revalidatePath("/finance");
   revalidatePath("/finance/transactions");
   revalidatePath(`/projects/${projectId}`);
@@ -308,6 +311,7 @@ export async function recordPayment(formData: FormData) {
     reference: String(formData.get("reference") ?? "").trim() || null,
   });
   if (receiptError) return { error: receiptError.message };
+  forgetReports();
   revalidatePath("/finance");
   revalidatePath("/finance/transactions");
   revalidatePath(`/projects/${projectId}`);
@@ -361,6 +365,7 @@ export async function saveProjectBooks(formData: FormData) {
   }
   const { error: budgetError } = await supabase.from("projects").update({ budget }).eq("id", projectId);
   if (budgetError) return { error: budgetError.message };
+  forgetReports();
   revalidatePath("/finance");
   revalidatePath(`/projects/${projectId}`);
   return { error: null };

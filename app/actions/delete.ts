@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ownerBooksDescription } from "@/lib/finance-books";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
 
 const kinds = ["task", "expense", "receipt", "document", "equipment", "snag", "payment", "supplier", "material"] as const;
@@ -81,6 +82,7 @@ export async function deleteStudioRecord(formData: FormData) {
     revalidatePath("/materials");
     revalidatePath("/materials/suppliers");
   }
+  if (kind === "task" || kind === "expense" || kind === "receipt" || kind === "payment" || kind === "snag" || kind === "material") forgetReports();
   if (kind === "snag") revalidatePath("/projects", "layout");
   revalidatePath("/projects", "layout");
   return { error: null };

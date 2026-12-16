@@ -44,11 +44,14 @@ export default async function StagePage({ params, searchParams }: { params: Prom
   if (stage.error) return <p className="text-sm text-[#8a4032]">{stage.error.message}</p>;
   if (!stage.data) return <p className="text-sm text-[#6f6b64]">This work stage is not available.</p>;
 
+  const emptyPhotos: Awaited<ReturnType<typeof loadSitePhotos>> = { error: null, days: [], lastStage: "", lastZone: "", zones: [] };
   const [activities, project, people, photos, membership] = await Promise.all([
     supabase!.from("work_activities").select("id, title, status, completion_percent, assignee_id, planned_days, start_date, due_date").eq("stage_id", id).order("sort_order").order("title"),
     supabase!.from("projects").select("name, code").eq("id", stage.data.project_id).maybeSingle(),
-    supabase!.from("profiles").select("id, full_name").eq("active", true).order("full_name"),
-    loadSitePhotos(stage.data.project_id),
+    view === "activities"
+      ? supabase!.from("profiles").select("id, full_name").eq("active", true).order("full_name")
+      : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
+    view === "diary" ? loadSitePhotos(stage.data.project_id) : Promise.resolve(emptyPhotos),
     session.userId
       ? supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", stage.data.project_id).eq("user_id", session.userId)
       : Promise.resolve({ data: [] as { can_edit: boolean; can_upload: boolean }[] }),

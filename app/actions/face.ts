@@ -2,6 +2,7 @@
 
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { forgetReports } from "@/lib/reports";
 import {
   averageDescriptor,
   bestMatch,
@@ -276,6 +277,7 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
   }
 
   const { data: worker } = await admin.from("workers").select("full_name").eq("id", match.workerId).single();
+  forgetReports();
   revalidatePath("/attendance", "layout");
   return { ok: true, name: worker?.full_name ?? "Worker", direction, time, distanceM: place.distanceM };
 }

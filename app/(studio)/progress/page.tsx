@@ -1,11 +1,11 @@
 import Link from "@/components/intent-link";
 import { Momentum } from "@/components/momentum";
-import { loadCommandCentre } from "@/lib/command";
+import { loadStudioMomentum } from "@/lib/command";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProgressPage() {
-  const data = await loadCommandCentre();
+  const data = await loadStudioMomentum();
   return (
     <section className="space-y-4">
       <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Studio progress</h1>
