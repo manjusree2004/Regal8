@@ -5,16 +5,16 @@ import { assignProjectMember, removeProjectFile, removeProjectMember, saveProjec
 import { SaveButton } from "@/components/save-button";
 import { prepareStudioFile } from "@/lib/prepare-studio-file";
 
-const buildings = ["G", "G+1", "G+2", "G+3", "G+4"];
-
 export function DescriptionForm({
   projectId,
   description,
   building,
+  buildings,
 }: {
   projectId: string;
   description: string | null;
   building?: string | null;
+  buildings: string[];
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -115,21 +115,7 @@ export function RemoveMember({ projectId, memberId, name }: { projectId: string;
   return <ConfirmRemove action={removeProjectMember} projectId={projectId} hiddenName="memberId" hiddenValue={memberId} label={`Remove ${name}`} />;
 }
 
-const categories = [
-  ["drawings", "Drawings"],
-  ["plans", "Plans"],
-  ["interior", "Interior"],
-  ["contracts", "Contracts"],
-  ["quotations", "Quotations"],
-  ["invoices", "Invoices"],
-  ["bills", "Bills"],
-  ["receipts", "Receipts"],
-  ["photographs", "Photographs"],
-  ["reports", "Reports"],
-  ["people", "People"],
-] as const;
-
-export function FileForm({ projectId }: { projectId: string }) {
+export function FileForm({ projectId, categories }: { projectId: string; categories: { value: string; label: string }[] }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -169,10 +155,11 @@ export function FileForm({ projectId }: { projectId: string }) {
         </label>
         <label className="text-xs text-[#6f6b64]">
           Type
-          <select name="category" defaultValue="drawings" className="mt-1 h-8 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-xs text-[#1c1c1a]">
-            {categories.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+          <select name="category" defaultValue={categories[0]?.value ?? ""} className="mt-1 h-8 w-full rounded-full border border-[#e6e1d8] bg-white px-3 text-xs text-[#1c1c1a]">
+            {categories.length === 0 ? <option value="">Add folders in General settings</option> : null}
+            {categories.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
               </option>
             ))}
           </select>

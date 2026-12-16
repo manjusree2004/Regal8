@@ -6,7 +6,8 @@ import { StatusPill } from "@/components/status-mark";
 import { Choice, Field, StatusOptions, hierarchyMissing } from "@/components/work-ui";
 import { MiniMeter, PersonMark, SheetTable, WorkSheet, daysSince } from "@/components/work-sheet";
 import { displayDate } from "@/lib/format";
-import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
+import { loadSitePhotos } from "@/lib/site-photos";
+import { loadStudioList } from "@/lib/studio-options";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
@@ -45,7 +46,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
   if (!stage.data) return <p className="text-sm text-[#6f6b64]">This work stage is not available.</p>;
 
   const emptyPhotos: Awaited<ReturnType<typeof loadSitePhotos>> = { error: null, days: [], lastStage: "", lastZone: "", zones: [] };
-  const [activities, project, people, photos, membership] = await Promise.all([
+  const [activities, project, people, photos, membership, stageList] = await Promise.all([
     supabase!.from("work_activities").select("id, title, status, completion_percent, assignee_id, planned_days, start_date, due_date").eq("stage_id", id).order("sort_order").order("title"),
     supabase!.from("projects").select("name, code").eq("id", stage.data.project_id).maybeSingle(),
     view === "activities"
@@ -55,6 +56,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
     session.userId
       ? supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", stage.data.project_id).eq("user_id", session.userId)
       : Promise.resolve({ data: [] as { can_edit: boolean; can_upload: boolean }[] }),
+    view === "diary" ? loadStudioList("site_stage") : Promise.resolve({ names: [] as string[] }),
   ]);
   const rows = (activities.data ?? []) as Activity[];
   const names = new Map((people.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
@@ -129,7 +131,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
               projectName={project.data.name}
               lastStage={stageTitle}
               lastZone={photos.lastZone}
-              stages={[stageTitle, ...stageSuggestions.filter((item) => item.toLowerCase() !== stageTitle.toLowerCase())]}
+              stages={[stageTitle, ...stageList.names.filter((item) => item.toLowerCase() !== stageTitle.toLowerCase())]}
               zones={photos.zones}
             />
           ) : null}

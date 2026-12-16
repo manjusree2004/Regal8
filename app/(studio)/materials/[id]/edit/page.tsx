@@ -16,6 +16,7 @@ export default async function EditMaterialPage({ params }: { params: Promise<{ i
       action={saveMaterial}
       suppliers={data.suppliers}
       categories={data.categoryOptions}
+      units={data.units}
       title="Edit material"
       description="Saving changes the catalogue. It does not change stock already received or issued."
       item={item}

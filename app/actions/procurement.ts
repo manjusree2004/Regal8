@@ -2,11 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { mapUnit, parseWorkbook, type PriceRow } from "@/lib/price-workbook";
-import { materialUnits } from "@/lib/material-options";
+import { acceptsUnit, loadUnitRule } from "@/lib/material-units";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
-
-const units = new Set<string>(materialUnits.map((unit) => unit.value));
 
 async function gate(mode: "admin" | "record") {
   const session = await loadStudioSession();
@@ -25,7 +23,7 @@ function missing(message: string) {
 
 type Line = { materialId: string; name: string; specification: string; quantity: number; unit: string; price: number };
 
-function linesFrom(formData: FormData): { lines: Line[]; error: string | null } {
+function linesFrom(formData: FormData, allowed: { enforce: boolean; allowed: Set<string> }): { lines: Line[]; error: string | null } {
   const ids = formData.getAll("lineMaterial").map(String);
   const names = formData.getAll("lineName").map(String);
   const specs = formData.getAll("lineSpec").map(String);
@@ -39,13 +37,13 @@ function linesFrom(formData: FormData): { lines: Line[]; error: string | null } 
     const materialId = (ids[index] ?? "").trim();
     const quantity = Number(qtys[index] ?? "");
     const price = Number(prices[index] ?? "");
-    const unit = mapUnit(unitsIn[index] ?? "") || (units.has(unitsIn[index] ?? "") ? unitsIn[index] : "");
+    const unit = mapUnit(unitsIn[index] ?? "");
     const blank = !materialId && !name && !(qtys[index] ?? "").trim() && !(prices[index] ?? "").trim();
     if (blank) continue;
     if (!materialId && !name) return { lines: [], error: "Each line needs a material." };
     if (!Number.isFinite(quantity) || quantity <= 0) return { lines: [], error: "Each line needs a quantity above zero." };
     if (!Number.isFinite(price) || price < 0) return { lines: [], error: "Each line needs a unit price of zero or more." };
-    if (!unit) return { lines: [], error: "Each line needs a unit the store already uses." };
+    if (!unit || !acceptsUnit(allowed, unit)) return { lines: [], error: "Each line needs a unit from General settings." };
     lines.push({ materialId, name, specification: (specs[index] ?? "").trim(), quantity, unit, price });
   }
   if (!lines.length) return { lines: [], error: "Add at least one material line." };
@@ -70,7 +68,7 @@ async function materialFor(
   supplierId: string | null,
 ) {
   if (line.materialId) return { id: line.materialId, error: null as string | null };
-  let query = supabase.from("material_items").select("id, specification, unit").ilike("name", line.name);
+  const query = supabase.from("material_items").select("id, specification, unit").ilike("name", line.name);
   const { data: found, error } = await query;
   if (error) return { id: "", error: error.message };
   const match = (found ?? []).find((item) => {
@@ -146,7 +144,7 @@ export async function savePurchase(formData: FormData) {
   const tax = Number(String(formData.get("tax") ?? "").trim() || "0");
   if (!purchaseDate) return { error: "Choose the purchase date." };
   if (!Number.isFinite(tax) || tax < 0) return { error: "Tax cannot be negative." };
-  const parsed = linesFrom(formData);
+  const parsed = linesFrom(formData, await loadUnitRule(supabase));
   if (parsed.error) return { error: parsed.error };
 
   if (invoice) {

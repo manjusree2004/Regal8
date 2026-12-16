@@ -1,9 +1,5 @@
 import ExcelJS from "exceljs";
 import { historyPoints, increasePercent, materialCards, purchaseLines, reportExceptions, templateLines, templateNote, templateSuppliers, variationLines } from "@/lib/price-template-data";
-import { materialUnits } from "@/lib/material-options";
-
-const unitValues = new Set<string>(materialUnits.map((unit) => unit.value));
-
 export type PriceRow = {
   sheet: string;
   row: number;
@@ -118,8 +114,7 @@ export function mapUnit(raw: string) {
     drum: "drum",
     drums: "drum",
   };
-  const unit = mapped[value] ?? value;
-  return unitValues.has(unit) ? unit : "";
+  return mapped[value] ?? value;
 }
 
 export async function parseWorkbook(bytes: Buffer) {
@@ -179,7 +174,7 @@ export async function parseWorkbook(bytes: Buffer) {
         if (!row.supplier) row.error = "Supplier name is missing.";
         else row.verification = "Supplier register";
       } else if (!row.name) row.error = "Material name is missing.";
-      else if (row.unit && !mapUnit(row.unit)) row.error = `Unit “${row.unit}” is not one the store can keep.`;
+      else if (row.unit && !mapUnit(row.unit)) row.error = "Unit is empty.";
       else if (row.basePrice !== null && row.basePrice < 0) row.error = "Price cannot be negative.";
       else if (row.minimumPrice !== null && row.maximumPrice !== null && row.maximumPrice < row.minimumPrice) {
         row.error = "Highest price is below the lowest price.";

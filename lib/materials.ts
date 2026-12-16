@@ -1,8 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { materialCategories } from "@/lib/material-options";
+import { unitChoices } from "@/lib/material-units";
 import { loadStudioSession, type StudioSession } from "@/lib/studio";
 
-export { materialCategories, materialUnits, movementKinds, unitLabel, kindLabel } from "@/lib/material-options";
+export { movementKinds, unitLabel, kindLabel } from "@/lib/material-options";
 
 export type MaterialAccess = {
   session: StudioSession;
@@ -97,6 +97,7 @@ export async function loadMaterialCentre(filters?: {
     ledger: [] as LedgerRow[],
     projects: [] as { id: string; name: string }[],
     suppliers: [] as { id: string; name: string }[],
+    units: [] as { value: string; label: string }[],
   };
   if (!session.configured || !session.signedIn || !access.view) return empty;
 
@@ -111,7 +112,7 @@ export async function loadMaterialCentre(filters?: {
   const wantSuppliers = filters?.includeSuppliers !== false;
   const wantSettings = filters?.includeSettings !== false;
   const none = { data: [] as never[], error: null };
-  const [membershipsResult, stock, ledger, projects, suppliersResult, settings] = await Promise.all([
+  const [membershipsResult, stock, ledger, projects, suppliersResult, settings, unitSettings] = await Promise.all([
     // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
     supabase.from("project_members").select("can_view_costs").eq("user_id", session.userId ?? ""),
     wantStock
@@ -123,6 +124,7 @@ export async function loadMaterialCentre(filters?: {
     wantProjects ? supabase.from("projects").select("id, name").order("name") : Promise.resolve(none),
     wantSuppliers ? supabase.from("suppliers").select("id, name").eq("active", true).order("name") : Promise.resolve(none),
     wantSettings ? supabase.from("company_settings").select("material_categories").eq("id", 1).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    wantSettings ? supabase.from("company_settings").select("material_units").eq("id", 1).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const money = session.role === "admin" || (membershipsResult.data ?? []).some((row) => row.can_view_costs);
   const allowed = materialAccess(session, money);
@@ -139,10 +141,16 @@ export async function loadMaterialCentre(filters?: {
     ? settings.data.material_categories.map((category: string) => category.trim()).filter(Boolean)
     : [];
   const categories = [...new Set([
-    ...materialCategories,
     ...configured,
     ...items.map((item) => item.category).filter((value): value is string => Boolean(value)),
   ])].sort((a, b) => a.localeCompare(b));
+  const configuredUnits = !unitSettings.error && Array.isArray(unitSettings.data?.material_units)
+    ? unitSettings.data.material_units
+    : [];
+  const units = unitChoices([
+    ...configuredUnits,
+    ...items.map((item) => item.unit),
+  ]);
   const lowCount = items.filter((item) => item.active && item.available_qty <= item.minimum_qty).length;
   const catalog = items.slice();
   const q = filters?.q?.trim().toLowerCase() ?? "";
@@ -174,6 +182,7 @@ export async function loadMaterialCentre(filters?: {
     })),
     projects: projects.data ?? [],
     suppliers: suppliers.data ?? [],
+    units,
   };
 }
 

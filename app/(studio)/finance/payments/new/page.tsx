@@ -1,11 +1,12 @@
 import Link from "@/components/intent-link";
 import { PaymentRequestForm } from "@/components/payment-request-form";
 import { loadPayments } from "@/lib/payments";
+import { loadStudioList } from "@/lib/studio-options";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewPaymentPage() {
-  const data = await loadPayments({});
+  const [data, categories] = await Promise.all([loadPayments({}), loadStudioList("payment_category")]);
   if (!data.session.signedIn || data.session.role === "client_rep") {
     return <p className="text-sm text-[#6f6b64]">Sign in with an internal account to request a payment.</p>;
   }
@@ -18,7 +19,7 @@ export default async function NewPaymentPage() {
         The person you choose is notified in the app. They pay outside REGAL 8, then upload a screenshot as evidence.
       </p>
       {data.error ? <p className="mt-4 text-sm text-[#8a4032]">{data.error}</p> : null}
-      <PaymentRequestForm projects={data.projects} people={data.people} selfApproval={data.selfApproval} />
+      <PaymentRequestForm projects={data.projects} people={data.people} selfApproval={data.selfApproval} categories={categories.names} />
     </section>
   );
 }

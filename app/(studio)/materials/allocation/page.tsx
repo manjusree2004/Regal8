@@ -4,6 +4,8 @@ import { FilterSelect, GoldButton, ModuleScreen, StatCard } from "@/components/m
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { loadIssueReturnSums } from "@/lib/screen-summaries";
+import { isUuid } from "@/lib/settings-query";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -21,17 +23,9 @@ export default async function AllocationPage({
     ? await supabase.from("material_allocations").select("id, project_id, material_item_id, allocated_qty, notes, created_at, projects(name), material_items(name, unit)").order("created_at", { ascending: false })
     : { data: [], error: { message: "Supabase is not connected." } };
   const issued = supabase
-    ? await supabase.from("material_transactions").select("project_id, material_item_id, kind, quantity").not("project_id", "is", null)
-    : { data: [], error: null };
-  const moved = new Map<string, { issued: number; returned: number }>();
-  for (const row of issued.data ?? []) {
-    if (!row.project_id) continue;
-    const key = `${row.project_id}:${row.material_item_id}`;
-    const current = moved.get(key) ?? { issued: 0, returned: 0 };
-    if (row.kind === "issue") current.issued += Number(row.quantity);
-    if (row.kind === "return") current.returned += Number(row.quantity);
-    moved.set(key, current);
-  }
+    ? await loadIssueReturnSums(supabase, query.project && isUuid(query.project) ? query.project : "")
+    : { rows: [], error: null };
+  const moved = new Map(issued.rows.map((row) => [`${row.project_id}:${row.material_item_id}`, { issued: row.issued, returned: row.returned }]));
   const missing = allocations.error && /does not exist|schema cache|could not find/i.test(allocations.error.message);
 
   const tableRows = (allocations.data ?? []).map((row) => {
@@ -77,6 +71,7 @@ export default async function AllocationPage({
       {query.notice === "saved" ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm">The allocation was saved.</p> : null}
       {query.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{query.error}</p> : null}
       {missing ? <p className="text-sm text-[#6f6b64]">Allocation records are not on the database yet. Issuing stock to a project still works from the overview.</p> : null}
+      {issued.error ? <p className="text-sm text-[#8a4032]">{issued.error}</p> : null}
       <AutoForm action="/materials/allocation" className="max-w-sm">
         <FilterSelect name="project" defaultValue={query.project ?? ""}>
           <option value="">All projects</option>

@@ -1,12 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { materialUnits } from "@/lib/materials";
+import { acceptsUnit, loadUnitRule } from "@/lib/material-units";
 import { createClient } from "@/lib/supabase/server";
 import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
-
-const units = new Set<string>(materialUnits.map((unit) => unit.value));
 
 async function gate(mode: "admin" | "record") {
   const session = await loadStudioSession();
@@ -34,7 +32,14 @@ export async function saveMaterial(formData: FormData) {
   const minimum = money(formData, "minimum");
   const price = money(formData, "price");
   if (!name) return { error: "Enter a material name." };
-  if (!units.has(unit)) return { error: "Choose a unit." };
+  const rule = await loadUnitRule(supabase);
+  const id = String(formData.get("id") ?? "");
+  let unitOk = acceptsUnit(rule, unit);
+  if (!unitOk && id) {
+    const current = await supabase.from("material_items").select("unit").eq("id", id).maybeSingle();
+    unitOk = current.data?.unit === unit;
+  }
+  if (!unitOk) return { error: "Choose a unit from General settings." };
   if (!Number.isFinite(minimum) || minimum < 0) return { error: "Minimum stock cannot be negative." };
   if (!Number.isFinite(price) || price < 0) return { error: "Unit price cannot be negative." };
 
@@ -62,7 +67,6 @@ export async function saveMaterial(formData: FormData) {
     }
   }
 
-  const id = String(formData.get("id") ?? "");
   const write = async (body: Record<string, unknown>) => id
     ? supabase.from("material_items").update(body).eq("id", id).select("id").single()
     : supabase.from("material_items").insert(body).select("id").single();
@@ -140,14 +144,16 @@ async function movement(formData: FormData, kind: "receipt" | "issue" | "damage"
     const categoryChoice = String(formData.get("category") ?? "").trim();
     const category = (categoryChoice === "other" ? String(formData.get("newCategory") ?? "").trim() : categoryChoice) || null;
     if (!category) return { error: "Choose a category, or type one under Other." };
-    const unit = String(formData.get("unit") ?? "piece");
+    const unit = String(formData.get("unit") ?? "").trim();
+    const rule = await loadUnitRule(supabase);
+    if (!acceptsUnit(rule, unit)) return { error: "Choose a unit from General settings." };
     const { data: existing } = await supabase.from("material_items").select("id").ilike("name", materialName).limit(1).maybeSingle();
     materialId = existing?.id ?? "";
     if (!materialId) {
       const { data: created, error: createError } = await supabase.from("material_items").insert({
         name: materialName,
         category,
-        unit: units.has(unit) ? unit : "piece",
+        unit,
         unit_cost: money(formData, "price") || 0,
         storage_location: String(formData.get("location") ?? "").trim() || null,
         supplier_id: await supplierId(supabase, formData),

@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
+import { acceptStudioOption } from "@/lib/studio-options";
 import { studioToday } from "@/lib/today";
 
 async function gate(adminOnly = false) {
@@ -19,14 +20,13 @@ async function gate(adminOnly = false) {
   return { session, supabase: await createClient(), error: null };
 }
 
-const buildingChoices = new Set(["G", "G+1", "G+2", "G+3", "G+4"]);
-
-function buildingConfig(formData: FormData) {
+async function buildingConfig(formData: FormData, current: string | null = null) {
   const choice = String(formData.get("building") ?? "").trim();
-  const custom = String(formData.get("buildingCustom") ?? "").trim();
+  const custom = String(formData.get("buildingCustom") ?? "").trim().slice(0, 80);
   if (!choice) return null;
   if (choice === "custom") return custom || null;
-  return buildingChoices.has(choice) ? choice : null;
+  if (current && choice.toLowerCase() === current.trim().toLowerCase()) return current;
+  return (await acceptStudioOption("building_preset", choice)) ? choice : null;
 }
 
 const stageOrder = ["planning", "active", "on_hold", "completed"] as const;
@@ -129,7 +129,7 @@ export async function createProject(formData: FormData) {
   if (clientError) return { error: clientError.message };
   const requested = String(formData.get("status") ?? "planning");
   const status = ["planning", "active", "on_hold", "completed"].includes(requested) ? requested : "planning";
-  const building = buildingConfig(formData);
+  const building = await buildingConfig(formData);
   const { data: project, error: projectError } = await supabase
     .from("projects")
     .insert({
@@ -417,7 +417,11 @@ export async function updateProjectDescription(formData: FormData) {
   if (!projectId) return { error: "Choose a saved project." };
   const description = String(formData.get("description") ?? "").trim();
   const patch: { description: string | null; building_config?: string | null } = { description: description || null };
-  if (formData.has("building")) patch.building_config = buildingConfig(formData);
+  if (formData.has("building")) {
+    const existing = await supabase.from("projects").select("building_config").eq("id", projectId).maybeSingle();
+    const current = existing.data && "building_config" in existing.data ? (existing.data.building_config as string | null) : null;
+    patch.building_config = await buildingConfig(formData, current);
+  }
   const { error: updateError } = await supabase.from("projects").update(patch).eq("id", projectId);
   if (updateError?.message.includes("building_config")) {
     const retry = await supabase.from("projects").update({ description: description || null }).eq("id", projectId);
@@ -461,8 +465,6 @@ export async function removeProjectMember(formData: FormData) {
   redirect(`/projects/${projectId}?tab=team`);
 }
 
-const fileCategories = ["drawings", "plans", "interior", "contracts", "quotations", "invoices", "bills", "receipts", "photographs", "reports", "people"] as const;
-
 export async function saveProjectFile(formData: FormData) {
   const { supabase, error } = await gate(true);
   if (error || !supabase) return { error };
@@ -472,8 +474,8 @@ export async function saveProjectFile(formData: FormData) {
   const category = String(formData.get("category") ?? "");
   const file = String(formData.get("file") ?? "");
   const allowed = ["data:application/pdf", "data:image/jpeg", "data:image/png", "data:image/webp", "data:image/gif"];
-  if (!projectId || !title || !fileCategories.includes(category as (typeof fileCategories)[number])) {
-    return { error: "Enter a name and choose a file type." };
+  if (!projectId || !title || !(await acceptStudioOption("document_category", category))) {
+    return { error: "Enter a name and choose a folder from General settings." };
   }
   if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 3_800_000) {
     return { error: "This one is heavier than the studio can hold." };

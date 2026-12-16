@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createSnag } from "@/app/actions/snags";
 import { FileField } from "@/components/file-field";
 import { Field, RecordForm } from "@/components/record-form";
-import { snagCategories } from "@/lib/snags";
+import { loadStudioList } from "@/lib/studio-options";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
@@ -20,9 +20,10 @@ export default async function NewSnagPage({ params }: { params: Promise<{ id: st
   const supabase = await createClient();
   const project = await supabase!.from("projects").select("id, name").eq("id", id).maybeSingle();
   if (!project.data) notFound();
-  const [members, profiles] = await Promise.all([
+  const [members, profiles, categories] = await Promise.all([
     supabase!.from("project_members").select("user_id, assignment").eq("project_id", id),
     supabase!.from("profiles").select("id, full_name, role").eq("active", true).order("full_name"),
+    loadStudioList("snag_category"),
   ]);
   const memberIds = new Set((members.data ?? []).map((row) => row.user_id));
   const people = (profiles.data ?? []).filter((person) => person.role !== "client_rep" && (person.role === "admin" || memberIds.has(person.id)));
@@ -41,7 +42,7 @@ export default async function NewSnagPage({ params }: { params: Promise<{ id: st
             Category
             <select name="category" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3">
               <option value="">No category</option>
-              {snagCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              {categories.names.map((category) => <option key={category} value={category}>{category}</option>)}
             </select>
           </label>
           <label className="block text-sm text-[#6f6b64]">

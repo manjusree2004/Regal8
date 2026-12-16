@@ -52,8 +52,9 @@ export default async function ApplicationSettingsPage({
   if (!supabase) return <SettingsDenied message="Supabase is not connected." />;
   const admin = session.role === "admin";
 
-  const [loaded, settings, types] = await Promise.all([
+  const [loaded, unitColumn, settings, types] = await Promise.all([
     supabase.from("company_settings").select("studio_name, currency, vat_rate, standard_hours, ot_multiplier, allow_self_approval, material_categories").eq("id", 1).maybeSingle(),
+    supabase.from("company_settings").select("material_units").eq("id", 1).maybeSingle(),
     supabase.from("app_settings").select("id, setting_key, setting_value, description, data_type, active, updated_at").order("setting_key"),
     supabase.rpc("list_setting_data_types"),
   ]);
@@ -71,6 +72,8 @@ export default async function ApplicationSettingsPage({
   } | null;
   const studioError = loaded.data ? null : fallback?.error ?? loaded.error;
   const categories = Array.isArray(studio?.material_categories) ? studio.material_categories.join("\n") : "";
+  const unitsReady = !unitColumn.error;
+  const units = unitsReady && Array.isArray(unitColumn.data?.material_units) ? unitColumn.data.material_units.join("\n") : "";
   const rows = (settings.data ?? []) as Setting[];
   const editing = query.edit && isUuid(query.edit) ? rows.find((row) => row.id === query.edit) ?? null : null;
   const dataTypes = stringList(types.data);
@@ -81,7 +84,12 @@ export default async function ApplicationSettingsPage({
       <SettingsCrumb items={[{ href: "/settings", label: "Settings" }, { label: "General settings" }]} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SettingsHeading title="General settings" note="Studio values already in use, plus configuration keys later modules can read. Do not store passwords or keys here." />
-        {admin ? <Link href="/settings/application/history" className={`${quietButton} inline-flex items-center`}>Configuration history</Link> : null}
+        {admin ? (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/settings/application/lists" className={`${quietButton} inline-flex items-center`}>Business lists</Link>
+            <Link href="/settings/application/history" className={`${quietButton} inline-flex items-center`}>Configuration history</Link>
+          </div>
+        ) : null}
       </div>
       <SettingsBanner notice={settingsNotice(query.notice)} error={query.error} />
       {studioError ? <p className="mt-4 text-sm text-[#8a4032]">{studioError.message}</p> : null}
@@ -98,6 +106,14 @@ export default async function ApplicationSettingsPage({
             Material categories, one per line
             <textarea name="categories" defaultValue={categories} rows={6} disabled={!admin} className="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 leading-7 text-[#1c1c1a] disabled:bg-[#f7f4ee]" />
           </label>
+          {unitsReady ? (
+            <label className="block text-sm text-[#6f6b64]">
+              Material units, one code per line
+              <textarea name="units" defaultValue={units} rows={6} disabled={!admin} placeholder="One code per line" className="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 leading-7 text-[#1c1c1a] disabled:bg-[#f7f4ee]" />
+            </label>
+          ) : (
+            <p className="text-sm leading-6 text-[#6f6b64]">The unit list is not on the database yet. Run migration 0023 once in Supabase. Until then, each material keeps the unit already stored on it.</p>
+          )}
           <SettingsCheck name="selfApproval" label="Allow a person to decide their own payment request" defaultChecked={Boolean(studio.allow_self_approval)} disabled={!admin} />
           {admin ? <button className={primaryButton}>Save studio settings</button> : <p className="text-sm text-[#8a857c]">Only an admin can change these.</p>}
         </form>

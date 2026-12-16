@@ -3,6 +3,7 @@
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { forgetReports } from "@/lib/reports";
+import { loadStudioList } from "@/lib/studio-options";
 import {
   averageDescriptor,
   bestMatch,
@@ -388,9 +389,20 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
     }
   }
 
+  const trade = text("trade", 60);
+  if (trade) {
+    const trades = await loadStudioList("worker_trade");
+    const allowed = trades.names.some((item) => item.toLowerCase() === trade.toLowerCase());
+    if (!allowed && trades.ready) {
+      const current = workerId ? await admin.from("workers").select("trade").eq("id", workerId).maybeSingle() : null;
+      const kept = (current?.data?.trade ?? "").trim().toLowerCase() === trade.toLowerCase();
+      if (!kept) return { error: "Choose a trade from General settings." };
+    }
+  }
+
   const details = {
     full_name: name,
-    trade: text("trade", 60),
+    trade,
     phone,
     engagement,
     agreed_days: agreedDays,

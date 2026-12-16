@@ -3,11 +3,10 @@ import { FilterSelect, ModuleScreen, SearchField, StatusPill } from "@/component
 import { DataTable } from "@/components/studio-table";
 import { qty } from "@/lib/format";
 import { isLowStock, loadMaterialCentre, unitLabel } from "@/lib/materials";
+import { loadItemMovementSums } from "@/lib/screen-summaries";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-
-type Move = { material_item_id: string; kind: string; quantity: number };
 
 export default async function InventoryPage({
   searchParams,
@@ -19,10 +18,10 @@ export default async function InventoryPage({
   if (!data.access.view) return <p className="text-sm text-[#6f6b64]">This account cannot open inventory.</p>;
   const supabase = await createClient();
   const moves = supabase
-    ? await supabase.from("material_transactions").select("material_item_id, kind, quantity")
-    : { data: [] as Move[], error: null };
+    ? await loadItemMovementSums(supabase)
+    : { rows: [], error: null };
   const byItem = new Map<string, { received: number; issued: number; adjustments: number }>();
-  for (const move of (moves.data ?? []) as Move[]) {
+  for (const move of moves.rows) {
     const current = byItem.get(move.material_item_id) ?? { received: 0, issued: 0, adjustments: 0 };
     const quantity = Number(move.quantity);
     if (move.kind === "receipt" || move.kind === "return") current.received += quantity;

@@ -22,10 +22,7 @@ export async function saveSettings(formData: FormData) {
   if (!Number.isFinite(otMultiplier) || otMultiplier < 1 || otMultiplier > 5) redirect("/settings/application?error=Overtime%20multiplier%20must%20be%20between%201%20and%205.");
   if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1) redirect("/settings/application?error=VAT%20rate%20must%20be%20between%200%20and%201.");
 
-  const categories = String(formData.get("categories") ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const categories = linesFrom(formData.get("categories"));
   const { error } = await supabase.from("company_settings").update({
     studio_name: studioName,
     currency,
@@ -36,9 +33,21 @@ export async function saveSettings(formData: FormData) {
     material_categories: categories,
   }).eq("id", 1);
   if (error) redirect(`/settings/application?error=${encodeURIComponent(error.message)}`);
+  if (formData.has("units")) {
+    const units = linesFrom(formData.get("units"));
+    const unitUpdate = await supabase.from("company_settings").update({ material_units: units }).eq("id", 1);
+    if (unitUpdate.error) {
+      const missing = /material_units|schema cache|does not exist/i.test(unitUpdate.error.message);
+      redirect(`/settings/application?error=${encodeURIComponent(missing ? "Studio settings were saved. The unit list is not on the database yet. Run migration 0023 once in Supabase, then save the units." : unitUpdate.error.message)}`);
+    }
+  }
   revalidatePath("/settings");
   revalidatePath("/settings/application");
   revalidatePath("/materials");
   revalidatePath("/attendance");
   redirect("/settings/application?notice=saved");
+}
+
+function linesFrom(value: FormDataEntryValue | null) {
+  return [...new Set(String(value ?? "").split("\n").map((line) => line.trim()).filter(Boolean))].slice(0, 80);
 }

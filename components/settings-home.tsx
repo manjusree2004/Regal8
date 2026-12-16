@@ -53,6 +53,7 @@ const groups: Group[] = [
     icon: "settings",
     rows: [
       { href: "/settings/application", label: "General settings" },
+      { href: "/settings/application/lists", label: "Business lists", admin: true },
       { href: "/settings/application/history", label: "Configuration history", admin: true },
     ],
   },

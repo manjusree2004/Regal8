@@ -5,6 +5,7 @@ import { uaeClock } from "@/lib/face-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { loadStudioList } from "@/lib/studio-options";
 import { showEmiratesId } from "@/lib/worker-rules";
 
 export const dynamic = "force-dynamic";
@@ -52,12 +53,13 @@ export default async function FaceAttendancePage({
   const today = uaeClock(new Date()).date;
   const linked = await supabase.from("worker_projects").select("worker_id").eq("project_id", projectId);
   const ids = (linked.data ?? []).map((row) => row.worker_id as string);
-  const [workerRows, faceRows, checks, idRows, days] = await Promise.all([
+  const [workerRows, faceRows, checks, idRows, days, trades] = await Promise.all([
     ids.length ? supabase.from("workers").select("id, full_name, code, trade, phone, engagement, agreed_days, joined_on, nationality, emergency_contact").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
     ids.length ? admin.from("worker_faces").select("worker_id").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
     supabase.from("face_checks").select("id, worker_id, direction, result, reason, clock_time, distance_m, match_score").eq("project_id", projectId).eq("work_date", today).order("checked_at", { ascending: false }).limit(40),
     ids.length ? admin.from("worker_ids").select("worker_id, emirates_id, expires_on, photo_path").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
     supabase.rpc("worker_days", { target_project: projectId }),
+    loadStudioList("worker_trade"),
   ]);
   const enrolled = new Set((faceRows.data ?? []).map((row) => row.worker_id as string));
   if (workerRows.error && /engagement|agreed_days|joined_on/.test(workerRows.error.message)) return <Notice>Apply database migration 0022_worker_register.sql first.</Notice>;
@@ -119,7 +121,7 @@ export default async function FaceAttendancePage({
       {tab === "scan" && !site ? <Notice>No site location yet. An Owner / Admin opens Site while standing at the site.</Notice> : null}
       {tab === "scan" && !workers.some((worker) => worker.enrolled && worker.hasId) ? <Notice>No worker is ready to check in yet. Open Workers and add their Emirates ID and face first.</Notice> : null}
       {tab === "enrol"
-        ? <WorkerRegister projectId={projectId} workers={workers} isAdmin={isAdmin} today={today} />
+        ? <WorkerRegister projectId={projectId} workers={workers} isAdmin={isAdmin} today={today} trades={trades.names} />
         : <FaceScanner key={tab} projectId={projectId} mode={tab} workers={workers} isAdmin={isAdmin} site={site} />}
 
       {tab === "scan" ? (

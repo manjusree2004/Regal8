@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { monthBounds, todayIso } from "@/lib/format";
 import { fetchAll } from "@/lib/fetch-all";
+import { loadSnagStatusCounts, loadTaskStatusCounts, type StatusCount } from "@/lib/screen-summaries";
+import { isUuid } from "@/lib/settings-query";
 
 export type ReportBundle = {
   sessionRole: string | null;
@@ -50,11 +52,15 @@ export function forgetReports() {
   reportCache.clear();
 }
 
-export async function loadReports(filters: { from?: string; to?: string; project?: string }): Promise<ReportBundle> {
+const reportViews = ["summary", "people", "materials", "money", "site", "files"] as const;
+type ReportView = (typeof reportViews)[number] | "all";
+
+export async function loadReports(filters: { from?: string; to?: string; project?: string; view?: string }): Promise<ReportBundle> {
   const session = await loadStudioSession();
   const from = filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from) ? filters.from : defaultFrom();
   const to = filters.to && /^\d{4}-\d{2}-\d{2}$/.test(filters.to) ? filters.to : todayIso();
-  const cacheKey = `${session.userId ?? "signed-out"}|${from}|${to}|${filters.project ?? ""}`;
+  const view: ReportView = !filters.view ? "all" : reportViews.includes(filters.view as (typeof reportViews)[number]) ? filters.view as ReportView : "summary";
+  const cacheKey = `${session.userId ?? "signed-out"}|${from}|${to}|${filters.project ?? ""}|${view}`;
   const cached = reportCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 20_000) return cached.bundle;
   const empty: ReportBundle = {
@@ -94,34 +100,74 @@ export async function loadReports(filters: { from?: string; to?: string; project
   const supabase = await createClient();
   if (!supabase) return { ...empty, error: "Supabase is not connected." };
 
-  const [projects, settings, attendance, reports, ledger, expenses, receipts, payments, summary, equipment, tasks, snags] = await Promise.all([
+  const need = {
+    attendance: view === "all" || view === "summary" || view === "people",
+    reports: view === "all" || view === "files",
+    ledger: view === "all" || view === "summary" || view === "materials",
+    expenses: view === "all" || view === "summary" || view === "money",
+    receipts: view === "all",
+    payments: view === "all" || view === "summary",
+    summary: view === "all" || view === "money",
+    equipment: view === "all" || view === "materials",
+    tasks: view === "all" || view === "summary",
+    snags: view === "all" || view === "site",
+  };
+  const none = Promise.resolve({ data: [] as never[], error: null, count: 0 });
+  const [projects, settings] = await Promise.all([
     supabase.from("projects").select("id, name, budget").order("name"),
     supabase.from("company_settings").select("currency").eq("id", 1).maybeSingle(),
-    fetchAll(() => supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount", { count: "exact" }).gte("work_date", from).lte("work_date", to).order("id")),
-    fetchAll(() => supabase.from("daily_reports").select("id, report_date, status, project_id", { count: "exact" }).gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }).order("id")),
-    fetchAll(() => supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date", { count: "exact" }).gte("txn_date", from).lte("txn_date", to).order("id")),
-    fetchAll(() => supabase.from("expenses").select("expense_date, category, total, project_id, description, approval_status, daily_report_id", { count: "exact" }).gte("expense_date", from).lte("expense_date", to).order("id")),
-    fetchAll(() => supabase.from("client_receipts").select("received_on, total, project_id", { count: "exact" }).gte("received_on", from).lte("received_on", to).order("id")),
-    fetchAll(() => supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at", { count: "exact" }).gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).order("id")),
-    supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, cash_in"),
-    supabase.from("equipment_usage").select("duration, rental_cost, project_id, created_at, equipment_items(name)").gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).limit(500),
-    fetchAll(() => supabase.from("tasks").select("status, project_id", { count: "exact" }).order("id")),
-    fetchAll(() => supabase.from("snags").select("status, project_id, target_date", { count: "exact" }).order("id")),
+  ]);
+  const projectRowsEarly = projects.data ?? [];
+  const projectId = projectRowsEarly.some((project) => project.id === filters.project) && isUuid(filters.project ?? "") ? filters.project! : "";
+  const [attendance, reports, ledger, expenses, receipts, payments, summary, equipment, tasks, snags] = await Promise.all([
+    need.attendance ? fetchAll(() => {
+      const query = supabase.from("attendance_for_user").select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks, headcount", { count: "exact" }).gte("work_date", from).lte("work_date", to).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.reports ? fetchAll(() => {
+      const query = supabase.from("daily_reports").select("id, report_date, status, project_id", { count: "exact" }).gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.ledger ? fetchAll(() => {
+      const query = supabase.from("material_ledger").select("kind, quantity, project_id, project_name, txn_date", { count: "exact" }).gte("txn_date", from).lte("txn_date", to).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.expenses ? fetchAll(() => {
+      const query = supabase.from("expenses").select("expense_date, category, total, project_id, description, approval_status, daily_report_id", { count: "exact" }).gte("expense_date", from).lte("expense_date", to).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.receipts ? fetchAll(() => {
+      const query = supabase.from("client_receipts").select("received_on, total, project_id", { count: "exact" }).gte("received_on", from).lte("received_on", to).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.payments ? fetchAll(() => {
+      const query = supabase.from("payment_requests").select("status, amount, paid_amount, project_id, created_at", { count: "exact" }).gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).order("id");
+      return projectId ? query.eq("project_id", projectId) : query;
+    }) : none,
+    need.summary ? supabase.from("project_money_summary").select("project_id, labour_cost, material_cost, equipment_cost, other_cost, cash_in") : Promise.resolve({ data: [] as { project_id: string; labour_cost: number | null; material_cost: number | null; equipment_cost: number | null; other_cost: number | null; cash_in: number | null }[], error: null }),
+    need.equipment ? (() => {
+      let query = supabase.from("equipment_usage").select("duration, rental_cost, project_id, created_at, equipment_items(name)").gte("created_at", `${from}T00:00:00`).lte("created_at", `${to}T23:59:59`).limit(500);
+      if (projectId) query = query.eq("project_id", projectId);
+      return query;
+    })() : none,
+    need.tasks ? loadTaskStatusCounts(supabase, projectId) : Promise.resolve({ rows: [] as StatusCount[], error: null }),
+    need.snags ? loadSnagStatusCounts(supabase, projectId) : Promise.resolve({ rows: [] as StatusCount[], error: null }),
   ]);
 
-  const projectRows = projects.data ?? [];
-  const projectId = projectRows.some((project) => project.id === filters.project) ? filters.project! : "";
+  const projectRows = projectRowsEarly;
   const names = new Map(projectRows.map((project) => [project.id, project.name]));
   const keep = (id: string | null) => !projectId || id === projectId;
 
   let attendanceError = attendance.error;
   let attendanceRows = attendance.data ?? [];
   if (attendanceError && /headcount|wage_scope/i.test(attendanceError.message)) {
-    const plain = await supabase
+    let plainQuery = supabase
       .from("attendance_for_user")
       .select("work_date, status, final_wage, project_id, regular_hours, overtime_hours, remarks")
       .gte("work_date", from)
       .lte("work_date", to);
+    if (projectId) plainQuery = plainQuery.eq("project_id", projectId);
+    const plain = await plainQuery;
     attendanceError = plain.error;
     attendanceRows = (plain.data ?? []).map((row) => ({ ...row, headcount: 1 }));
   }
@@ -235,26 +281,27 @@ export async function loadReports(filters: { from?: string; to?: string; project
   const progressMap = new Map<string, { project: string; done: number; open: number }>();
   const taskMix = { completed: 0, inProgress: 0, pending: 0 };
   if (!tasks.error) {
-    for (const row of tasks.data ?? []) {
+    for (const row of tasks.rows) {
       if (!keep(row.project_id)) continue;
+      const count = Number(row.n ?? 0);
       const bucket = progressMap.get(row.project_id) ?? { project: names.get(row.project_id) ?? "Project", done: 0, open: 0 };
       if (row.status === "completed") {
-        bucket.done += 1;
-        taskMix.completed += 1;
+        bucket.done += count;
+        taskMix.completed += count;
       } else {
-        bucket.open += 1;
-        if (row.status === "in_progress") taskMix.inProgress += 1;
-        else taskMix.pending += 1;
+        bucket.open += count;
+        if (row.status === "in_progress") taskMix.inProgress += count;
+        else taskMix.pending += count;
       }
       progressMap.set(row.project_id, bucket);
     }
   }
   const snagMap = new Map<string, number>();
-  const snagNote = snags.error?.message.includes("schema cache") ? "Snag records are not on the database yet." : null;
+  const snagNote = snags.error && /schema cache|does not exist|could not find/i.test(snags.error) ? "Snag records are not on the database yet." : null;
   if (!snags.error) {
-    for (const row of snags.data ?? []) {
+    for (const row of snags.rows) {
       if (!keep(row.project_id)) continue;
-      snagMap.set(row.status, (snagMap.get(row.status) ?? 0) + 1);
+      snagMap.set(row.status, (snagMap.get(row.status) ?? 0) + Number(row.n ?? 0));
     }
   }
 

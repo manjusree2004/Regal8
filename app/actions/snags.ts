@@ -6,7 +6,7 @@ import { deliverPushes, notifyAssignee } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
-import { snagCategories } from "@/lib/snags";
+import { acceptStudioOption } from "@/lib/studio-options";
 import { studioToday } from "@/lib/today";
 
 async function gate() {
@@ -43,7 +43,7 @@ export async function createSnag(formData: FormData) {
   const priority = String(formData.get("priority") ?? "medium");
   const assigneeId = String(formData.get("assigneeId") ?? "") || null;
   if (!projectId || !title) return { error: "Enter a snag title." };
-  if (category && !snagCategories.includes(category as (typeof snagCategories)[number])) return { error: "Choose a snag category." };
+  if (category && !(await acceptStudioOption("snag_category", category))) return { error: "Choose a snag category from General settings." };
   if (!["low", "medium", "high", "critical"].includes(priority)) return { error: "Choose a priority." };
 
   const { data: snag, error: insertError } = await supabase

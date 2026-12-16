@@ -5,21 +5,7 @@ import { saveEquipment, saveProjectFile } from "@/app/actions/records";
 import { SaveButton } from "@/components/save-button";
 import { prepareStudioFile } from "@/lib/prepare-studio-file";
 
-const categories = [
-  ["drawings", "Drawings"],
-  ["plans", "Plans"],
-  ["interior", "Interior"],
-  ["contracts", "Contracts"],
-  ["quotations", "Quotations"],
-  ["invoices", "Invoices"],
-  ["bills", "Bills"],
-  ["receipts", "Receipts"],
-  ["photographs", "Photographs"],
-  ["reports", "Reports"],
-  ["people", "People"],
-] as const;
-
-export function ResourceUpload({ projects }: { projects: { id: string; name: string }[] }) {
+export function ResourceUpload({ projects, categories }: { projects: { id: string; name: string }[]; categories: { value: string; label: string }[] }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [file, setFile] = useState<string | null>(null);
@@ -65,8 +51,9 @@ export function ResourceUpload({ projects }: { projects: { id: string; name: str
       </label>
       <label className="text-sm text-[#6f6b64]">
         Category
-        <select name="category" defaultValue="drawings" className="mt-1 h-12 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
-          {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        <select name="category" defaultValue={categories[0]?.value ?? ""} className="mt-1 h-12 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]">
+          {categories.length === 0 ? <option value="">Add folders in General settings</option> : null}
+          {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
       </label>
       <label className="flex h-12 cursor-pointer items-center justify-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">

@@ -68,19 +68,19 @@ export default async function MaterialsPage({
       {record && access.record ? (
         <div id="record-form">
           {record === "receive" ? (
-            <MovementForm title="Receive stock" description="Choose a material that is already in the list, then enter how much arrived." action={receiveMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} />
+            <MovementForm title="Receive stock" description="Choose a material that is already in the list, then enter how much arrived." action={receiveMaterial} categories={data.categories} units={data.units} suppliers={data.suppliers} materials={choices} />
           ) : null}
           {record === "issue" ? (
-            <MovementForm title="Issue to a project" description="Choose the material and the project, then enter how much left the store." action={issueMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
+            <MovementForm title="Issue to a project" description="Choose the material and the project, then enter how much left the store." action={issueMaterial} categories={data.categories} units={data.units} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
           ) : null}
           {record === "return" ? (
-            <MovementForm title="Return from a project" description="Choose the material coming back and the project it left." action={returnMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
+            <MovementForm title="Return from a project" description="Choose the material coming back and the project it left." action={returnMaterial} categories={data.categories} units={data.units} suppliers={data.suppliers} materials={choices} projects={data.projects} presetProject={filters.project} showProject />
           ) : null}
           {record === "loss" ? (
-            <MovementForm title="Damage or waste" description="Choose the material and say whether it was damaged or wasted." action={recordLoss} categories={data.categories} suppliers={data.suppliers} materials={choices} projects={data.projects} showProject showKind />
+            <MovementForm title="Damage or waste" description="Choose the material and say whether it was damaged or wasted." action={recordLoss} categories={data.categories} units={data.units} suppliers={data.suppliers} materials={choices} projects={data.projects} showProject showKind />
           ) : null}
           {record === "adjust" && access.admin ? (
-            <MovementForm title="Adjust stock" description="Choose the material and correct the quantity. Use a minus to reduce it." action={adjustMaterial} categories={data.categories} suppliers={data.suppliers} materials={choices} allowNegative />
+            <MovementForm title="Adjust stock" description="Choose the material and correct the quantity. Use a minus to reduce it." action={adjustMaterial} categories={data.categories} units={data.units} suppliers={data.suppliers} materials={choices} allowNegative />
           ) : null}
           {record === "adjust" && !access.admin ? <p className="text-sm text-[#6f6b64]">Only an admin can adjust stock.</p> : null}
         </div>

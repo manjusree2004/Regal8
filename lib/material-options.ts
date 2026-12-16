@@ -1,15 +1,5 @@
-export const materialCategories = [
-  "Blocks",
-  "Cement",
-  "Tiles",
-  "Stair tiles",
-  "Spot lights",
-  "Chandlier",
-  "LED strips",
-  "Mirrors",
-  "Bathroom fixtures",
-] as const;
-
+// Display names for unit codes already stored on materials. A code that is not listed
+// here is shown as it was saved. The choices themselves come from General settings.
 export const materialUnits = [
   { value: "bag", label: "Bags" },
   { value: "kg", label: "Kilograms" },

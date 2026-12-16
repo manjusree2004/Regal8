@@ -1,7 +1,6 @@
 import Link from "@/components/intent-link";
 import { ChoiceWithOther } from "@/components/choice-field";
 import { Field, RecordForm } from "@/components/record-form";
-import { materialUnits } from "@/lib/materials";
 import { studioToday } from "@/lib/today";
 
 export function MovementForm({
@@ -9,6 +8,7 @@ export function MovementForm({
   description,
   action,
   categories,
+  units,
   projects,
   suppliers,
   materials,
@@ -21,6 +21,7 @@ export function MovementForm({
   description: string;
   action: (formData: FormData) => Promise<{ error: string | null } | undefined>;
   categories: string[];
+  units: { value: string; label: string }[];
   projects?: { id: string; name: string }[];
   suppliers?: { id: string; name: string }[];
   materials?: { id: string; label: string }[];
@@ -72,8 +73,9 @@ export function MovementForm({
           <Field label="Material name" name="materialName" required />
           <label className="block text-sm text-[#6f6b64]">
             Unit
-            <select name="unit" defaultValue="piece" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] bg-white px-3">
-              {materialUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+            <select name="unit" defaultValue={units[0]?.value ?? ""} className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] bg-white px-3">
+              {units.length === 0 ? <option value="">Add units in General settings</option> : null}
+              {units.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
             </select>
           </label>
         </>

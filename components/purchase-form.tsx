@@ -1,20 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { materialUnits } from "@/lib/material-options";
 
 type Choice = { id: string; label: string };
+type UnitChoice = { value: string; label: string };
 
 export function PurchaseForm({
   action,
   suppliers,
   materials,
   projects,
+  units,
+  vatRate,
 }: {
   action: (formData: FormData) => Promise<{ error: string | null } | undefined>;
   suppliers: Choice[];
   materials: Choice[];
   projects: Choice[];
+  units: UnitChoice[];
+  vatRate: number;
 }) {
   const [lines, setLines] = useState([0]);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +29,7 @@ export function PurchaseForm({
     const quantities = [...form.querySelectorAll<HTMLInputElement>("input[name='lineQty']")].map((input) => Number(input.value) || 0);
     const prices = [...form.querySelectorAll<HTMLInputElement>("input[name='linePrice']")].map((input) => Number(input.value) || 0);
     const subtotal = quantities.reduce((sum, quantity, index) => sum + quantity * (prices[index] ?? 0), 0);
-    const tax = Math.round(subtotal * 5) / 100;
+    const tax = Math.round(subtotal * vatRate * 100) / 100;
     const taxInput = form.elements.namedItem("tax") as HTMLInputElement | null;
     if (taxInput) taxInput.value = tax.toFixed(2);
     setTotals({ subtotal, tax });
@@ -102,7 +106,7 @@ export function PurchaseForm({
             </thead>
             <tbody>
               {lines.map((line) => (
-                <Line key={line} materials={materials} onRemove={() => setLines((current) => current.filter((item) => item !== line))} />
+                <Line key={line} materials={materials} units={units} onRemove={() => setLines((current) => current.filter((item) => item !== line))} />
               ))}
             </tbody>
           </table>
@@ -114,7 +118,7 @@ export function PurchaseForm({
 
       <dl className="ml-auto w-full max-w-xs space-y-2 text-sm">
         <div className="flex justify-between"><dt className="text-[#8a857c]">Subtotal</dt><dd>{totals.subtotal.toFixed(2)}</dd></div>
-        <div className="flex justify-between"><dt className="text-[#8a857c]">VAT (5%)</dt><dd>{totals.tax.toFixed(2)}</dd></div>
+        <div className="flex justify-between"><dt className="text-[#8a857c]">VAT ({Number((vatRate * 100).toFixed(2))}%)</dt><dd>{totals.tax.toFixed(2)}</dd></div>
         <div className="flex justify-between border-t border-[#efe6d8] pt-2 text-base font-semibold"><dt>Total Amount (AED)</dt><dd>{(totals.subtotal + totals.tax).toFixed(2)}</dd></div>
       </dl>
       <button disabled={pending} className="h-10 rounded-full bg-[#c6a36a] px-4 text-sm font-medium text-[#1c1c1a]">
@@ -125,7 +129,7 @@ export function PurchaseForm({
   );
 }
 
-function Line({ materials, onRemove }: { materials: Choice[]; onRemove: () => void }) {
+function Line({ materials, units, onRemove }: { materials: Choice[]; units: UnitChoice[]; onRemove: () => void }) {
   const [qty, setQty] = useState(0);
   const [price, setPrice] = useState(0);
   return (
@@ -142,8 +146,9 @@ function Line({ materials, onRemove }: { materials: Choice[]; onRemove: () => vo
         <input name="lineQty" type="number" min="0" step="0.001" onChange={(event) => setQty(Number(event.target.value) || 0)} className="h-10 w-20 rounded-xl border border-[#e7e0d4] px-2 text-sm" />
       </td>
       <td className="py-2 pr-2 align-top">
-        <select name="lineUnit" defaultValue="bag" className="h-10 rounded-xl border border-[#e7e0d4] px-2 text-sm">
-          {materialUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+        <select name="lineUnit" defaultValue={units[0]?.value ?? ""} className="h-10 rounded-xl border border-[#e7e0d4] px-2 text-sm">
+          {units.length === 0 ? <option value="">Add units in settings</option> : null}
+          {units.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
         </select>
       </td>
       <td className="py-2 pr-2 align-top">

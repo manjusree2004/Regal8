@@ -17,9 +17,13 @@ export default async function PurchasesPage({
   const data = await loadMaterialCentre();
   if (!data.access.view) return <p className="text-sm text-[#6f6b64]">This account cannot open purchases.</p>;
   const supabase = await createClient();
-  const purchases = supabase
-    ? await supabase.from("purchases").select("id, invoice_no, purchase_date, status, tax, supplier_id, suppliers(name)").order("purchase_date", { ascending: false }).limit(40)
-    : { data: [], error: { message: "Supabase is not connected." } };
+  const [purchases, vat] = supabase
+    ? await Promise.all([
+        supabase.from("purchases").select("id, invoice_no, purchase_date, status, tax, supplier_id, suppliers(name)").order("purchase_date", { ascending: false }).limit(40),
+        supabase.from("company_settings").select("vat_rate").eq("id", 1).maybeSingle(),
+      ])
+    : [{ data: [], error: { message: "Supabase is not connected." } }, { data: null, error: null }];
+  const vatRate = Number(vat.data?.vat_rate ?? 0);
   const missing = purchases.error && /does not exist|schema cache|could not find/i.test(purchases.error.message);
 
   return (
@@ -38,6 +42,8 @@ export default async function PurchasesPage({
             action={savePurchase}
             suppliers={data.suppliers.map((supplier) => ({ id: supplier.id, label: supplier.name }))}
             materials={data.catalog.map((item) => ({ id: item.id, label: item.specification ? `${item.name} · ${item.specification}` : item.name }))}
+            units={data.units}
+            vatRate={Number.isFinite(vatRate) ? vatRate : 0}
             projects={data.projects.map((project) => ({ id: project.id, label: project.name }))}
           />
         </div>

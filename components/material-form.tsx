@@ -1,11 +1,12 @@
 import { ChoiceWithOther } from "@/components/choice-field";
 import { Field, RecordForm } from "@/components/record-form";
-import { materialUnits, type MaterialRow } from "@/lib/materials";
+import type { MaterialRow } from "@/lib/materials";
 
 export function MaterialForm({
   action,
   suppliers,
   categories,
+  units,
   title,
   description,
   item,
@@ -13,6 +14,7 @@ export function MaterialForm({
   action: (formData: FormData) => Promise<{ error: string | null } | undefined>;
   suppliers: { id: string; name: string }[];
   categories: string[];
+  units: { value: string; label: string }[];
   title: string;
   description: string;
   item?: MaterialRow;
@@ -34,8 +36,9 @@ export function MaterialForm({
       />
       <label className="block text-sm text-[#6f6b64]">
         Unit
-        <select name="unit" required defaultValue={item?.unit ?? "piece"} className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3">
-          {materialUnits.map((unit) => (
+        <select name="unit" required defaultValue={item?.unit && units.some((unit) => unit.value === item.unit) ? item.unit : units[0]?.value ?? ""} className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3">
+          {units.length === 0 ? <option value="">Add units in General settings</option> : null}
+          {units.map((unit) => (
             <option key={unit.value} value={unit.value}>{unit.label}</option>
           ))}
         </select>

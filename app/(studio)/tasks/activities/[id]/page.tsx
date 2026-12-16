@@ -5,7 +5,8 @@ import { StatusPill } from "@/components/status-mark";
 import { Choice, Field, StatusOptions, hierarchyMissing } from "@/components/work-ui";
 import { MiniMeter, PersonMark, SheetTable, WorkSheet, daysSince } from "@/components/work-sheet";
 import { displayDate } from "@/lib/format";
-import { loadSitePhotos, stageSuggestions, type SitePhoto } from "@/lib/site-photos";
+import { loadSitePhotos, type SitePhoto } from "@/lib/site-photos";
+import { loadStudioList } from "@/lib/studio-options";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { studioToday } from "@/lib/today";
@@ -64,7 +65,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
   const names = new Map((people.data ?? []).map((person) => [person.id, person.full_name?.trim() || "Member"]));
   const projectId = stage.data?.project_id ?? "";
   const showUpdates = view === "updates";
-  const [project, photos, updates, membership] = await Promise.all([
+  const [project, photos, updates, membership, stageList] = await Promise.all([
     projectId ? supabase!.from("projects").select("name, code").eq("id", projectId).maybeSingle() : Promise.resolve({ data: null }),
     showUpdates && projectId ? loadSitePhotos(projectId) : Promise.resolve({ error: null, days: [] as { date: string; photos: SitePhoto[] }[], lastStage: "", lastZone: "", zones: [] as string[] }),
     showUpdates && rows.length
@@ -73,6 +74,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
     session.userId && projectId
       ? supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", projectId).eq("user_id", session.userId)
       : Promise.resolve({ data: [] as { can_edit: boolean; can_upload: boolean }[] }),
+    showUpdates ? loadStudioList("site_stage") : Promise.resolve({ names: [] as string[] }),
   ]);
   const canManage = session.role === "admin" || session.role === "supervisor";
   const canUpload = session.role === "admin" || (session.role !== "client_rep" && (membership.data ?? []).some((row) => row.can_edit || row.can_upload));
@@ -169,7 +171,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
                     projectName={project.data.name}
                     lastStage={stageTitle || photos.lastStage}
                     lastZone={photos.lastZone}
-                    stages={stageTitle ? [stageTitle, ...stageSuggestions.filter((item) => item.toLowerCase() !== stageTitle.toLowerCase())] : stageSuggestions}
+                    stages={stageTitle ? [stageTitle, ...stageList.names.filter((item) => item.toLowerCase() !== stageTitle.toLowerCase())] : stageList.names}
                     zones={photos.zones}
                   />
                 </div>

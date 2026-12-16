@@ -6,6 +6,7 @@ import { deliverPushes } from "@/lib/alerts";
 import { createClient } from "@/lib/supabase/server";
 import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
+import { acceptStudioOption } from "@/lib/studio-options";
 import { studioToday } from "@/lib/today";
 
 async function gate() {
@@ -32,6 +33,9 @@ export async function createPaymentRequest(formData: FormData) {
   const category = String(formData.get("category") ?? "").trim();
   if (!title || !reason || !recipientId || !Number.isFinite(amount) || amount <= 0) {
     return { error: "Enter a title, an amount, a reason, and who should receive the request." };
+  }
+  if (category && !(await acceptStudioOption("payment_category", category))) {
+    return { error: "Choose a payment category from General settings." };
   }
   const { data, error: insertError } = await supabase
     .from("payment_requests")

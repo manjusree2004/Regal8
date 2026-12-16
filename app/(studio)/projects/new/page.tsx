@@ -1,11 +1,11 @@
 import { Field, RecordForm } from "@/components/record-form";
 import { createProject } from "@/app/actions/records";
+import { loadStudioList } from "@/lib/studio-options";
 
 export const dynamic = "force-dynamic";
 
-const buildings = ["G", "G+1", "G+2", "G+3", "G+4"];
-
-export default function NewProjectPage() {
+export default async function NewProjectPage() {
+  const buildings = (await loadStudioList("building_preset")).names;
   return (
     <RecordForm title="Create project" description="This saves a client and a project. Only an admin can do this." action={createProject}>
       <Field label="Project name" name="name" required />

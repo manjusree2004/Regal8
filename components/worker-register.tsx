@@ -29,12 +29,11 @@ export type RegisterWorker = {
   hasCard: boolean;
 };
 
-const trades = ["Carpenter", "Mason", "Helper", "Painter", "Electrician", "Plumber", "Steel fixer", "Welder", "Tile mason", "Labour", "Supervisor"];
 const field = "mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] bg-white px-3 text-[#1c1c1a]";
 
 type View = { kind: "list" } | { kind: "form"; worker: RegisterWorker | null } | { kind: "face"; workerId: string };
 
-export function WorkerRegister({ projectId, workers, isAdmin, today }: { projectId: string; workers: RegisterWorker[]; isAdmin: boolean; today: string }) {
+export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: { projectId: string; workers: RegisterWorker[]; isAdmin: boolean; today: string; trades: string[] }) {
   const router = useRouter();
   const [view, setView] = useState<View>({ kind: "list" });
   const [note, setNote] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
@@ -85,6 +84,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today }: { project
           worker={view.worker}
           isAdmin={isAdmin}
           today={today}
+          trades={trades}
           onSaved={(workerId, message) => {
             const enrolled = workers.find((worker) => worker.id === workerId)?.enrolled ?? false;
             router.refresh();
@@ -164,7 +164,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today }: { project
   );
 }
 
-function WorkerForm({ projectId, worker, isAdmin, today, onSaved }: { projectId: string; worker: RegisterWorker | null; isAdmin: boolean; today: string; onSaved: (workerId: string, note: string | null) => void }) {
+function WorkerForm({ projectId, worker, isAdmin, today, trades, onSaved }: { projectId: string; worker: RegisterWorker | null; isAdmin: boolean; today: string; trades: string[]; onSaved: (workerId: string, note: string | null) => void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [engagement, setEngagement] = useState(worker?.engagement ?? "");
@@ -217,8 +217,18 @@ function WorkerForm({ projectId, worker, isAdmin, today, onSaved }: { projectId:
       </fieldset>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="block min-w-0">Contact number<input name="phone" type="tel" required defaultValue={worker?.phone ?? ""} placeholder="+971 50 123 4567" autoComplete="off" className={field} /></label>
-        <label className="block min-w-0">Trade<input name="trade" list="worker-trades" defaultValue={worker?.trade ?? ""} autoComplete="off" className={field} /></label>
-        <datalist id="worker-trades">{trades.map((item) => <option key={item} value={item} />)}</datalist>
+        <label className="block min-w-0">
+          Trade
+          {trades.length > 0 ? (
+            <select name="trade" defaultValue={worker?.trade ?? ""} className={field}>
+              <option value="">Not set</option>
+              {worker?.trade && !trades.some((item) => item.toLowerCase() === worker.trade?.toLowerCase()) ? <option value={worker.trade}>{worker.trade}</option> : null}
+              {trades.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          ) : (
+            <select name="trade" defaultValue="" className={field}><option value="">Add trades in General settings</option></select>
+          )}
+        </label>
         <label className="block min-w-0">Start date<input name="joinedOn" type="date" defaultValue={worker?.joinedOn ?? today} className={field} /></label>
         <label className="block min-w-0">Agreed days (optional)<input name="agreedDays" type="number" inputMode="numeric" min={1} max={3650} step={1} defaultValue={worker?.agreedDays ?? ""} className={field} /></label>
         <label className="block min-w-0">Nationality (optional)<input name="nationality" defaultValue={worker?.nationality ?? ""} autoComplete="off" className={field} /></label>

@@ -1,6 +1,5 @@
 import Link from "@/components/intent-link";
 import { notFound } from "next/navigation";
-import { TaskStatusBadge } from "@/components/task-status-badge";
 import { BooksEditor } from "@/components/finance-board";
 import { DescriptionForm, FileForm, RemoveFile, RemoveMember, TeamForm } from "@/components/project-records";
 import { SiteImageForm } from "@/components/site-image-form";
@@ -19,7 +18,8 @@ import { loadStudioSession } from "@/lib/studio";
 import { displayDate } from "@/lib/format";
 import { SitePhotoForm } from "@/components/site-photo-form";
 import { SitePhotoDays } from "@/components/site-photo-days";
-import { loadSitePhotos, stageSuggestions } from "@/lib/site-photos";
+import { loadSitePhotos } from "@/lib/site-photos";
+import { loadStudioList, optionLabel, withCurrent } from "@/lib/studio-options";
 
 export const dynamic = "force-dynamic";
 
@@ -66,19 +66,26 @@ export default async function ProjectDetailPage({
   }
 
   const supabase = await createClient();
-  const [withBuilding, tasksResult, membership] = await Promise.all([
+  const [withBuilding, taskCount, doneCount, nextTaskResult, membership, buildings] = await Promise.all([
     supabase!
       .from("projects")
       .select("id, code, name, status, location, expected_completion, description, cover_path, building_config, clients(name)")
       .eq("id", id)
       .maybeSingle(),
+    supabase!.from("tasks").select("id", { count: "exact", head: true }).eq("project_id", id),
+    supabase!.from("tasks").select("id", { count: "exact", head: true }).eq("project_id", id).eq("status", "completed"),
     supabase!
       .from("tasks")
-      .select("id, title, status, priority, deadline, completion_percent, assignee_id")
+      .select("title")
       .eq("project_id", id)
-      .order("deadline", { ascending: true, nullsFirst: false }),
+      .neq("status", "completed")
+      .not("deadline", "is", null)
+      .order("deadline", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
     // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
     supabase!.from("project_members").select("can_view_costs").eq("project_id", id).eq("user_id", session.userId ?? ""),
+    loadStudioList("building_preset"),
   ]);
   const projectResult = withBuilding.error?.message.includes("building_config")
     ? await supabase!
@@ -92,14 +99,14 @@ export default async function ProjectDetailPage({
   if (error) return <p className="text-sm text-[#8a4032]">{error.message}</p>;
   if (!data) notFound();
 
-  const tasks = tasksResult.data ?? [];
+  const taskTotal = taskCount.count ?? 0;
   const stageCountResult = tab === "tasks"
     ? await supabase!.from("work_stages").select("id", { count: "exact", head: true }).eq("project_id", id)
     : null;
   const stageCount = stageCountResult && !stageCountResult.error ? stageCountResult.count : null;
-  const done = tasks.filter((task) => task.status === "completed").length;
-  const progress = tasks.length === 0 ? null : Math.round((done / tasks.length) * 100);
-  const nextTask = tasks.find((task) => task.status !== "completed" && task.deadline) ?? null;
+  const done = doneCount.count ?? 0;
+  const progress = taskTotal === 0 ? null : Math.round((done / taskTotal) * 100);
+  const nextTask = nextTaskResult.data ?? null;
   const canManage = session.role === "admin" || session.role === "supervisor";
   const canSeeMaterials = session.role === "admin" || session.role === "supervisor" || session.role === "employee";
   const canSeeFinance = session.role === "admin" || (membership.data ?? []).some((row) => row.can_view_costs);
@@ -146,7 +153,7 @@ export default async function ProjectDetailPage({
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f3f0ea] text-sm font-semibold text-[#5f5a52]">02</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold">Task</span>
-                <span className="mt-1 block text-sm text-[#6f6b64]">{tasks.length} {tasks.length === 1 ? "task" : "tasks"}</span>
+                <span className="mt-1 block text-sm text-[#6f6b64]">{taskTotal} {taskTotal === 1 ? "task" : "tasks"}</span>
               </span>
               <span aria-hidden="true" className="text-xl text-[#c4a574]">›</span>
             </Link>
@@ -173,10 +180,10 @@ export default async function ProjectDetailPage({
             )}
             {session.role === "admin" ? <SiteImageForm projectId={id} hasImage={Boolean(data.cover_path)} /> : null}
             <p className="mt-4 text-sm leading-6 text-[#6f6b64]">
-              {tasks.length === 0 ? "No tasks yet." : `${done} of ${tasks.length} tasks completed.`}
+              {taskTotal === 0 ? "No tasks yet." : `${done} of ${taskTotal} tasks completed.`}
             </p>
             {session.role === "admin" ? (
-              <DescriptionForm projectId={id} description={data.description} building={"building_config" in data ? (data.building_config as string | null) : null} />
+              <DescriptionForm projectId={id} description={data.description} building={"building_config" in data ? (data.building_config as string | null) : null} buildings={withCurrent(buildings.names, "building_config" in data ? (data.building_config as string | null) : null)} />
             ) : (
               <p className="mt-4 text-sm leading-6 text-[#6f6b64]">{data.description || "No description has been saved."}</p>
             )}
@@ -309,9 +316,10 @@ async function TeamPanel({ projectId, canManage }: { projectId: string; canManag
 
 async function SitePhotosPanel({ projectId, projectCode, projectName, userId, role }: { projectId: string; projectCode: string; projectName: string; userId: string; role: string }) {
   const supabase = await createClient();
-  const [photos, membership] = await Promise.all([
+  const [photos, membership, stages] = await Promise.all([
     loadSitePhotos(projectId),
     supabase!.from("project_members").select("can_edit, can_upload").eq("project_id", projectId).eq("user_id", userId),
+    loadStudioList("site_stage"),
   ]);
   // Same rule as the database: an admin, or a member of this project who may upload or edit.
   const canUpload = role === "admin" || (role !== "client_rep" && (membership.data ?? []).some((row) => row.can_edit || row.can_upload));
@@ -323,7 +331,7 @@ async function SitePhotosPanel({ projectId, projectCode, projectName, userId, ro
         <h2 className="text-lg font-semibold">Site photos</h2>
         <p className="mt-1 text-sm text-[#6f6b64]">Photos from site, day by day, taken with the in-app camera and stamped with the street address, GPS position, UAE time, zone and stage.</p>
       </div>
-      {canUpload ? <SitePhotoForm projectId={projectId} projectCode={projectCode} projectName={projectName} lastStage={photos.lastStage} lastZone={photos.lastZone} stages={stageSuggestions} zones={photos.zones} /> : null}
+      {canUpload ? <SitePhotoForm projectId={projectId} projectCode={projectCode} projectName={projectName} lastStage={photos.lastStage} lastZone={photos.lastZone} stages={stages.names} zones={photos.zones} /> : null}
       {photos.error ? <p className="text-sm text-[#8a4032]">{photos.error}</p> : null}
       {total === 0 && !photos.error ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-8 text-sm text-[#8a857c]">No site photos yet.</p>
@@ -335,6 +343,7 @@ async function SitePhotosPanel({ projectId, projectCode, projectName, userId, ro
 
 async function FilesPanel({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const supabase = await createClient();
+  const folders = await loadStudioList("document_category");
   const { data, error } = await supabase!
     .from("documents")
     .select("id, title, category")
@@ -367,7 +376,7 @@ async function FilesPanel({ projectId, canManage }: { projectId: string; canMana
           }))}
         />
       </div>
-      {canManage ? <FileForm projectId={projectId} /> : null}
+      {canManage ? <FileForm projectId={projectId} categories={folders.names.map((name) => ({ value: name, label: optionLabel(name) }))} /> : null}
     </article>
   );
 }

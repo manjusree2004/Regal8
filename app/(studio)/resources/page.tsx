@@ -7,23 +7,9 @@ import { ActionMenu, JumpSelect, ModuleBar } from "@/components/module-nav";
 import { shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
+import { loadStudioList, optionLabel } from "@/lib/studio-options";
 
 export const dynamic = "force-dynamic";
-
-const categories = [
-  ["", "All categories"],
-  ["drawings", "Drawings"],
-  ["plans", "Plans"],
-  ["interior", "Interior"],
-  ["contracts", "Contracts"],
-  ["quotations", "Quotations"],
-  ["invoices", "Invoices"],
-  ["bills", "Bills"],
-  ["receipts", "Receipts"],
-  ["photographs", "Photographs"],
-  ["reports", "Reports"],
-  ["people", "People"],
-] as const;
 
 export default async function ResourcesPage({
   searchParams,
@@ -41,7 +27,9 @@ export default async function ResourcesPage({
     );
   }
 
-  const category = categories.some((item) => item[0] === filters.category) ? filters.category ?? "" : "";
+  const folders = await loadStudioList("document_category");
+  const categories = [{ value: "", label: "All categories" }, ...folders.rows.map((row) => ({ value: row.name, label: optionLabel(row.name) }))];
+  const category = categories.some((item) => item.value === filters.category) ? filters.category ?? "" : "";
   const view = filters.view === "equipment" || filters.view === "upload" || filters.view === "permits" ? filters.view : "files";
   const supabase = await createClient();
   const documentsQuery = supabase?.from("documents").select("id, title, category, created_at, project_id, projects(name)").eq("archived", false).or("current_path.is.null,current_path.not.like.site-photos/*").order("created_at", { ascending: false }).limit(80);
@@ -81,7 +69,7 @@ export default async function ResourcesPage({
             param="category"
             path="/resources"
             value={category}
-            options={categories.map(([value, label]) => ({ value, label }))}
+            options={categories}
           />
         ) : null}
         <Link href="/materials" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm shadow-sm">
@@ -110,7 +98,7 @@ export default async function ResourcesPage({
           <h2 className="text-lg font-semibold">Upload</h2>
           <p className="mt-1 text-sm text-[#6f6b64]">A drawing or photograph, kept with the project you choose.</p>
           <div className="mt-4 max-w-lg">
-            <ResourceUpload projects={projectRows} />
+            <ResourceUpload projects={projectRows} categories={folders.names.map((name) => ({ value: name, label: optionLabel(name) }))} />
           </div>
         </article>
       ) : null}

@@ -9,10 +9,12 @@ export function PaymentRequestForm({
   projects,
   people,
   selfApproval,
+  categories,
 }: {
   projects: { id: string; name: string }[];
   people: { id: string; full_name: string }[];
   selfApproval: boolean;
+  categories: string[];
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -37,15 +39,9 @@ export function PaymentRequestForm({
       </label>
       <label className="block text-sm text-[#6f6b64]">
         Expense category
-        <select name="category" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3">
-          <option value="Materials">Materials</option>
-          <option value="Labour">Labour</option>
-          <option value="Equipment">Equipment</option>
-          <option value="Transportation">Transportation</option>
-          <option value="Fuel">Fuel</option>
-          <option value="Food">Food</option>
-          <option value="Tools">Tools</option>
-          <option value="Miscellaneous">Miscellaneous</option>
+        <select name="category" className="mt-2 h-12 w-full rounded-xl border border-[#e6e1d8] px-3" defaultValue="">
+          <option value="">{categories.length ? "No category" : "Add categories in General settings"}</option>
+          {categories.map((category) => <option key={category} value={category}>{category}</option>)}
         </select>
       </label>
       <label className="block text-sm text-[#6f6b64]">
