@@ -18,7 +18,7 @@ function initials(name: string) {
     .join("") || "W";
 }
 
-// Time set by the face scanner (blink + fingers + face match + site GPS); locked on the sheet.
+// Time set by the face scanner (random movements + face match + site GPS); locked on the sheet.
 function FaceMark() {
   return <span title="Set by face check-in. Cannot be edited." className="ml-1.5 inline-flex items-center rounded-full bg-[#e7efe4] px-1.5 py-px align-middle text-[10px] font-medium text-[#3f6b3a]">Face ✓</span>;
 }
@@ -146,7 +146,7 @@ export function AttendanceSheet({
       {visible.length === 0 ? (
         <p className="rounded-[22px] border border-[#e6e1d8] bg-white px-5 py-12 text-sm text-[#8a857c]">
           {rows.length === 0
-            ? "No one has checked in on this day. A worker appears here after a face and Emirates ID check-in."
+            ? "No one has checked in on this day. A worker appears here after a face check or an approved manual request."
             : "No line matches that search."}
         </p>
       ) : (

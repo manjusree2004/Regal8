@@ -80,14 +80,42 @@ export function placeVerdict(site: Site, fix: Fix) {
   return { ok: true, distanceM, reason: null };
 }
 
-export type LiveProof = { blinked: boolean; fingers: number; real: number; live: number };
+// Movements the phone can ask for. Blink is always one of them; the order is random every time.
+export const moves = ["blink", "left", "right", "up", "down"] as const;
+export type Move = (typeof moves)[number];
+export const moveLabel: Record<Move, string> = { blink: "Blink", left: "Turn left", right: "Turn right", up: "Look up", down: "Look down" };
 
-export function livenessVerdict(asked: number, proof: LiveProof) {
-  if (!proof.blinked) return "No blink was seen. Ask the worker to blink, then scan again.";
-  if (proof.fingers !== asked) return `The worker had to show ${asked} ${asked === 1 ? "finger" : "fingers"}. Scan again.`;
+// pick(n) returns a whole number from 0 to n - 1; the server passes a secure random one.
+export function challengeSteps(pick: (n: number) => number): Move[] {
+  const side: Move = pick(2) === 0 ? "left" : "right";
+  const rest = moves.filter((move) => move !== "blink" && move !== side);
+  const steps: Move[] = ["blink", side, rest[pick(rest.length)]];
+  for (let i = steps.length - 1; i > 0; i -= 1) {
+    const j = pick(i + 1);
+    [steps[i], steps[j]] = [steps[j], steps[i]];
+  }
+  return steps;
+}
+
+export type LiveProof = { steps: string[]; real: number; live: number };
+export type Outcome = "verified" | "liveness_failed" | "face_mismatch" | "inconclusive" | "location" | "blocked";
+
+export function livenessVerdict(asked: readonly string[], proof: LiveProof) {
+  if (asked.length === 0 || proof.steps.join() !== asked.join()) return "The movements were not completed in order. Scan again.";
   if (!(proof.real >= realFloor)) return "This looks like a photo or a screen, not a person. Scan the worker in person.";
   if (!(proof.live >= liveFloor)) return "The face did not pass the live-person check. Scan again, facing the phone.";
   return null;
+}
+
+// The chosen worker must be the best match on the project, by the same margin as everyone else.
+export function workerVerdict(live: readonly number[], workerId: string, enrolled: readonly Enrolled[]): { outcome: Outcome; score: number; runnerUp: number; reason: string | null } {
+  const own = enrolled.find((item) => item.workerId === workerId);
+  if (!own) return { outcome: "blocked", score: 0, runnerUp: 0, reason: "This worker's face is not enrolled yet." };
+  const score = similarity(live, own.descriptor);
+  const runnerUp = enrolled.filter((item) => item.workerId !== workerId).reduce((top, item) => Math.max(top, similarity(live, item.descriptor)), 0);
+  if (score < matchFloor || runnerUp > score) return { outcome: "face_mismatch", score, runnerUp, reason: "This face does not match the chosen worker." };
+  if (score - runnerUp < matchMargin) return { outcome: "inconclusive", score, runnerUp, reason: "Face is too close to two workers. Scan again, facing the phone in better light." };
+  return { outcome: "verified", score, runnerUp, reason: null };
 }
 
 // IN if the worker has no IN today; OUT if they have an IN and no OUT; otherwise refuse

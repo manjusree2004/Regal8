@@ -96,16 +96,21 @@ export async function saveAttendanceDay(formData: FormData) {
     }
   }
 
-  // A worker joins the list only through the face + Emirates ID scanner (the database refuses any
+  // A worker joins the list only through a verified face check or an approved manual request (the database refuses any
   // other insert), so this save only changes lines that are already on the day.
-  const onDay = await supabase.from("attendance").select("id, worker_id").eq("project_id", projectId).eq("work_date", workDate);
+  const onDay = await supabase.from("attendance").select("id, worker_id, status, exception_id").eq("project_id", projectId).eq("work_date", workDate);
   if (onDay.error) return { error: onDay.error.message };
+  // Away lines are marked on the Daily screen and have no times; this sheet leaves them alone.
+  const awayIds = new Set((onDay.data ?? []).filter((row) => ["absent", "leave", "sick_leave"].includes(row.status)).map((row) => row.worker_id as string));
+  const halfIds = new Set((onDay.data ?? []).filter((row) => row.status === "half_day").map((row) => row.worker_id as string));
+  const manualIds = (onDay.data ?? []).filter((row) => row.exception_id).map((row) => row.worker_id as string);
+  marks = marks.filter((mark) => !awayIds.has(mark.workerId ?? ""));
   const lineOf = new Map((onDay.data ?? []).map((row) => [row.worker_id as string, row.id as string]));
 
   const prepared: { workerId: string; name?: string; trade?: string; quantity: number; wageScope: "each" | "all"; timeIn: string; timeOut: string | null; wageType: string; wageRate: number; hasRate: boolean }[] = [];
   for (const mark of marks) {
     const label = mark.name?.trim() || mark.trade?.trim() || "that line";
-    if (!mark.workerId || !lineOf.has(mark.workerId)) return { error: `${label} has not checked in. A worker joins the list only after a face and Emirates ID check-in.` };
+    if (!mark.workerId || !lineOf.has(mark.workerId)) return { error: `${label} has not checked in. A worker joins the list only after a face check or an approved manual request.` };
     const quantity = faceRows.has(mark.workerId) ? 1 : countOf(mark.quantity ?? 1);
     if (quantity === null) return { error: `Quantity for ${label} must be a whole number from 1 to 500.` };
     const face = faceRows.get(mark.workerId);
@@ -141,7 +146,7 @@ export async function saveAttendanceDay(formData: FormData) {
     if (!editReason) return { error: "Add a reason before changing a submitted day." };
   }
   const wageNote: string[] = [];
-  const kept = new Set<string>(faceRows.keys());
+  const kept = new Set<string>([...faceRows.keys(), ...awayIds, ...manualIds]);
   for (const mark of prepared) {
     kept.add(mark.workerId);
     if (mark.hasRate || mark.trade?.trim()) {
@@ -152,7 +157,7 @@ export async function saveAttendanceDay(formData: FormData) {
       if (rated.error && mark.hasRate) wageNote.push(rated.error.message);
     }
     const payload = {
-      status: "present",
+      status: halfIds.has(mark.workerId) ? "half_day" : "present",
       time_in: mark.timeIn,
       time_out: mark.timeOut,
       headcount: mark.quantity,

@@ -1,4 +1,5 @@
 import Link from "@/components/intent-link";
+import { DailyAttendance, ExceptionList, type DailyWorker, type ExceptionRow } from "@/components/daily-attendance";
 import { FaceScanner } from "@/components/face-scanner";
 import { WorkerRegister, type RegisterWorker } from "@/components/worker-register";
 import { uaeClock } from "@/lib/face-rules";
@@ -6,13 +7,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 import { loadStudioList } from "@/lib/studio-options";
-import { showEmiratesId } from "@/lib/worker-rules";
 
 export const dynamic = "force-dynamic";
 
 const tabs = [
-  { key: "scan", label: "Check-in" },
+  { key: "scan", label: "Daily" },
   { key: "enrol", label: "Workers" },
+  { key: "exceptions", label: "Manual" },
   { key: "site", label: "Site" },
 ] as const;
 
@@ -53,60 +54,77 @@ export default async function FaceAttendancePage({
   const today = uaeClock(new Date()).date;
   const linked = await supabase.from("worker_projects").select("worker_id").eq("project_id", projectId);
   const ids = (linked.data ?? []).map((row) => row.worker_id as string);
-  const [workerRows, faceRows, checks, idRows, days, trades] = await Promise.all([
-    ids.length ? supabase.from("workers").select("id, full_name, code, trade, phone, engagement, agreed_days, joined_on, nationality, emergency_contact").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
-    ids.length ? admin.from("worker_faces").select("worker_id").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
-    supabase.from("face_checks").select("id, worker_id, direction, result, reason, clock_time, distance_m, match_score").eq("project_id", projectId).eq("work_date", today).order("checked_at", { ascending: false }).limit(40),
-    ids.length ? admin.from("worker_ids").select("worker_id, emirates_id, expires_on, photo_path").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
-    supabase.rpc("worker_days", { target_project: projectId }),
-    loadStudioList("worker_trade"),
+  const [workerRows, faceRows, checks, days, trades, lines, requests] = await Promise.all([
+    ids.length ? supabase.from("workers").select("id, full_name, code, trade, phone, engagement, agreed_days, joined_on, nationality, emergency_contact, face_status").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
+    ids.length && tab !== "site" ? admin.from("worker_faces").select("worker_id, enrolled_at").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
+    tab === "scan" ? supabase.from("face_checks").select("id, worker_id, direction, result, outcome, reason, clock_time, distance_m, match_score, marked_at").eq("project_id", projectId).eq("work_date", today).order("checked_at", { ascending: false }).limit(40) : Promise.resolve({ data: [], error: null }),
+    tab === "enrol" ? supabase.rpc("worker_days", { target_project: projectId }) : Promise.resolve({ data: [], error: null }),
+    tab === "enrol" ? loadStudioList("worker_trade") : Promise.resolve({ names: [] as string[] }),
+    tab === "scan" ? supabase.from("attendance").select("worker_id, status, time_in, time_out, verification").eq("project_id", projectId).eq("work_date", today) : Promise.resolve({ data: [], error: null }),
+    tab === "scan" || tab === "exceptions"
+      ? admin.from("attendance_exceptions").select("id, worker_id, work_date, status, time_in, time_out, reason, state, requested_at, decision_note, workers(full_name, code), asked:profiles!attendance_exceptions_requested_by_fkey(full_name), decided:profiles!attendance_exceptions_decided_by_fkey(full_name)").eq("project_id", projectId).order("requested_at", { ascending: false }).limit(60)
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  const enrolled = new Set((faceRows.data ?? []).map((row) => row.worker_id as string));
-  if (workerRows.error && /engagement|agreed_days|joined_on/.test(workerRows.error.message)) return <Notice>Apply database migration 0022_worker_register.sql first.</Notice>;
-  const cards = new Map((idRows.data ?? []).map((row) => [row.worker_id as string, row]));
-  const worked = new Map(((days.data ?? []) as { worker_id: string; days_here: number; days_total: number}[]).map((row) => [row.worker_id, row]));
-  // The Emirates ID number goes only to an Owner / Admin. A supervisor is told that it is saved, not
-  // what it is, so the digits at check-in have to come from the worker's card.
-  const workers: RegisterWorker[] = (workerRows.data ?? []).map((row) => {
-    const card = cards.get(row.id);
+  const failed = workerRows.error ?? checks.error ?? lines.error ?? requests.error;
+  if (failed) return <Notice>{/face_status|outcome|verification|attendance_exceptions/.test(failed.message) ? "Apply database migration 0026_verified_attendance.sql first." : failed.message}</Notice>;
+  const faces = new Map((faceRows.data ?? []).map((row) => [row.worker_id as string, row.enrolled_at as string]));
+  const worked = new Map(((days.data ?? []) as { worker_id: string; days_here: number; days_total: number }[]).map((row) => [row.worker_id, row]));
+  // "Enrolled" without a saved face code cannot be verified; say so instead of failing at the gate.
+  const faceStatus = (id: string, saved: string) => (saved === "enrolled" && !faces.has(id) ? "unavailable" : saved);
+  const workers: RegisterWorker[] = (workerRows.data ?? []).map((row) => ({
+    id: row.id,
+    name: row.full_name,
+    code: row.code,
+    trade: row.trade,
+    phone: row.phone,
+    engagement: row.engagement,
+    agreedDays: row.agreed_days,
+    joinedOn: row.joined_on,
+    nationality: row.nationality,
+    emergency: row.emergency_contact,
+    daysHere: worked.get(row.id)?.days_here ?? 0,
+    daysTotal: worked.get(row.id)?.days_total ?? 0,
+    enrolled: faces.has(row.id),
+    faceStatus: faceStatus(row.id, row.face_status),
+    enrolledOn: faces.has(row.id) ? uaeClock(new Date(faces.get(row.id)!)).date : null,
+  }));
+  const waiting = new Set((requests.data ?? []).filter((row) => row.state === "pending" && row.work_date === today).map((row) => row.worker_id as string));
+  const lineOf = new Map((lines.data ?? []).map((row) => [row.worker_id as string, row]));
+  const daily: DailyWorker[] = workers.map((worker) => {
+    const line = lineOf.get(worker.id);
     return {
-      id: row.id,
-      name: row.full_name,
-      code: row.code,
-      trade: row.trade,
-      phone: row.phone,
-      engagement: row.engagement,
-      agreedDays: row.agreed_days,
-      joinedOn: row.joined_on,
-      nationality: row.nationality,
-      emergency: row.emergency_contact,
-      daysHere: worked.get(row.id)?.days_here ?? 0,
-      daysTotal: worked.get(row.id)?.days_total ?? 0,
-      enrolled: enrolled.has(row.id),
-      hasId: Boolean(card),
-      idExpired: Boolean(card?.expires_on && card.expires_on < today),
-      emiratesId: isAdmin && card ? showEmiratesId(card.emirates_id) : null,
-      idExpiry: isAdmin ? card?.expires_on ?? null : null,
-      hasCard: isAdmin && Boolean(card?.photo_path),
+      id: worker.id, name: worker.name, code: worker.code, trade: worker.trade, faceStatus: worker.faceStatus, enrolled: worker.enrolled,
+      status: line?.status ?? null, timeIn: line?.time_in?.slice(0, 5) ?? null, timeOut: line?.time_out?.slice(0, 5) ?? null,
+      verification: line?.verification ?? "none", waiting: waiting.has(worker.id),
+    };
+  });
+  type Named = { full_name: string; code?: string } | null;
+  const exceptions: ExceptionRow[] = (requests.data ?? []).map((row) => {
+    const at = uaeClock(new Date(row.requested_at));
+    return {
+      id: row.id, worker: (row.workers as unknown as Named)?.full_name ?? "Worker", code: (row.workers as unknown as Named)?.code ?? "", date: row.work_date,
+      status: row.status, timeIn: row.time_in.slice(0, 5), timeOut: row.time_out?.slice(0, 5) ?? null, reason: row.reason, state: row.state,
+      askedBy: (row.asked as unknown as Named)?.full_name ?? "Unknown", askedAt: `${at.date} ${at.time}`, decidedBy: (row.decided as unknown as Named)?.full_name ?? null, note: row.decision_note,
     };
   });
   const names = new Map(workers.map((worker) => [worker.id, worker.name]));
   const site = project.data.site_lat !== null && project.data.site_lng !== null
     ? { lat: Number(project.data.site_lat), lng: Number(project.data.site_lng), radius: Number(project.data.site_radius_m) }
     : null;
-  const accepted = (checks.data ?? []).filter((row) => row.result === "accepted");
+  const passed = (checks.data ?? []).filter((row) => row.outcome === "verified" || (!row.outcome && row.result === "accepted")).length;
+  const marked = daily.filter((worker) => worker.status).length;
 
   return (
     <section className="mx-auto max-w-2xl space-y-3">
       <div>
         <Link href={`/attendance/${projectId}?date=${today}`} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Back to the attendance sheet</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{tab === "enrol" ? "Workers" : "Check-in"}</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{{ scan: "Daily attendance", enrol: "Workers", exceptions: "Manual requests", site: "Site location" }[tab]}</h1>
         <p className="mt-1 text-sm leading-6 text-[#6f6b64]">
-          {project.data.code} · {project.data.name}.{tab === "scan" ? " The time comes from the server clock (UAE), never from the phone." : ""}
+          {project.data.code} · {project.data.name}.{tab === "scan" ? ` ${marked} of ${daily.length} marked today. The time comes from the server clock (UAE).` : ""}
         </p>
       </div>
 
-      <nav className="grid grid-cols-3 gap-1 rounded-full border border-[#e6e1d8] bg-white p-1 text-center text-sm">
+      <nav className="grid grid-cols-4 gap-1 rounded-full border border-[#e6e1d8] bg-white p-1 text-center text-sm">
         {tabs.map((item) => (
           <Link
             key={item.key}
@@ -118,15 +136,15 @@ export default async function FaceAttendancePage({
         ))}
       </nav>
 
-      {tab === "scan" && !site ? <Notice>No site location yet. An Owner / Admin opens Site while standing at the site.</Notice> : null}
-      {tab === "scan" && !workers.some((worker) => worker.enrolled && worker.hasId) ? <Notice>No worker is ready to check in yet. Open Workers and add their Emirates ID and face first.</Notice> : null}
-      {tab === "enrol"
-        ? <WorkerRegister projectId={projectId} workers={workers} isAdmin={isAdmin} today={today} trades={trades.names} />
-        : <FaceScanner key={tab} projectId={projectId} mode={tab} workers={workers} isAdmin={isAdmin} site={site} />}
+      {tab === "scan" && !site ? <Notice>No site location yet. Face checks are refused until an Owner / Admin sets it under Site, standing at the site. Manual requests still work.</Notice> : null}
+      {tab === "enrol" ? <WorkerRegister projectId={projectId} workers={workers} isAdmin={isAdmin} today={today} trades={trades.names} /> : null}
+      {tab === "exceptions" ? <ExceptionList projectId={projectId} rows={exceptions} isAdmin={isAdmin} /> : null}
+      {tab === "site" ? <FaceScanner projectId={projectId} mode="site" isAdmin={isAdmin} site={site} /> : null}
+      {tab === "scan" ? <DailyAttendance projectId={projectId} workers={daily} isAdmin={isAdmin} site={site} /> : null}
 
       {tab === "scan" ? (
-        <details className="rounded-[22px] border border-[#e6e1d8] bg-white p-4" open={accepted.length > 0}>
-          <summary className="cursor-pointer text-sm font-medium">Today&apos;s scans ({accepted.length} recorded, {(checks.data ?? []).length - accepted.length} refused)</summary>
+        <details className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
+          <summary className="cursor-pointer text-sm font-medium">Today&apos;s scans ({passed} verified, {(checks.data ?? []).length - passed} refused)</summary>
           {(checks.data ?? []).length === 0 ? (
             <p className="mt-2 text-sm text-[#8a857c]">No scans yet today.</p>
           ) : (

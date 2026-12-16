@@ -1,6 +1,7 @@
 import Link from "@/components/intent-link";
 import { AttendanceSheet } from "@/components/attendance-sheet";
 import { loadAttendance } from "@/lib/attendance";
+import { attendanceLabel } from "@/lib/worker-rules";
 import { longDate, money, monthBounds, shiftDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export default async function ProjectAttendancePage({
   const project = data.projects.find((item) => item.id === data.projectId);
   const locked = Boolean(data.report && !["draft", "returned"].includes(data.report.status));
   const bounds = monthBounds(data.date);
+  const awayRows = data.workers.filter((worker) => ["absent", "leave", "sick_leave"].includes(worker.status ?? ""));
+  const onSiteRows = data.workers.filter((worker) => !awayRows.includes(worker));
   const dayHref = (date: string) => `/attendance/${projectId}?date=${date}`;
 
   return (
@@ -29,14 +32,14 @@ export default async function ProjectAttendancePage({
           <Link href={`/attendance?date=${data.date}`} className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">All projects</Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] md:text-[32px]">{project ? project.name : "Attendance"}</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-            {project ? `${project.code} · ` : ""}{longDate(data.date)}. A worker joins this list only after a face and Emirates ID check-in.
+            {project ? `${project.code} · ` : ""}{longDate(data.date)}. A worker joins this list after a face check or an approved manual request.
           </p>
         </div>
         {data.session.signedIn && data.projectId && !data.error ? (
           <div className="flex gap-2">
             {data.canMark ? (
               <Link className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white sm:flex-none" href={`/attendance/${data.projectId}/face`}>
-                Check-in
+                Daily attendance
               </Link>
             ) : null}
             {data.canMark ? (
@@ -70,7 +73,7 @@ export default async function ProjectAttendancePage({
           key={`${data.projectId}:${data.date}:${data.workers.map((worker) => `${worker.id}:${worker.quantity}:${worker.timeIn}:${worker.timeOut}:${worker.wage}:${worker.wageScope}`).join(",")}`}
           projectId={data.projectId}
           workDate={data.date}
-          workers={data.workers}
+          workers={onSiteRows}
           canMark={data.canMark}
           canSeeWages={data.canSeeWages}
           currency={data.currency}
@@ -79,6 +82,15 @@ export default async function ProjectAttendancePage({
           standardHours={data.standardHours}
           otMultiplier={data.otMultiplier}
         />
+      ) : null}
+
+      {awayRows.length > 0 ? (
+        <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
+          <h2 className="text-lg font-semibold">Away</h2>
+          <ul className="mt-2 divide-y divide-[#f0ece6] text-sm">
+            {awayRows.map((worker) => <li key={worker.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 break-words">{worker.name}</span><span className="shrink-0 text-[#6f6b64]">{attendanceLabel(worker.status ?? "")}</span></li>)}
+          </ul>
+        </article>
       ) : null}
 
       {data.session.signedIn && data.projectId && !data.error ? (
@@ -92,6 +104,7 @@ export default async function ProjectAttendancePage({
               {data.month.wage !== null ? ` · wages ${money(data.month.wage, data.currency)}` : ""}
             </p>
           )}
+          <Link className="mr-4 mt-3 inline-block text-sm underline-offset-4 hover:underline" href={`/attendance/history?project=${data.projectId}`}>History</Link>
           <a className="mt-3 inline-block text-sm underline-offset-4 hover:underline" href={`/attendance/export?project=${data.projectId}&from=${bounds.start}&to=${bounds.end}`}>
             Export month
           </a>

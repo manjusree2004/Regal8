@@ -24,8 +24,9 @@ export default async function AttendancePage({
       <div>
         <h1 className="text-[32px] font-semibold tracking-[-0.03em]">Attendance</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
-          Open a project and add the crew for the day. Use a trade such as carpenter, or a person’s name, and enter how many. They do not need a sign-in.
+          Open a project to verify and mark its workers for the day.
         </p>
+        <Link href="/attendance/history" className="mt-3 inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Attendance history</Link>
       </div>
 
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}

@@ -129,4 +129,74 @@ await as(admin);
 await db.exec(`delete from public.attendance where worker_id = '${ravi}'`);
 check("owner can delete a face row", (await db.query(`select count(*)::int n from public.attendance where worker_id = '${ravi}'`)).rows[0].n === 0);
 
+// 0026: Worker IDs, enrolment status, manual exceptions, verification and history.
+await as(sup);
+await db.exec(`insert into public.workers (full_name, code, created_by) values ('Typed', 'WRK-001', '${sup}')`);
+const typed = (await db.query(`select id, code from public.workers where full_name = 'Typed'`)).rows[0];
+check("a typed Worker ID is ignored and numbered", /^WRK-\d{3,}$/.test(typed.code) && typed.code !== "WRK-001");
+check("a Worker ID cannot be changed", await refused(`update public.workers set code = 'WRK-999' where id = '${typed.id}'`, /cannot be changed/));
+check("enrolment status cannot be set from a browser", await refused(`update public.workers set face_status = 'enrolled' where id = '${typed.id}'`, /scanner only/));
+await as(null);
+check("Worker IDs are unique", (await db.query(`select count(*)::int n, count(distinct code)::int d from public.workers`)).rows.every((row) => row.n === row.d));
+await db.exec(`insert into public.worker_projects (worker_id, project_id) values ('${ravi}', '${project}'), ('${ravi}', '${tower}')`);
+const ask = (where, why, day = "2026-12-15") => `insert into public.attendance_exceptions (project_id, worker_id, work_date, status, time_in, reason, requested_by) values ('${where}', '${ravi}', '${day}', 'present', '08:00', '${why}', '${sup}')`;
+check("an exception needs a reason", await refused(ask(project, "  x  "), /reason_check/));
+await db.exec(ask(project, "Camera is damaged"));
+check("one open request per worker and day", await refused(ask(project, "Camera is damaged"), /one_open/));
+await db.exec(ask(tower, "Camera is damaged"));
+const exception = (await db.query(`select id from public.attendance_exceptions where project_id = '${project}'`)).rows[0].id;
+const day15 = (await db.query(`insert into public.daily_reports (project_id, report_date, status) values ('${project}', '2026-12-15', 'draft') returning id`)).rows[0].id;
+const line15 = (extra, worker = ravi) => `insert into public.attendance (daily_report_id, project_id, worker_id, work_date, status, time_in, wage_type, wage_rate, verification, exception_id) values ('${day15}', '${project}', '${worker}', '2026-12-15', ${extra})`;
+await db.exec(line15(`'present', '08:00', 'daily', 0, 'manual', '${exception}'`));
+check("same worker, project and day cannot be marked twice", await refused(line15(`'present', '09:00', 'daily', 0, 'none', null`), /attendance_project_id_worker_id_work_date_key/));
+await db.exec(line15(`'absent', null, 'daily', 0, 'none', null`, arun));
+await as(sup);
+check("manual cannot be relabelled as face verified", await refused(`update public.attendance set verification = 'face' where exception_id = '${exception}'`, /scanner or an approved exception/));
+check("supervisor cannot change an approved exception's time", await refused(`update public.attendance set time_in = '07:00' where exception_id = '${exception}'`, /approved exception/));
+check("supervisor cannot delete a manual line", await refused(`delete from public.attendance where exception_id = '${exception}'`, /Owner \/ Admin/));
+check("absent cannot be turned into present by hand", await refused(`update public.attendance set status = 'present', time_in = '08:00' where worker_id = '${arun}' and work_date = '2026-12-15'`, /needs a face check/));
+
+// The real gate: the same questions asked as the signed-in database role, with row rules on.
+const asRole = async (sql) => {
+  await db.exec("set role authenticated");
+  try {
+    return (await db.query(sql)).rows;
+  } catch (error) {
+    return String(error.message);
+  } finally {
+    await db.exec("reset role");
+  }
+};
+const worker = "33333333-3333-3333-3333-333333333333";
+await as(null);
+await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${worker}', 'w@regal8.test', '{"full_name":"Ravi"}')`);
+await db.exec(`update public.profiles set active = true where id = '${worker}'`);
+await db.exec(`insert into public.project_members (project_id, user_id, assignment, can_edit) values ('${project}', '${worker}', 'employee', false)`);
+await db.exec(`update public.workers set user_id = '${worker}' where id = '${ravi}'`);
+await db.exec(`insert into public.worker_identity_log (worker_id, action, done_by) values ('${ravi}', 'enrolled', '${admin}')`);
+for (const [who, name] of [[sup, "supervisor"], [worker, "employee"], [admin, "owner"]]) {
+  await as(who);
+  for (const table of ["worker_faces", "worker_ids", "face_challenges"]) check(`${name} cannot read ${table}`, /permission denied/.test(String(await asRole(`select * from public.${table}`))));
+  check(`${name} cannot write an exception directly`, /permission denied/.test(String(await asRole(ask(project, "Forged reason", "2026-12-16")))));
+  check(`${name} cannot approve directly`, /permission denied/.test(String(await asRole(`update public.attendance_exceptions set state = 'approved'`))));
+}
+await as(sup);
+check("supervisor sees requests of their project only", (await asRole(`select project_id from public.attendance_exceptions`)).length === 1);
+check("supervisor cannot read the identity log", (await asRole(`select * from public.worker_identity_log`)).length === 0);
+check("supervisor history covers their project only", (await asRole(`select distinct project_id from public.attendance_history()`)).every((row) => row.project_id === project));
+check("history filters by verification and status", (await asRole(`select * from public.attendance_history(p_verification => 'manual')`)).length === 1 && (await asRole(`select * from public.attendance_history(p_status => 'absent', p_from => '2026-12-15')`)).length === 1);
+await as(worker);
+check("employee sees no requests", (await asRole(`select * from public.attendance_exceptions`)).length === 0);
+const mine = await asRole(`select distinct worker_id from public.attendance_history()`);
+check("employee history shows only their own lines", mine.length === 1 && mine[0].worker_id === ravi);
+await as(admin);
+check("owner sees every request", (await asRole(`select * from public.attendance_exceptions`)).length === 2);
+check("owner sees both projects in history", (await asRole(`select distinct project_id from public.attendance_history()`)).length === 2);
+check("one worker, two projects, one ID", (await db.query(`select count(*)::int n from public.worker_projects where worker_id = '${ravi}'`)).rows[0].n === 2);
+// Running the migration a second time must change nothing and not fail.
+await as(null);
+const before = (await db.query(`select count(*)::int a from public.attendance`)).rows[0].a;
+await db.exec(readFileSync("supabase/migrations/0026_verified_attendance.sql", "utf8"));
+check("the migration can be run twice", (await db.query(`select count(*)::int a from public.attendance`)).rows[0].a === before);
+
 console.log(`face attendance checks: ${passed} passed`);

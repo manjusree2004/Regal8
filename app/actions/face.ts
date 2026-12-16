@@ -6,7 +6,7 @@ import { forgetReports } from "@/lib/reports";
 import { loadStudioList } from "@/lib/studio-options";
 import {
   averageDescriptor,
-  bestMatch,
+  challengeSteps,
   livenessVerdict,
   matchFloor,
   minimumShiftMinutes,
@@ -16,17 +16,19 @@ import {
   similarity,
   uaeClock,
   validDescriptor,
+  workerVerdict,
   type Fix,
   type LiveProof,
+  type Move,
+  type Outcome,
 } from "@/lib/face-rules";
-import { idVerdict, readEmiratesId, readPhone } from "@/lib/worker-rules";
+import { readPhone } from "@/lib/worker-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
 const bucket = "face-checks";
-let bucketReady = false;
-const needsMigration = "Apply database migration 0022_worker_register.sql first.";
+const needsMigration = "Apply database migration 0026_verified_attendance.sql first.";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -48,17 +50,6 @@ async function gate(projectId: string) {
   return { error: null, userId: session.userId, isAdmin, supabase, admin } as const;
 }
 
-async function ensureBucket(admin: Admin) {
-  if (bucketReady) return null;
-  const found = await admin.storage.getBucket(bucket);
-  if (!found.data) {
-    const made = await admin.storage.createBucket(bucket, { public: false, fileSizeLimit: "1MB", allowedMimeTypes: ["image/jpeg"] });
-    if (made.error && !/already exists/i.test(made.error.message)) return made.error.message;
-  }
-  bucketReady = true;
-  return null;
-}
-
 function readFix(formData: FormData): Fix {
   const lat = Number(formData.get("lat"));
   const lng = Number(formData.get("lng"));
@@ -73,8 +64,7 @@ function readProof(formData: FormData): LiveProof {
     const value = Number(formData.get(name));
     return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
   };
-  const fingers = Number(formData.get("fingers"));
-  return { blinked: formData.get("blinked") === "1", fingers: Number.isInteger(fingers) ? fingers : -1, real: score("real"), live: score("live") };
+  return { steps: String(formData.get("steps") ?? "").split(",").filter(Boolean).slice(0, 8), real: score("real"), live: score("live") };
 }
 
 function readDescriptors(formData: FormData) {
@@ -85,11 +75,6 @@ function readDescriptors(formData: FormData) {
   } catch {
     return null;
   }
-}
-
-function readPhoto(formData: FormData) {
-  const photo = formData.get("photo");
-  return photo instanceof File && photo.size > 0 && photo.size < 900_000 && photo.type === "image/jpeg" ? photo : null;
 }
 
 // Spends the challenge in one statement, so the same challenge can never be used twice.
@@ -104,7 +89,7 @@ async function claimChallenge(admin: Admin, id: string, userId: string, projectI
     .eq("purpose", purpose)
     .is("used_at", null)
     .gt("expires_at", new Date().toISOString())
-    .select("id, fingers");
+    .select("id, steps, worker_id");
   return data?.[0] ?? null;
 }
 
@@ -119,233 +104,304 @@ async function enrolledFaces(admin: Admin, workerIds?: string[]) {
   return (data ?? []).map((row) => ({ workerId: row.worker_id as string, descriptor: (row.descriptor as number[]).map(Number) }));
 }
 
-// Step 1: the phone asks for a fresh challenge. The finger count is random and only valid for
-// 90 seconds, so a recorded video of an earlier scan does not answer it.
-export async function startFaceChallenge(projectId: string, purpose: "check" | "enrol") {
+// Step 1: a fresh challenge for one chosen worker. The movements and their order are random and only
+// valid for 90 seconds, so a recording of an earlier scan does not answer them.
+export async function startFaceChallenge(projectId: string, workerId: string, purpose: "check" | "enrol") {
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
-  const fingers = randomInt(1, 6);
-  const { data, error } = await access.admin
+  const { admin, userId } = access;
+  const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
+  if (!linked.data) return { error: "That worker is not on this project." };
+  const steps = challengeSteps((n) => randomInt(0, n));
+  const { data, error } = await admin
     .from("face_challenges")
-    .insert({ project_id: projectId, issued_to: access.userId, purpose: purpose === "enrol" ? "enrol" : "check", fingers, expires_at: new Date(Date.now() + 90_000).toISOString() })
+    .insert({ project_id: projectId, issued_to: userId, worker_id: workerId, purpose: purpose === "enrol" ? "enrol" : "check", steps, expires_at: new Date(Date.now() + 90_000).toISOString() })
     .select("id")
     .single();
-  if (error) return { error: /face_challenges/.test(error.message) ? "Apply database migration 0020_face_attendance.sql first." : error.message };
-  return { error: null, id: data.id as string, fingers };
+  if (error) return { error: /steps|worker_id|fingers/.test(error.message) ? needsMigration : error.message };
+  if (purpose === "enrol") await admin.from("workers").update({ face_status: "in_progress" }).eq("id", workerId).neq("face_status", "enrolled");
+  return { error: null, id: data.id as string, steps };
+}
+
+type DayLine = { id: string; status: string; time_in: string | null; time_out: string | null } | null;
+
+// What can still be marked for this worker today, or why nothing can.
+async function dayState(admin: Admin, projectId: string, workerId: string, date: string, time: string) {
+  const [report, row] = await Promise.all([
+    admin.from("daily_reports").select("id, status").eq("project_id", projectId).eq("report_date", date).maybeSingle(),
+    admin.from("attendance").select("id, status, time_in, time_out").eq("project_id", projectId).eq("worker_id", workerId).eq("work_date", date).maybeSingle(),
+  ]);
+  const failed = report.error ?? row.error;
+  const line = row.data as DayLine;
+  const direction = nextDirection(line ? { timeIn: line.time_in, timeOut: line.time_out } : null);
+  let reason = failed?.message ?? null;
+  if (!reason && report.data && !["draft", "returned"].includes(report.data.status)) reason = "This day is already submitted. An Owner / Admin must reopen it.";
+  if (!reason && !direction) reason = "This worker already has IN and OUT today.";
+  if (!reason && direction === "out" && line?.time_in) {
+    const gap = (minutesOf(time) ?? 0) - (minutesOf(line.time_in) ?? 0);
+    if (gap < minimumShiftMinutes) reason = `This worker checked IN at ${line.time_in.slice(0, 5)}. OUT is allowed ${minimumShiftMinutes} minutes after IN.`;
+  }
+  return { reason, line, direction, reportId: (report.data?.id as string | undefined) ?? null };
+}
+
+async function openReport(admin: Admin, projectId: string, date: string) {
+  const made = await admin.from("daily_reports").insert({ project_id: projectId, report_date: date, status: "draft" }).select("id").single();
+  if (made.data) return made.data.id as string;
+  const again = await admin.from("daily_reports").select("id").eq("project_id", projectId).eq("report_date", date).maybeSingle();
+  return (again.data?.id as string | undefined) ?? null;
 }
 
 export type ScanResult =
-  | { ok: true; name: string; direction: "in" | "out"; time: string; distanceM: number | null }
-  | { ok: false; error: string };
+  | { ok: true; checkId: string; direction: "in" | "out"; name: string; distanceM: number | null }
+  | { ok: false; outcome: Outcome; error: string };
 
-// Step 2: the scan. Everything that decides the outcome is checked here on the server: the
-// challenge, the site circle, the clock (server time, UAE), the liveness answers and the face
-// match against the workers enrolled on this project. Refused scans are kept as evidence too.
+// Step 2: verify. The challenge, the site circle, the movements and the face are all judged here on
+// the server. Nothing is marked yet, and no photo is sent or kept: only the scores and the result.
 export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
   const projectId = String(formData.get("projectId") ?? "");
   const access = await gate(projectId);
-  if (access.error !== null) return { ok: false, error: access.error };
+  if (access.error !== null) return { ok: false, outcome: "blocked", error: access.error };
   const { admin, userId } = access;
-
   const challenge = await claimChallenge(admin, String(formData.get("challengeId") ?? ""), userId, projectId, "check");
-  if (!challenge) return { ok: false, error: "This scan took too long or was already used. Start a new scan." };
+  if (!challenge?.worker_id) return { ok: false, outcome: "inconclusive", error: "This scan took too long or was already used. Start a new scan." };
+  const workerId = challenge.worker_id as string;
+  const steps = (challenge.steps ?? []) as Move[];
 
   const now = new Date();
   const { date, time } = uaeClock(now);
   const fix = readFix(formData);
   const proof = readProof(formData);
   const descriptors = readDescriptors(formData);
-  const photo = readPhoto(formData);
+  const [project, linked, worker, day] = await Promise.all([
+    admin.from("projects").select("site_lat, site_lng, site_radius_m").eq("id", projectId).single(),
+    admin.from("worker_projects").select("worker_id").eq("project_id", projectId),
+    admin.from("workers").select("full_name").eq("id", workerId).single(),
+    dayState(admin, projectId, workerId, date, time),
+  ]);
+  const broken = project.error ?? linked.error ?? worker.error;
+  if (broken) return { ok: false, outcome: "blocked", error: broken.message };
+  const place = placeVerdict({ lat: project.data!.site_lat, lng: project.data!.site_lng, radiusM: project.data!.site_radius_m }, fix);
 
-  const { data: project, error: projectError } = await admin.from("projects").select("site_lat, site_lng, site_radius_m").eq("id", projectId).single();
-  if (projectError) return { ok: false, error: projectError.message };
-  const place = placeVerdict({ lat: project.site_lat, lng: project.site_lng, radiusM: project.site_radius_m }, fix);
-
-  let reason: string | null = place.reason ?? livenessVerdict(challenge.fingers, proof);
-  if (!reason && !descriptors) reason = "No clear face was captured. Scan again.";
-  // The face seen at the start of the challenge and at the end must be the same person, so one
-  // worker cannot do the blink and fingers while another steps in for the match.
-  if (!reason && descriptors && similarity(descriptors[0], descriptors[descriptors.length - 1]) < matchFloor) {
-    reason = "The face changed during the scan. One person at a time, then scan again.";
-  }
-
-  let match = { workerId: null as string | null, score: 0, runnerUp: 0 };
-  if (!reason && descriptors) {
-    const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId);
-    if (linked.error) return { ok: false, error: linked.error.message };
-    const found = bestMatch(descriptors[0], await enrolledFaces(admin, (linked.data ?? []).map((row) => row.worker_id)));
-    match = found;
-    reason = found.reason;
-  }
-
-  // The Emirates ID shown must belong to the person whose face was matched.
-  let idOk: boolean | null = null;
-  if (!reason && match.workerId) {
-    const card = await admin.from("worker_ids").select("emirates_id").eq("worker_id", match.workerId).maybeSingle();
-    if (card.error) return { ok: false, error: /worker_ids/.test(card.error.message) ? needsMigration : card.error.message };
-    reason = idVerdict(card.data?.emirates_id ?? null, String(formData.get("idDigits") ?? ""));
-    idOk = reason === null;
-  }
-
-  let direction: "in" | "out" | null = null;
-  let existing: { id: string; time_in: string | null; time_out: string | null; face_in_check: string | null } | null = null;
-  let reportId: string | null = null;
-  if (!reason && match.workerId) {
-    const report = await admin.from("daily_reports").select("id, status").eq("project_id", projectId).eq("report_date", date).maybeSingle();
-    if (report.error) return { ok: false, error: report.error.message };
-    if (report.data && !["draft", "returned"].includes(report.data.status)) reason = "Today's attendance is already submitted. An Owner / Admin must reopen it.";
-    reportId = report.data?.id ?? null;
-    const row = await admin.from("attendance").select("id, time_in, time_out, face_in_check").eq("project_id", projectId).eq("worker_id", match.workerId).eq("work_date", date).maybeSingle();
-    if (row.error) return { ok: false, error: row.error.message };
-    existing = row.data;
-    direction = nextDirection(existing ? { timeIn: existing.time_in, timeOut: existing.time_out } : null);
-    if (!reason && !direction) reason = "This worker already has IN and OUT today.";
-    if (!reason && direction === "out" && existing?.time_in) {
-      const gap = (minutesOf(time) ?? 0) - (minutesOf(existing.time_in) ?? 0);
-      if (gap < minimumShiftMinutes) reason = `This worker checked IN at ${existing.time_in.slice(0, 5)}. OUT is allowed ${minimumShiftMinutes} minutes after IN.`;
+  let outcome: Outcome = "verified";
+  let reason: string | null = null;
+  let score = 0;
+  let runnerUp = 0;
+  const refuse = (kind: Outcome, why: string | null) => {
+    if (reason || !why) return;
+    outcome = kind;
+    reason = why;
+  };
+  refuse("blocked", day.reason);
+  refuse("location", place.reason);
+  refuse("liveness_failed", livenessVerdict(steps, proof));
+  if (!descriptors || descriptors.length < 2) refuse("inconclusive", "No clear face was captured. Scan again.");
+  else {
+    // The same person must do the first and the last movement.
+    if (similarity(descriptors[0], descriptors[descriptors.length - 1]) < matchFloor) refuse("liveness_failed", "The face changed during the scan. One person at a time, then scan again.");
+    if (!reason) {
+      const found = workerVerdict(averageDescriptor(descriptors), workerId, await enrolledFaces(admin, (linked.data ?? []).map((row) => row.worker_id)));
+      score = found.score;
+      runnerUp = found.runnerUp;
+      refuse(found.outcome, found.reason);
     }
   }
 
-  let photoPath: string | null = null;
-  if (photo && !(await ensureBucket(admin))) {
-    const object = `${projectId}/${date}/${crypto.randomUUID()}.jpg`;
-    const saved = await admin.storage.from(bucket).upload(object, new Uint8Array(await photo.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
-    if (!saved.error) photoPath = object;
-  }
-
-  const { data: check, error: checkError } = await admin
+  const { data: check, error } = await admin
     .from("face_checks")
     .insert({
-      project_id: projectId,
-      worker_id: match.workerId,
-      direction: reason ? null : direction,
-      result: reason ? "refused" : "accepted",
-      reason,
-      checked_at: now.toISOString(),
-      work_date: date,
-      clock_time: time,
-      lat: fix?.lat ?? null,
-      lng: fix?.lng ?? null,
-      accuracy_m: fix?.accuracyM ?? null,
-      distance_m: place.distanceM,
-      match_score: match.score || null,
-      runner_up_score: match.runnerUp || null,
-      live_score: proof.live,
-      real_score: proof.real,
-      id_ok: idOk,
-      fingers: proof.fingers >= 0 ? proof.fingers : null,
-      photo_path: photoPath,
-      scanned_by: userId,
-      challenge_id: challenge.id,
+      project_id: projectId, worker_id: workerId, direction: reason ? null : day.direction, result: reason ? "refused" : "accepted", outcome, reason,
+      checked_at: now.toISOString(), work_date: date, clock_time: time, lat: fix?.lat ?? null, lng: fix?.lng ?? null, accuracy_m: fix?.accuracyM ?? null,
+      distance_m: place.distanceM, match_score: score || null, runner_up_score: runnerUp || null, live_score: proof.live, real_score: proof.real, steps,
+      scanned_by: userId, challenge_id: challenge.id,
     })
     .select("id")
     .single();
-  if (checkError) return { ok: false, error: checkError.message };
-  if (reason || !match.workerId || !direction) return { ok: false, error: reason ?? "Scan again." };
-
-  if (!reportId) {
-    const created = await admin.from("daily_reports").insert({ project_id: projectId, report_date: date, status: "draft" }).select("id").single();
-    if (created.error) {
-      const again = await admin.from("daily_reports").select("id").eq("project_id", projectId).eq("report_date", date).maybeSingle();
-      if (!again.data) return { ok: false, error: created.error.message };
-      reportId = again.data.id;
-    } else {
-      reportId = created.data.id;
-    }
-  }
-
-  const saved = existing
-    ? await admin
-        .from("attendance")
-        .update(direction === "in" ? { status: "present", time_in: time, face_in_check: check.id } : { time_out: time, face_out_check: check.id })
-        .eq("id", existing.id)
-    : await admin.from("attendance").insert({
-        daily_report_id: reportId,
-        project_id: projectId,
-        worker_id: match.workerId,
-        work_date: date,
-        status: "present",
-        time_in: time,
-        headcount: 1,
-        wage_scope: "each",
-        wage_type: "daily",
-        wage_rate: 0,
-        face_in_check: check.id,
-      });
-  if (saved.error) {
-    await admin.from("face_checks").update({ result: "refused", reason: `Not saved: ${saved.error.message}` }).eq("id", check.id);
-    return { ok: false, error: saved.error.message };
-  }
-
-  const { data: worker } = await admin.from("workers").select("full_name").eq("id", match.workerId).single();
-  forgetReports();
-  revalidatePath("/attendance", "layout");
-  return { ok: true, name: worker?.full_name ?? "Worker", direction, time, distanceM: place.distanceM };
+  if (error) return { ok: false, outcome: "blocked", error: /outcome|steps/.test(error.message) ? needsMigration : error.message };
+  if (reason || !day.direction) return { ok: false, outcome, error: reason ?? "Scan again." };
+  return { ok: true, checkId: check.id as string, direction: day.direction, name: worker.data!.full_name, distanceM: place.distanceM };
 }
 
-// Enrolment: three live captures of the worker's face (after the same blink + fingers challenge),
-// averaged into one descriptor. A face that already belongs to another worker is refused, so one
-// person cannot be enrolled as two workers. Replacing an enrolled face is Owner / Admin only.
-export async function enrolWorkerFace(formData: FormData) {
+// Step 3: the supervisor confirms. One verified scan marks one line, once, within five minutes, and
+// the time written is the time of the scan.
+export async function markVerified(formData: FormData): Promise<{ error: string } | { error: null; time: string }> {
+  const projectId = String(formData.get("projectId") ?? "");
+  const access = await gate(projectId);
+  if (access.error !== null) return { error: access.error };
+  const { admin, userId } = access;
+  const status = formData.get("status") === "half_day" ? "half_day" : "present";
+  const claimed = await admin
+    .from("face_checks")
+    .update({ marked_at: new Date().toISOString() })
+    .eq("id", String(formData.get("checkId") ?? ""))
+    .eq("project_id", projectId)
+    .eq("scanned_by", userId)
+    .eq("outcome", "verified")
+    .is("marked_at", null)
+    .gt("checked_at", new Date(Date.now() - 300_000).toISOString())
+    .select("id, worker_id, work_date, clock_time, direction");
+  const check = claimed.data?.[0];
+  if (!check) return { error: "This verification was already used or is older than five minutes. Verify the worker again." };
+  const time = String(check.clock_time).slice(0, 5);
+  const day = await dayState(admin, projectId, check.worker_id, check.work_date, time);
+  if (day.reason || day.direction !== check.direction) return { error: day.reason ?? "This line changed meanwhile. Verify the worker again." };
+  const reportId = day.reportId ?? (await openReport(admin, projectId, check.work_date));
+  if (!reportId) return { error: "The day could not be opened. Try again." };
+  const saved = day.line
+    ? await admin.from("attendance").update(check.direction === "in" ? { status, time_in: time, face_in_check: check.id, verification: "face" } : { status, time_out: time, face_out_check: check.id }).eq("id", day.line.id)
+    : await admin.from("attendance").insert({ daily_report_id: reportId, project_id: projectId, worker_id: check.worker_id, work_date: check.work_date, status, time_in: time, headcount: 1, wage_scope: "each", wage_type: "daily", wage_rate: 0, face_in_check: check.id, verification: "face", created_by: userId });
+  if (saved.error) {
+    await admin.from("face_checks").update({ marked_at: null }).eq("id", check.id);
+    return { error: saved.error.message };
+  }
+  forgetReports();
+  revalidatePath("/attendance", "layout");
+  return { error: null, time };
+}
+
+// Absent, sick leave and leave need no camera: the worker is not there.
+export async function markAway(formData: FormData) {
   const projectId = String(formData.get("projectId") ?? "");
   const workerId = String(formData.get("workerId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!["absent", "sick_leave", "leave"].includes(status)) return { error: "Choose Absent, Sick leave or Leave." };
+  const access = await gate(projectId);
+  if (access.error !== null) return { error: access.error };
+  const { admin, userId } = access;
+  const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
+  if (!linked.data) return { error: "That worker is not on this project." };
+  const { date, time } = uaeClock(new Date());
+  const day = await dayState(admin, projectId, workerId, date, time);
+  if (day.line?.time_in) return { error: "This worker has already checked in today." };
+  if (day.reason) return { error: day.reason };
+  const reportId = day.reportId ?? (await openReport(admin, projectId, date));
+  if (!reportId) return { error: "The day could not be opened. Try again." };
+  const saved = day.line
+    ? await admin.from("attendance").update({ status }).eq("id", day.line.id)
+    : await admin.from("attendance").insert({ daily_report_id: reportId, project_id: projectId, worker_id: workerId, work_date: date, status, headcount: 1, wage_scope: "each", wage_type: "daily", wage_rate: 0, created_by: userId });
+  if (saved.error) return { error: saved.error.message };
+  forgetReports();
+  revalidatePath("/attendance", "layout");
+  return { error: null };
+}
+
+// Camera broken, worker cannot use face check-in, service down: the supervisor asks, with a reason,
+// and an Owner / Admin decides. An Owner / Admin's own request is recorded as approved by them.
+export async function requestException(formData: FormData) {
+  const projectId = String(formData.get("projectId") ?? "");
+  const workerId = String(formData.get("workerId") ?? "");
+  const access = await gate(projectId);
+  if (access.error !== null) return { error: access.error, approved: false };
+  const { admin, userId, isAdmin } = access;
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
+  const timeIn = String(formData.get("timeIn") ?? "");
+  const timeOut = String(formData.get("timeOut") ?? "") || null;
+  if (reason.length < 5) return { error: "Write the reason (at least 5 letters).", approved: false };
+  const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!clock.test(timeIn) || (timeOut && !clock.test(timeOut))) return { error: "Enter the IN time.", approved: false };
+  if (timeOut && timeOut <= timeIn) return { error: "OUT must be after IN.", approved: false };
+  const now = uaeClock(new Date());
+  if ((timeOut ?? timeIn) > now.time) return { error: "That time has not come yet today.", approved: false };
+  const own = await admin.from("workers").select("user_id, worker_projects!inner(project_id)").eq("id", workerId).eq("worker_projects.project_id", projectId).maybeSingle();
+  if (!own.data) return { error: "That worker is not on this project.", approved: false };
+  if (own.data.user_id === userId && !isAdmin) return { error: "You cannot request an exception for yourself.", approved: false };
+  const made = await admin
+    .from("attendance_exceptions")
+    .insert({ project_id: projectId, worker_id: workerId, work_date: now.date, status: formData.get("status") === "half_day" ? "half_day" : "present", time_in: timeIn, time_out: timeOut, reason, requested_by: userId })
+    .select("id")
+    .single();
+  if (made.error) return { error: /one_open/.test(made.error.message) ? "This worker already has a request waiting for today." : /attendance_exceptions/.test(made.error.message) ? needsMigration : made.error.message, approved: false };
+  if (isAdmin) {
+    const decided = await decide(admin, userId, made.data.id, true, "Requested by an Owner / Admin");
+    return { error: decided.error, approved: !decided.error };
+  }
+  revalidatePath("/attendance", "layout");
+  return { error: null, approved: false };
+}
+
+async function decide(admin: Admin, userId: string, id: string, approve: boolean, note: string | null) {
+  const claimed = await admin
+    .from("attendance_exceptions")
+    .update({ state: approve ? "approved" : "refused", decided_by: userId, decided_at: new Date().toISOString(), decision_note: note })
+    .eq("id", id)
+    .eq("state", "pending")
+    .select("id, project_id, worker_id, work_date, status, time_in, time_out");
+  const row = claimed.data?.[0];
+  if (!row) return { error: claimed.error?.message ?? "This request was already decided." };
+  if (approve) {
+    const reopen = async (why: string) => {
+      await admin.from("attendance_exceptions").update({ state: "pending", decided_by: null, decided_at: null, decision_note: null }).eq("id", id);
+      return { error: why };
+    };
+    const line = await admin.from("attendance").select("id, time_in, time_out").eq("project_id", row.project_id).eq("worker_id", row.worker_id).eq("work_date", row.work_date).maybeSingle();
+    if (line.error) return reopen(line.error.message);
+    // A face-verified IN is kept; the exception then only fills in the missing OUT.
+    if (line.data?.time_in && (line.data.time_out || !row.time_out)) return reopen("This worker already has that time marked.");
+    const reportId = await openReport(admin, row.project_id, row.work_date);
+    if (!reportId) return reopen("The day could not be opened. Try again.");
+    const saved = line.data
+      ? await admin.from("attendance").update(line.data.time_in ? { time_out: row.time_out, status: row.status, exception_id: id } : { status: row.status, time_in: row.time_in, time_out: row.time_out, verification: "manual", exception_id: id }).eq("id", line.data.id)
+      : await admin.from("attendance").insert({ daily_report_id: reportId, project_id: row.project_id, worker_id: row.worker_id, work_date: row.work_date, status: row.status, time_in: row.time_in, time_out: row.time_out, headcount: 1, wage_scope: "each", wage_type: "daily", wage_rate: 0, verification: "manual", exception_id: id, created_by: userId });
+    if (saved.error) return reopen(saved.error.message);
+  }
+  forgetReports();
+  revalidatePath("/attendance", "layout");
+  return { error: null };
+}
+
+export async function decideException(formData: FormData) {
+  const access = await gate(String(formData.get("projectId") ?? ""));
+  if (access.error !== null) return { error: access.error };
+  if (!access.isAdmin) return { error: "Only an Owner / Admin can decide an exception." };
+  return decide(access.admin, access.userId, String(formData.get("id") ?? ""), formData.get("approve") === "1", String(formData.get("note") ?? "").trim().slice(0, 300) || null);
+}
+
+// Enrolment: three live captures averaged into one face code. No photo is kept. A face that already
+// belongs to another worker is refused. Replacing a saved face is Owner / Admin only.
+export async function enrolWorkerFace(formData: FormData) {
+  const projectId = String(formData.get("projectId") ?? "");
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
   const { admin, userId, isAdmin } = access;
   if (formData.get("consent") !== "1") return { error: "The worker must agree to face check-in first." };
-
-  const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
-  if (!linked.data) return { error: "That worker is not on this project." };
   const challenge = await claimChallenge(admin, String(formData.get("challengeId") ?? ""), userId, projectId, "enrol");
-  if (!challenge) return { error: "This capture took too long. Start again." };
-  const proofError = livenessVerdict(challenge.fingers, readProof(formData));
-  if (proofError) return { error: proofError };
-  const descriptors = readDescriptors(formData);
-  if (!descriptors || descriptors.length < 3) return { error: "Three clear captures are needed. Start again." };
-  // The three captures must be the same face, or someone swapped in front of the phone.
-  for (let i = 1; i < descriptors.length; i += 1) {
-    if (similarity(descriptors[0], descriptors[i]) < matchFloor) return { error: "The captures did not look like one person. Start again." };
-  }
-  const descriptor = averageDescriptor(descriptors);
-
-  const current = await admin.from("worker_faces").select("worker_id").eq("worker_id", workerId).maybeSingle();
+  if (!challenge?.worker_id) return { error: "This capture took too long. Start again." };
+  const workerId = challenge.worker_id as string;
+  const log = (action: string, detail: string | null = null) => admin.from("worker_identity_log").insert({ worker_id: workerId, project_id: projectId, action, detail, done_by: userId });
+  const current = await admin.from("worker_faces").select("worker_id, photo_path").eq("worker_id", workerId).maybeSingle();
+  const fail = async (error: string) => {
+    if (!current.data) await admin.from("workers").update({ face_status: "failed" }).eq("id", workerId);
+    await log("failed", error);
+    revalidatePath(`/attendance/${projectId}/face`);
+    return { error };
+  };
   if (current.data && !isAdmin) return { error: "This worker already has a face. Only an Owner / Admin can replace it." };
-  const others = (await enrolledFaces(admin)).filter((item) => item.workerId !== workerId);
-  const top = others
-    .map((item) => ({ id: item.workerId, score: similarity(descriptor, item.descriptor) }))
-    .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))[0];
-  if (top && top.score >= matchFloor) {
-    const { data: twin } = await admin.from("workers").select("full_name, code").eq("id", top.id).single();
-    return { error: `This face is already enrolled as ${twin ? `${twin.full_name} (${twin.code})` : "another worker"}. One person cannot be two workers.` };
+  const proofError = livenessVerdict((challenge.steps ?? []) as string[], readProof(formData));
+  if (proofError) return fail(proofError);
+  const descriptors = readDescriptors(formData);
+  if (!descriptors || descriptors.length < 3) return fail("Three clear captures are needed. Start again.");
+  if (descriptors.some((item) => similarity(descriptors[0], item) < matchFloor)) return fail("The captures did not look like one person. Start again.");
+  const descriptor = averageDescriptor(descriptors);
+  const twin = (await enrolledFaces(admin)).find((item) => item.workerId !== workerId && similarity(descriptor, item.descriptor) >= matchFloor);
+  if (twin) {
+    const { data } = await admin.from("workers").select("full_name, code").eq("id", twin.workerId).single();
+    return fail(`This face is already enrolled as ${data ? `${data.full_name} (${data.code})` : "another worker"}. Use that Worker ID on this project.`);
   }
-
-  let photoPath: string | null = null;
-  const photo = readPhoto(formData);
-  if (photo && !(await ensureBucket(admin))) {
-    const object = `enrol/${workerId}/${crypto.randomUUID()}.jpg`;
-    const saved = await admin.storage.from(bucket).upload(object, new Uint8Array(await photo.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
-    if (!saved.error) photoPath = object;
-  }
-  const { error } = await admin.from("worker_faces").upsert({ worker_id: workerId, descriptor, photo_path: photoPath, consent_at: new Date().toISOString(), enrolled_by: userId, enrolled_at: new Date().toISOString() });
-  if (error) return { error: error.message };
+  const at = new Date().toISOString();
+  const { error } = await admin.from("worker_faces").upsert({ worker_id: workerId, descriptor, photo_path: null, consent_at: at, enrolled_by: userId, enrolled_at: at });
+  if (error) return fail(error.message);
+  if (current.data?.photo_path) await admin.storage.from(bucket).remove([current.data.photo_path]);
+  await Promise.all([admin.from("workers").update({ face_status: "enrolled" }).eq("id", workerId), log(current.data ? "replaced" : "enrolled")]);
   revalidatePath(`/attendance/${projectId}/face`);
   return { error: null };
 }
 
-// Adds a worker to the project, or updates their details. Freelance / contract, a contact number
-// and the Emirates ID (number + card photo) are required, because check-in needs them. Once saved,
-// the Emirates ID can only be changed by an Owner / Admin.
+// Adds a worker or updates their details. The Worker ID is made by the database.
 export async function saveWorker(formData: FormData): Promise<{ error: string } | { error: null; workerId: string; note: string | null }> {
   const projectId = String(formData.get("projectId") ?? "");
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
-  const { admin, userId, isAdmin } = access;
+  const { admin, userId } = access;
   const text = (name: string, limit = 120) => String(formData.get(name) ?? "").trim().slice(0, limit) || null;
-  const day = (name: string) => {
-    const value = text(name);
-    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
-  };
-
   const workerId = text("workerId");
   const name = text("name");
   const engagement = text("engagement");
@@ -356,99 +412,59 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   const agreedText = text("agreedDays");
   const agreedDays = agreedText === null ? null : Number(agreedText);
   if (agreedDays !== null && (!Number.isInteger(agreedDays) || agreedDays < 1 || agreedDays > 3650)) return { error: "Agreed days must be a whole number from 1 to 3650." };
+  const joined = text("joinedOn");
+  const joinedOn = joined && /^\d{4}-\d{2}-\d{2}$/.test(joined) && !Number.isNaN(Date.parse(joined)) ? joined : uaeClock(new Date()).date;
 
-  let saved: { emirates_id: string; photo_path: string | null } | null = null;
   if (workerId) {
     const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
     if (!linked.data) return { error: "That worker is not on this project." };
-    const card = await admin.from("worker_ids").select("emirates_id, photo_path").eq("worker_id", workerId).maybeSingle();
-    if (card.error) return { error: /worker_ids/.test(card.error.message) ? needsMigration : card.error.message };
-    saved = card.data;
-  }
-
-  const photo = readPhoto(formData);
-  const idLocked = Boolean(saved) && !isAdmin;
-  const typedId = idLocked ? null : text("emiratesId");
-  const emiratesId = typedId ? readEmiratesId(typedId, Number(uaeClock(new Date()).date.slice(0, 4))) : null;
-  if (typedId && !emiratesId) return { error: "The Emirates ID must be 15 digits, like 784-1990-1234567-1." };
-  if (!saved && !emiratesId) return { error: "Type the worker's Emirates ID number." };
-  if (!saved && !photo) return { error: "Take a photo of the Emirates ID card." };
-
-  if (emiratesId) {
-    const owner = await admin.from("worker_ids").select("worker_id, workers(full_name, code)").eq("emirates_id", emiratesId).maybeSingle();
-    if (owner.error) return { error: /worker_ids/.test(owner.error.message) ? needsMigration : owner.error.message };
-    if (owner.data && owner.data.worker_id !== workerId) {
-      const twin = owner.data.workers as unknown as { full_name: string; code: string } | null;
-      const label = twin ? `${twin.full_name} (${twin.code})` : "another worker";
-      if (workerId) return { error: `This Emirates ID already belongs to ${label}.` };
-      // Same person, new project: use the worker we already have instead of making a second one.
-      const joined = await admin.from("worker_projects").upsert({ worker_id: owner.data.worker_id, project_id: projectId }, { onConflict: "worker_id,project_id", ignoreDuplicates: true });
-      if (joined.error) return { error: joined.error.message };
-      revalidatePath("/attendance", "layout");
-      return { error: null, workerId: owner.data.worker_id, note: `This Emirates ID is already registered as ${label}. They are now on this project; their saved details were kept.` };
-    }
+  } else {
+    // Same name and number means the same person: point to the Worker ID they already have.
+    const digits = phone.replace(/\D/g, "").slice(-9);
+    const same = await admin.from("workers").select("full_name, code, phone").ilike("full_name", name.replace(/[%_\\]/g, "\\$&"));
+    const twin = (same.data ?? []).find((row) => (row.phone ?? "").replace(/\D/g, "").slice(-9) === digits);
+    if (twin) return { error: `${twin.full_name} is already registered as ${twin.code}. Use "Add by Worker ID" instead.` };
   }
 
   const trade = text("trade", 60);
   if (trade) {
     const trades = await loadStudioList("worker_trade");
-    const allowed = trades.names.some((item) => item.toLowerCase() === trade.toLowerCase());
-    if (!allowed && trades.ready) {
+    if (trades.ready && !trades.names.some((item) => item.toLowerCase() === trade.toLowerCase())) {
       const current = workerId ? await admin.from("workers").select("trade").eq("id", workerId).maybeSingle() : null;
-      const kept = (current?.data?.trade ?? "").trim().toLowerCase() === trade.toLowerCase();
-      if (!kept) return { error: "Choose a trade from General settings." };
+      if ((current?.data?.trade ?? "").trim().toLowerCase() !== trade.toLowerCase()) return { error: "Choose a trade from General settings." };
     }
   }
-
-  const details = {
-    full_name: name,
-    trade,
-    phone,
-    engagement,
-    agreed_days: agreedDays,
-    joined_on: day("joinedOn") ?? uaeClock(new Date()).date,
-    nationality: text("nationality", 60),
-    emergency_contact: text("emergency"),
-  };
-  let id = workerId;
-  if (id) {
-    const { error } = await admin.from("workers").update(details).eq("id", id);
-    if (error) return { error: /engagement|agreed_days/.test(error.message) ? needsMigration : error.message };
-  } else {
-    const made = await admin.from("workers").insert({ ...details, code: `SW-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: "active", created_by: userId }).select("id").single();
-    if (made.error) return { error: /engagement|agreed_days/.test(made.error.message) ? needsMigration : made.error.message };
-    id = made.data.id as string;
+  const details = { full_name: name, trade, phone, engagement, agreed_days: agreedDays, joined_on: joinedOn, nationality: text("nationality", 60), emergency_contact: text("emergency") };
+  if (workerId) {
+    const { error } = await admin.from("workers").update(details).eq("id", workerId);
+    if (error) return { error: error.message };
+    revalidatePath("/attendance", "layout");
+    return { error: null, workerId, note: null };
   }
-
-  let photoPath = saved?.photo_path ?? null;
-  let failed: string | null = null;
-  if (!idLocked) {
-    if (photo) {
-      failed = await ensureBucket(admin);
-      if (!failed) {
-        const object = `ids/${id}/${crypto.randomUUID()}.jpg`;
-        const stored = await admin.storage.from(bucket).upload(object, new Uint8Array(await photo.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
-        if (stored.error) failed = stored.error.message;
-        else photoPath = object;
-      }
-    }
-    if (!failed) {
-      const card = await admin.from("worker_ids").upsert({ worker_id: id, emirates_id: emiratesId ?? saved?.emirates_id, expires_on: day("idExpiry"), photo_path: photoPath, saved_by: userId, saved_at: new Date().toISOString() });
-      failed = card.error?.message ?? null;
-    }
+  const made = await admin.from("workers").insert({ ...details, code: "", status: "active", created_by: userId }).select("id, code").single();
+  if (made.error) return { error: made.error.message };
+  const link = await admin.from("worker_projects").insert({ worker_id: made.data.id, project_id: projectId });
+  if (link.error) {
+    await admin.from("workers").delete().eq("id", made.data.id);
+    return { error: link.error.message };
   }
-  if (!failed && !workerId) {
-    const joined = await admin.from("worker_projects").insert({ worker_id: id, project_id: projectId });
-    failed = joined.error?.message ?? null;
-  }
-  if (failed) {
-    // Nothing half-saved: a new worker without an ID or project is taken out again.
-    if (!workerId) await admin.from("workers").delete().eq("id", id);
-    return { error: failed };
-  }
-  if (photo && saved?.photo_path && photoPath !== saved.photo_path) await admin.storage.from(bucket).remove([saved.photo_path]);
   revalidatePath("/attendance", "layout");
-  return { error: null, workerId: id, note: null };
+  return { error: null, workerId: made.data.id, note: `Saved as ${made.data.code}. Now enrol their face.` };
+}
+
+// Same person, another project: nothing is registered or enrolled twice.
+export async function joinWorker(formData: FormData) {
+  const projectId = String(formData.get("projectId") ?? "");
+  const access = await gate(projectId);
+  if (access.error !== null) return { error: access.error, note: null };
+  const code = String(formData.get("code") ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9-]{3,20}$/.test(code)) return { error: "Type the Worker ID, like WRK-001.", note: null };
+  const found = await access.admin.from("workers").select("id, full_name, code").eq("code", code).eq("status", "active").maybeSingle();
+  if (!found.data) return { error: `No active worker has the ID ${code}.`, note: null };
+  const { error } = await access.admin.from("worker_projects").upsert({ worker_id: found.data.id, project_id: projectId }, { onConflict: "worker_id,project_id", ignoreDuplicates: true });
+  if (error) return { error: error.message, note: null };
+  revalidatePath("/attendance", "layout");
+  return { error: null, note: `${found.data.full_name} (${found.data.code}) is on this project.` };
 }
 
 export async function removeWorkerFace(formData: FormData) {
@@ -457,9 +473,12 @@ export async function removeWorkerFace(formData: FormData) {
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
   if (!access.isAdmin) return { error: "Only an Owner / Admin can remove an enrolled face." };
-  const { data } = await access.admin.from("worker_faces").delete().eq("worker_id", workerId).select("photo_path");
+  const { data, error } = await access.admin.from("worker_faces").delete().eq("worker_id", workerId).select("photo_path");
+  if (error) return { error: error.message };
   const path = data?.[0]?.photo_path;
   if (path) await access.admin.storage.from(bucket).remove([path]);
+  await access.admin.from("workers").update({ face_status: "not_enrolled" }).eq("id", workerId);
+  await access.admin.from("worker_identity_log").insert({ worker_id: workerId, project_id: projectId, action: "removed", done_by: access.userId });
   revalidatePath(`/attendance/${projectId}/face`);
   return { error: null };
 }

@@ -1,6 +1,6 @@
 // Unit checks for lib/face-rules.ts. Run: node scripts/check-face-rules.mts
-import { averageDescriptor, bestMatch, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor } from "../lib/face-rules.ts";
-import { daysLabel, idVerdict, readEmiratesId, readPhone, showEmiratesId } from "../lib/worker-rules.ts";
+import { averageDescriptor, bestMatch, challengeSteps, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor, workerVerdict } from "../lib/face-rules.ts";
+import { attendanceLabel, daysLabel, faceStatusLabel, readPhone } from "../lib/worker-rules.ts";
 
 let passed = 0;
 function check(name: string, ok: boolean) {
@@ -60,12 +60,29 @@ check("rough GPS is refused", !placeVerdict(site, { lat: 25.2, lng: 55.27, accur
 check("no GPS is refused", !placeVerdict(site, null).ok);
 check("no site pin is refused", !placeVerdict({ lat: null, lng: null, radiusM: 150 }, { lat: 25.2, lng: 55.27, accuracyM: 5 }).ok);
 
-const good = { blinked: true, fingers: 3, real: 0.9, live: 0.9 };
-check("full proof passes", livenessVerdict(3, good) === null);
-check("no blink is refused", livenessVerdict(3, { ...good, blinked: false }) !== null);
-check("wrong finger count is refused", livenessVerdict(2, good) !== null);
-check("photo (low anti-spoof) is refused", livenessVerdict(3, { ...good, real: 0.2 }) !== null);
-check("low liveness is refused", livenessVerdict(3, { ...good, live: 0.1 }) !== null);
+// Random movements: every possible roll of the dice gives a valid, varied challenge.
+const seen = new Set<string>();
+for (let a = 0; a < 2; a += 1) for (let b = 0; b < 3; b += 1) for (let c = 0; c < 3; c += 1) for (let d = 0; d < 2; d += 1) {
+  const rolls = [a, b, c, d];
+  const steps = challengeSteps(() => rolls.shift() ?? 0);
+  if (steps.length !== 3 || new Set(steps).size !== 3 || !steps.includes("blink") || !(steps.includes("left") || steps.includes("right"))) throw new Error(`FAIL bad challenge ${steps}`);
+  seen.add(steps.join());
+}
+check("challenges: 3 different moves, blink and a turn always in, 30 orders", seen.size === 30);
+const asked = ["left", "blink", "up"];
+const good = { steps: asked, real: 0.9, live: 0.9 };
+check("full proof passes", livenessVerdict(asked, good) === null);
+check("wrong order is refused", livenessVerdict(asked, { ...good, steps: ["blink", "left", "up"] }) !== null);
+check("a missing movement is refused", livenessVerdict(asked, { ...good, steps: ["left", "blink"] }) !== null);
+check("an empty challenge never passes", livenessVerdict([], { ...good, steps: [] }) !== null);
+check("photo (low anti-spoof) is refused", livenessVerdict(asked, { ...good, real: 0.2 }) !== null);
+check("low liveness is refused", livenessVerdict(asked, { ...good, live: 0.1 }) !== null);
+
+check("chosen worker verified", workerVerdict(nudge(ravi, 5, 0.15), "a-ravi", enrolled).outcome === "verified");
+check("another worker's face is a mismatch", workerVerdict(arun, "a-ravi", enrolled).outcome === "face_mismatch");
+check("a stranger is a mismatch", workerVerdict(face(3), "a-ravi", enrolled).outcome === "face_mismatch");
+check("look-alikes are inconclusive", workerVerdict(ravi, "x", twins).outcome === "inconclusive");
+check("a worker without a face is blocked", workerVerdict(ravi, "none", enrolled).outcome === "blocked");
 
 check("first scan is IN", nextDirection(null) === "in");
 check("second scan is OUT", nextDirection({ timeIn: "07:58", timeOut: null }) === "out");
@@ -76,18 +93,9 @@ const late = uaeClock(new Date("2026-12-14T20:30:00Z"));
 check("UAE clock crosses midnight (UTC+4)", late.date === "2026-12-15" && late.time === "00:30");
 
 // Worker register.
-check("Emirates ID with dashes is read", readEmiratesId("784-1990-1234567-1", 2026) === "784199012345671");
-check("Emirates ID prints back the same", showEmiratesId("784199012345671") === "784-1990-1234567-1");
-check("wrong country code is refused", readEmiratesId("785-1990-1234567-1", 2026) === null);
-check("14 digits is refused", readEmiratesId("78419901234567", 2026) === null);
-check("a birth year in the future is refused", readEmiratesId("784-2090-1234567-1", 2026) === null);
 check("phone with spaces is read", readPhone("+971 50 123 4567") === "+971 50 123 4567");
 check("letters are not a phone", readPhone("call Ravi") === null);
-check("right card passes", idVerdict("784199012345671", "5671") === null);
-check("another person's card is refused", /does not belong/.test(idVerdict("784199012345671", "1234") ?? ""));
-check("no card digits is refused", idVerdict("784199012345671", "") !== null);
-check("worker without a saved ID is refused", /no Emirates ID/.test(idVerdict(null, "5671") ?? ""));
-check("refusal never reveals the digits", !/5671/.test(idVerdict("784199012345671", "1234") ?? ""));
+check("labels", faceStatusLabel("failed") === "Enrolment failed" && attendanceLabel("sick_leave") === "Sick leave");
 check("days against agreed days", daysLabel(12, 30) === "12 of 30 days" && daysLabel(1, null) === "1 day");
 
 console.log(`face rules checks: ${passed} passed`);
