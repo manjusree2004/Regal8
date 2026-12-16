@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { forgetReports } from "@/lib/reports";
 import { loadStudioSession } from "@/lib/studio";
+import { storeProjectFile } from "@/lib/project-files";
 import { acceptStudioOption } from "@/lib/studio-options";
 import { studioToday } from "@/lib/today";
 
@@ -94,9 +95,12 @@ export async function deleteProject(formData: FormData) {
   const counts = await Promise.all(
     held.map(([table]) => supabase.from(table).select("id", { count: "exact", head: true }).eq("project_id", projectId)),
   );
-  if (counts.some((result) => result.error)) return { error: "The project's records could not be checked, so nothing was removed." };
+  // Permit steps are closed to plain reads (0028), so they are counted through their function.
+  const permits = await supabase.rpc("permit_steps_for", { p_project: projectId });
+  if (permits.error || counts.some((result) => result.error)) return { error: "The project's records could not be checked, so nothing was removed." };
   const found = held
     .map(([, one, many], index) => ({ count: counts[index].count ?? 0, one, many }))
+    .concat({ count: (permits.data ?? []).length, one: "permit step", many: "permit steps" })
     .map((item) => ({ count: item.count, label: item.count === 1 ? item.one : item.many }))
     .filter((item) => item.count > 0);
   if (found.length > 0) {
@@ -473,31 +477,11 @@ export async function saveProjectFile(formData: FormData) {
   const fileName = String(formData.get("fileName") ?? "").trim() || title;
   const category = String(formData.get("category") ?? "");
   const file = String(formData.get("file") ?? "");
-  const allowed = ["data:application/pdf", "data:image/jpeg", "data:image/png", "data:image/webp", "data:image/gif"];
   if (!projectId || !title || !(await acceptStudioOption("document_category", category))) {
     return { error: "Enter a name and choose a folder from General settings." };
   }
-  if (!allowed.some((prefix) => file.startsWith(prefix)) || file.length > 3_800_000) {
-    return { error: "This one is heavier than the studio can hold." };
-  }
-  const { data: auth } = await supabase.auth.getUser();
-  const { data: document, error: documentError } = await supabase
-    .from("documents")
-    .insert({ project_id: projectId, category, title, current_path: file, created_by: auth.user?.id ?? null })
-    .select("id")
-    .single();
-  if (documentError) return { error: documentError.message };
-  const { error: versionError } = await supabase.from("document_versions").insert({
-    document_id: document.id,
-    version_number: 1,
-    file_path: file,
-    file_name: fileName,
-    uploaded_by: auth.user?.id ?? null,
-  });
-  if (versionError) {
-    await supabase.from("documents").delete().eq("id", document.id);
-    return { error: versionError.message };
-  }
+  const stored = await storeProjectFile(supabase, { projectId, category, title, fileName, file });
+  if (stored.error) return { error: stored.error };
   const back = String(formData.get("returnTo") ?? "");
   redirect(back === "/resources" ? "/resources" : `/projects/${projectId}?tab=files`);
 }

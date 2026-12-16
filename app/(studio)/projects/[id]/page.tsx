@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BooksEditor } from "@/components/finance-board";
 import { DescriptionForm, FileForm, RemoveFile, RemoveMember, TeamForm } from "@/components/project-records";
 import { SiteImageForm } from "@/components/site-image-form";
+import { PermitTracker } from "@/components/permit-tracker";
 import { ProjectStage } from "@/components/project-stage";
 import { ProjectTabs } from "@/components/project-tabs";
 import { StatusPill } from "@/components/status-mark";
@@ -30,6 +31,7 @@ const tabs = [
   { id: "materials", label: "Materials" },
   { id: "team", label: "Team" },
   { id: "files", label: "Files" },
+  { id: "permits", label: "Permits" },
   { id: "photos", label: "Site photos" },
   { id: "snags", label: "Snags" },
   { id: "finance", label: "Finance" },
@@ -85,7 +87,7 @@ export default async function ProjectDetailPage({
       .limit(1)
       .maybeSingle(),
     // Own row only: RLS also returns teammates' rows, and their cost access is not this person's.
-    supabase!.from("project_members").select("can_view_costs").eq("project_id", id).eq("user_id", session.userId ?? ""),
+    supabase!.from("project_members").select("can_view_costs, can_edit").eq("project_id", id).eq("user_id", session.userId ?? ""),
     loadStudioList("building_preset"),
   ]);
   const projectResult = withBuilding.error?.message.includes("building_config")
@@ -165,6 +167,8 @@ export default async function ProjectDetailPage({
           <TeamPanel projectId={id} canManage={session.role === "admin"} />
         ) : tab === "files" ? (
           <FilesPanel projectId={id} canManage={session.role === "admin"} />
+        ) : tab === "permits" ? (
+          <PermitTracker projectId={id} canEdit={session.role === "admin" || (membership.data ?? []).some((row) => row.can_edit)} canSeeCosts={canSeeFinance} />
         ) : tab === "photos" ? (
           <SitePhotosPanel projectId={id} projectCode={data.code} projectName={data.name} userId={session.userId ?? ""} role={session.role ?? ""} />
         ) : tab === "snags" ? (

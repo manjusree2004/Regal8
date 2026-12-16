@@ -26,7 +26,10 @@ export default async function AttendancePage({
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f6b64]">
           Open a project to verify and mark its workers for the day.
         </p>
-        <Link href="/attendance/history" className="mt-3 inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Attendance history</Link>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {data.session.role === "admin" || data.session.role === "supervisor" ? <Link href="/attendance/month" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Worker sheet</Link> : null}
+          <Link href="/attendance/history" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm">Attendance history</Link>
+        </div>
       </div>
 
       {data.error ? <p className="rounded-2xl border border-[#e6e1d8] bg-white px-4 py-3 text-sm text-[#8a4032]">{data.error}</p> : null}

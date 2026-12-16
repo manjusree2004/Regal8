@@ -24,7 +24,7 @@ const tables = [
   "equipment_items", "equipment_usage",
   "expenses", "client_receipts", "payment_requests", "payment_request_events",
   "snags", "snag_events", "snag_comments", "snag_files",
-  "documents", "document_versions", "record_revisions", "activity_events",
+  "documents", "document_versions", "permit_steps", "record_revisions", "activity_events",
   "notifications", "push_subscriptions",
 ];
 const KEEP_DAYS = 30;

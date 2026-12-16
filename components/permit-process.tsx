@@ -7,6 +7,7 @@ export function PermitProcess() {
   return (
     <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
       <h2 className="text-lg font-semibold">{permitTitle}</h2>
+      <p className="mt-1 text-sm text-[#6f6b64]">To track these steps for one project, open the project and press Permits.</p>
       <dl className="mt-4 grid grid-cols-2 gap-3 md:max-w-lg">
         {permitOverall.map((item) => (
           <div key={item.label} className="rounded-2xl bg-[#fbf9f6] px-4 py-3">

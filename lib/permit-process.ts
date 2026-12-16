@@ -1,4 +1,5 @@
 // Building permit amendment and completion approval in Ajman, as given by the studio (Dec 2026).
+// The tracker (permit_steps, migration 0028) saves progress by step number: never renumber a step.
 // Fees are the studio's own figures; a step with no fee had none listed.
 export type PermitStep = { no: number; procedure: string; authority: string; timeline: string; fees: string[] };
 export type PermitStage = { name: string; steps: PermitStep[] };
@@ -58,3 +59,36 @@ export const permitStages: PermitStage[] = [
     ],
   },
 ];
+
+export const permitStates = [
+  { value: "not_started", label: "Not started" },
+  { value: "in_progress", label: "In progress" },
+  { value: "done", label: "Done" },
+  { value: "not_needed", label: "Not needed" },
+] as const;
+export type PermitState = (typeof permitStates)[number]["value"];
+
+export type SavedPermitStep = {
+  step_no: number; state: PermitState; due_on: string | null; done_on: string | null; reference: string | null; note: string | null;
+  fee_paid: number | string | null; document_id: string | null; document_title: string | null; updated_by_name: string | null; updated_at: string;
+};
+
+export const permitSteps = permitStages.flatMap((stage) => stage.steps);
+
+export function permitLate(saved: Pick<SavedPermitStep, "state" | "due_on"> | undefined, today: string) {
+  return Boolean(saved?.due_on && saved.due_on < today && saved.state !== "done" && saved.state !== "not_needed");
+}
+
+// A step with nothing saved is "not started". Steps marked "not needed" leave the count.
+export function permitSummary(saved: SavedPermitStep[], today: string) {
+  const at = new Map(saved.map((row) => [row.step_no, row]));
+  const needed = permitSteps.filter((item) => at.get(item.no)?.state !== "not_needed");
+  const open = needed.filter((item) => at.get(item.no)?.state !== "done");
+  return {
+    done: needed.length - open.length,
+    total: needed.length,
+    late: open.filter((item) => permitLate(at.get(item.no), today)).length,
+    now: open.find((item) => at.get(item.no)?.state === "in_progress") ?? open[0] ?? null,
+    fees: saved.reduce((sum, row) => sum + Number(row.fee_paid ?? 0), 0),
+  };
+}
