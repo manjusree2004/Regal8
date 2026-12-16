@@ -2,6 +2,7 @@ import Link from "@/components/intent-link";
 import { DailyAttendance, ExceptionList, type DailyWorker, type ExceptionRow } from "@/components/daily-attendance";
 import { FaceScanner } from "@/components/face-scanner";
 import { WorkerRegister, type RegisterWorker } from "@/components/worker-register";
+import { showEmiratesId } from "@/lib/worker-rules";
 import { uaeClock } from "@/lib/face-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -54,9 +55,10 @@ export default async function FaceAttendancePage({
   const today = uaeClock(new Date()).date;
   const linked = await supabase.from("worker_projects").select("worker_id").eq("project_id", projectId);
   const ids = (linked.data ?? []).map((row) => row.worker_id as string);
-  const [workerRows, faceRows, checks, days, trades, lines, requests] = await Promise.all([
+  const [workerRows, faceRows, cardRows, checks, days, trades, lines, requests] = await Promise.all([
     ids.length ? supabase.from("workers").select("id, full_name, code, trade, phone, engagement, agreed_days, joined_on, nationality, emergency_contact, face_status").in("id", ids).eq("status", "active").order("full_name") : Promise.resolve({ data: [], error: null }),
     ids.length && tab !== "site" ? admin.from("worker_faces").select("worker_id, enrolled_at").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
+    ids.length && tab !== "site" ? admin.from("worker_ids").select("worker_id, emirates_id, expires_on, photo_path").in("worker_id", ids) : Promise.resolve({ data: [], error: null }),
     tab === "scan" ? supabase.from("face_checks").select("id, worker_id, direction, result, outcome, reason, clock_time, distance_m, match_score, marked_at").eq("project_id", projectId).eq("work_date", today).order("checked_at", { ascending: false }).limit(40) : Promise.resolve({ data: [], error: null }),
     tab === "enrol" ? supabase.rpc("worker_days", { target_project: projectId }) : Promise.resolve({ data: [], error: null }),
     tab === "enrol" ? loadStudioList("worker_trade") : Promise.resolve({ names: [] as string[] }),
@@ -65,9 +67,10 @@ export default async function FaceAttendancePage({
       ? admin.from("attendance_exceptions").select("id, worker_id, work_date, status, time_in, time_out, reason, state, requested_at, decision_note, workers(full_name, code), asked:profiles!attendance_exceptions_requested_by_fkey(full_name), decided:profiles!attendance_exceptions_decided_by_fkey(full_name)").eq("project_id", projectId).order("requested_at", { ascending: false }).limit(60)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  const failed = workerRows.error ?? checks.error ?? lines.error ?? requests.error;
+  const failed = workerRows.error ?? cardRows.error ?? checks.error ?? lines.error ?? requests.error;
   if (failed) return <Notice>{/face_status|outcome|verification|attendance_exceptions/.test(failed.message) ? "Apply database migration 0026_verified_attendance.sql and 0027_attendance_columns.sql first." : failed.message}</Notice>;
   const faces = new Map((faceRows.data ?? []).map((row) => [row.worker_id as string, row.enrolled_at as string]));
+  const cards = new Map((cardRows.data ?? []).map((row) => [row.worker_id as string, row]));
   const worked = new Map(((days.data ?? []) as { worker_id: string; days_here: number; days_total: number }[]).map((row) => [row.worker_id, row]));
   // "Enrolled" without a saved face code cannot be verified; say so instead of failing at the gate.
   const faceStatus = (id: string, saved: string) => (saved === "enrolled" && !faces.has(id) ? "unavailable" : saved);
@@ -87,13 +90,19 @@ export default async function FaceAttendancePage({
     enrolled: faces.has(row.id),
     faceStatus: faceStatus(row.id, row.face_status),
     enrolledOn: faces.has(row.id) ? uaeClock(new Date(faces.get(row.id)!)).date : null,
+    // The number and the photo go only to an Owner / Admin; a supervisor learns that it is saved.
+    hasId: cards.has(row.id),
+    idExpired: Boolean(cards.get(row.id)?.expires_on && cards.get(row.id)!.expires_on < today),
+    emiratesId: isAdmin && cards.has(row.id) ? showEmiratesId(cards.get(row.id)!.emirates_id) : null,
+    idExpiry: isAdmin ? cards.get(row.id)?.expires_on ?? null : null,
+    hasCard: isAdmin && Boolean(cards.get(row.id)?.photo_path),
   }));
   const waiting = new Set((requests.data ?? []).filter((row) => row.state === "pending" && row.work_date === today).map((row) => row.worker_id as string));
   const lineOf = new Map((lines.data ?? []).map((row) => [row.worker_id as string, row]));
   const daily: DailyWorker[] = workers.map((worker) => {
     const line = lineOf.get(worker.id);
     return {
-      id: worker.id, name: worker.name, code: worker.code, trade: worker.trade, faceStatus: worker.faceStatus, enrolled: worker.enrolled,
+      id: worker.id, name: worker.name, code: worker.code, trade: worker.trade, faceStatus: worker.faceStatus, enrolled: worker.enrolled, hasId: worker.hasId, idExpired: worker.idExpired,
       status: line?.status ?? null, timeIn: line?.time_in?.slice(0, 5) ?? null, timeOut: line?.time_out?.slice(0, 5) ?? null,
       verification: line?.verification ?? "none", waiting: waiting.has(worker.id),
     };

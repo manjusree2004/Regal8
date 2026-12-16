@@ -13,6 +13,8 @@ export type DailyWorker = {
   trade: string | null;
   faceStatus: string;
   enrolled: boolean;
+  hasId: boolean;
+  idExpired: boolean;
   status: string | null;
   timeIn: string | null;
   timeOut: string | null;
@@ -92,12 +94,13 @@ export function DailyAttendance({ projectId, workers, isAdmin, site }: { project
               </div>
               {worker.timeIn ? <p className="mt-2 text-sm text-[#6f6b64]">IN {worker.timeIn}{worker.timeOut ? ` · OUT ${worker.timeOut}` : ""} · {worker.verification === "face" ? "Face verified" : worker.verification === "manual" ? "Manually verified" : "Not verified"}</p> : null}
               {worker.waiting ? <p className="mt-2 text-sm text-[#7a5a1e]">A manual request is waiting for an Owner / Admin.</p> : null}
+              {worker.idExpired ? <p className="mt-2 text-sm text-[#8a4032]">Emirates ID has expired.</p> : null}
               {!closed ? (
                 <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                  {worker.enrolled ? (
+                  {worker.enrolled && worker.hasId ? (
                     <button type="button" onClick={() => show({ kind: "scan", id: worker.id })} className="h-11 rounded-full bg-[#1c1c1a] px-4 text-white">{worker.timeIn ? "Verify & mark OUT" : "Verify & mark attendance"}</button>
                   ) : (
-                    <span className="inline-flex min-h-11 items-center text-[#7a5a1e]">{faceStatusLabel(worker.faceStatus)}. Enrol under Workers.</span>
+                    <span className="inline-flex min-h-11 items-center text-[#7a5a1e]">{[!worker.hasId ? "Emirates ID missing" : null, !worker.enrolled ? faceStatusLabel(worker.faceStatus) : null].filter(Boolean).join(". ")}. Finish it under Workers.</span>
                   )}
                   {!worker.timeIn ? (
                     <select aria-label={`Mark ${worker.name} away`} value={isAway ? worker.status ?? "" : ""} disabled={busy === worker.id} onChange={(event) => setAway(worker, event.target.value)} className="h-11 rounded-full border border-[#e6e1d8] bg-white px-3">

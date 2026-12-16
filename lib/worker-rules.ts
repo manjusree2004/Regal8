@@ -10,6 +10,19 @@ export function engagementLabel(value: string | null | undefined) {
   return engagements.find((item) => item.value === value)?.label ?? null;
 }
 
+// Emirates ID: 15 digits, 784 + birth year + 7 digits + check digit. The check digit is not
+// verified: its rule is not officially published, and a wrong refusal would stop a real worker.
+export function readEmiratesId(value: unknown, thisYear: number) {
+  const digits = String(value ?? "").replace(/[\s-]/g, "");
+  if (!/^784\d{12}$/.test(digits)) return null;
+  const year = Number(digits.slice(3, 7));
+  return year >= 1920 && year <= thisYear ? digits : null;
+}
+
+export function showEmiratesId(digits: string) {
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 14)}-${digits.slice(14)}`;
+}
+
 // Set by the server as a worker's face is enrolled, replaced or removed.
 const faceStatuses: Record<string, string> = {
   not_enrolled: "Not enrolled",

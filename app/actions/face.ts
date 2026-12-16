@@ -22,13 +22,15 @@ import {
   type Move,
   type Outcome,
 } from "@/lib/face-rules";
-import { readPhone } from "@/lib/worker-rules";
+import { readEmiratesId, readPhone } from "@/lib/worker-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudioSession } from "@/lib/studio";
 
 const bucket = "face-checks";
 const needsMigration = "Apply database migration 0026_verified_attendance.sql first.";
+
+const noCard = "This worker has no Emirates ID saved. Add it under Workers first.";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -57,6 +59,23 @@ function readFix(formData: FormData): Fix {
   if (!formData.get("lat") || !formData.get("lng")) return null;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, accuracyM: Number.isFinite(acc) && acc >= 0 ? Math.round(Math.min(acc, 99_999)) : 99_999 };
+}
+
+let bucketReady = false;
+async function ensureBucket(admin: Admin) {
+  if (bucketReady) return null;
+  const found = await admin.storage.getBucket(bucket);
+  if (!found.data) {
+    const made = await admin.storage.createBucket(bucket, { public: false, fileSizeLimit: "1MB", allowedMimeTypes: ["image/jpeg"] });
+    if (made.error && !/already exists/i.test(made.error.message)) return made.error.message;
+  }
+  bucketReady = true;
+  return null;
+}
+
+function readPhoto(formData: FormData) {
+  const photo = formData.get("photo");
+  return photo instanceof File && photo.size > 0 && photo.size < 900_000 && photo.type === "image/jpeg" ? photo : null;
 }
 
 function readProof(formData: FormData): LiveProof {
@@ -112,6 +131,10 @@ export async function startFaceChallenge(projectId: string, workerId: string, pu
   const { admin, userId } = access;
   const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
   if (!linked.data) return { error: "That worker is not on this project." };
+  // Enrolment is the Emirates ID and then the face, so neither a face nor a scan starts without it.
+  const card = await admin.from("worker_ids").select("worker_id").eq("worker_id", workerId).maybeSingle();
+  if (card.error) return { error: card.error.message };
+  if (!card.data) return { error: noCard };
   const steps = challengeSteps((n) => randomInt(0, n));
   const { data, error } = await admin
     .from("face_challenges")
@@ -172,13 +195,14 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
   const fix = readFix(formData);
   const proof = readProof(formData);
   const descriptors = readDescriptors(formData);
-  const [project, linked, worker, day] = await Promise.all([
+  const [project, linked, worker, card, day] = await Promise.all([
     admin.from("projects").select("site_lat, site_lng, site_radius_m").eq("id", projectId).single(),
     admin.from("worker_projects").select("worker_id").eq("project_id", projectId),
     admin.from("workers").select("full_name").eq("id", workerId).single(),
+    admin.from("worker_ids").select("worker_id").eq("worker_id", workerId).maybeSingle(),
     dayState(admin, projectId, workerId, date, time),
   ]);
-  const broken = project.error ?? linked.error ?? worker.error;
+  const broken = project.error ?? linked.error ?? worker.error ?? card.error;
   if (broken) return { ok: false, outcome: "blocked", error: broken.message };
   const place = placeVerdict({ lat: project.data!.site_lat, lng: project.data!.site_lng, radiusM: project.data!.site_radius_m }, fix);
 
@@ -191,6 +215,7 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
     outcome = kind;
     reason = why;
   };
+  refuse("blocked", card.data ? null : noCard);
   refuse("blocked", day.reason);
   refuse("location", place.reason);
   refuse("liveness_failed", livenessVerdict(steps, proof));
@@ -395,12 +420,13 @@ export async function enrolWorkerFace(formData: FormData) {
   return { error: null };
 }
 
-// Adds a worker or updates their details. The Worker ID is made by the database.
+// Adds a worker or updates their details. The Worker ID is made by the database. The Emirates ID
+// (number, expiry date, card photo) is required; once saved, only an Owner / Admin can change it.
 export async function saveWorker(formData: FormData): Promise<{ error: string } | { error: null; workerId: string; note: string | null }> {
   const projectId = String(formData.get("projectId") ?? "");
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
-  const { admin, userId } = access;
+  const { admin, userId, isAdmin } = access;
   const text = (name: string, limit = 120) => String(formData.get(name) ?? "").trim().slice(0, limit) || null;
   const workerId = text("workerId");
   const name = text("name");
@@ -412,13 +438,42 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   const agreedText = text("agreedDays");
   const agreedDays = agreedText === null ? null : Number(agreedText);
   if (agreedDays !== null && (!Number.isInteger(agreedDays) || agreedDays < 1 || agreedDays > 3650)) return { error: "Agreed days must be a whole number from 1 to 3650." };
-  const joined = text("joinedOn");
-  const joinedOn = joined && /^\d{4}-\d{2}-\d{2}$/.test(joined) && !Number.isNaN(Date.parse(joined)) ? joined : uaeClock(new Date()).date;
+  const day = (name: string) => {
+    const value = text(name);
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
+  };
+  const today = uaeClock(new Date()).date;
+  let saved: { emirates_id: string; photo_path: string | null } | null = null;
 
   if (workerId) {
     const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
     if (!linked.data) return { error: "That worker is not on this project." };
-  } else {
+    const card = await admin.from("worker_ids").select("emirates_id, photo_path").eq("worker_id", workerId).maybeSingle();
+    if (card.error) return { error: card.error.message };
+    saved = card.data;
+  }
+
+  const idLocked = Boolean(saved) && !isAdmin;
+  const typedId = idLocked ? null : text("emiratesId");
+  const emiratesId = typedId ? readEmiratesId(typedId, Number(today.slice(0, 4))) : null;
+  const expiresOn = day("idExpiry");
+  const photo = idLocked ? null : readPhoto(formData);
+  if (typedId && !emiratesId) return { error: "The Emirates ID must be 15 digits, like 784-1990-1234567-1." };
+  if (!saved && !emiratesId) return { error: "Type the worker's Emirates ID number." };
+  if (!idLocked && !expiresOn) return { error: "Choose the expiry date on the Emirates ID." };
+  if (!saved?.photo_path && !idLocked && !photo) return { error: "Take a photo of the Emirates ID card." };
+  if (emiratesId) {
+    const owner = await admin.from("worker_ids").select("worker_id, workers(full_name, code, status)").eq("emirates_id", emiratesId).maybeSingle();
+    if (owner.error) return { error: owner.error.message };
+    if (owner.data && owner.data.worker_id !== workerId) {
+      const twin = owner.data.workers as unknown as { full_name: string; code: string; status: string } | null;
+      const label = twin ? `${twin.full_name} (${twin.code})` : "another worker";
+      if (workerId || twin?.status !== "active") return { error: `This Emirates ID already belongs to ${label}.` };
+      return { error: `This Emirates ID is already registered as ${label}. Use "Add by Worker ID" instead.` };
+    }
+  }
+
+  if (!workerId) {
     // Same name and number means the same person: point to the Worker ID they already have.
     const digits = phone.replace(/\D/g, "").slice(-9);
     const same = await admin.from("workers").select("full_name, code, phone").ilike("full_name", name.replace(/[%_\\]/g, "\\$&"));
@@ -434,20 +489,44 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
       if ((current?.data?.trade ?? "").trim().toLowerCase() !== trade.toLowerCase()) return { error: "Choose a trade from General settings." };
     }
   }
-  const details = { full_name: name, trade, phone, engagement, agreed_days: agreedDays, joined_on: joinedOn, nationality: text("nationality", 60), emergency_contact: text("emergency") };
+  const details = { full_name: name, trade, phone, engagement, agreed_days: agreedDays, joined_on: day("joinedOn") ?? today, nationality: text("nationality", 60), emergency_contact: text("emergency") };
+  const saveCard = async (id: string) => {
+    if (idLocked) return null;
+    let path = saved?.photo_path ?? null;
+    if (photo) {
+      const broken = await ensureBucket(admin);
+      if (broken) return broken;
+      const object = `ids/${id}/${crypto.randomUUID()}.jpg`;
+      const stored = await admin.storage.from(bucket).upload(object, new Uint8Array(await photo.arrayBuffer()), { contentType: "image/jpeg", upsert: false });
+      if (stored.error) return stored.error.message;
+      path = object;
+    }
+    const { error } = await admin.from("worker_ids").upsert({ worker_id: id, emirates_id: emiratesId ?? saved?.emirates_id, expires_on: expiresOn, photo_path: path, saved_by: userId, saved_at: new Date().toISOString() });
+    // No card photo is left behind: the new one when the save failed, the old one when it worked.
+    const stale = error ? (photo ? path : null) : photo ? saved?.photo_path : null;
+    if (stale) await admin.storage.from(bucket).remove([stale]);
+    return error ? (/unique|duplicate/.test(error.message) ? "This Emirates ID already belongs to another worker." : error.message) : null;
+  };
   if (workerId) {
     const { error } = await admin.from("workers").update(details).eq("id", workerId);
-    if (error) return { error: error.message };
+    const failed = error?.message ?? (await saveCard(workerId));
+    if (failed) return { error: failed };
     revalidatePath("/attendance", "layout");
     return { error: null, workerId, note: null };
   }
   const made = await admin.from("workers").insert({ ...details, code: "", status: "active", created_by: userId }).select("id, code").single();
   if (made.error) return { error: made.error.message };
-  const link = await admin.from("worker_projects").insert({ worker_id: made.data.id, project_id: projectId });
-  if (link.error) {
+  // Nothing half-saved: a new worker without an Emirates ID or project is taken out again.
+  const undo = async (why: string) => {
+    const card = await admin.from("worker_ids").select("photo_path").eq("worker_id", made.data.id).maybeSingle();
+    if (card.data?.photo_path) await admin.storage.from(bucket).remove([card.data.photo_path]);
     await admin.from("workers").delete().eq("id", made.data.id);
-    return { error: link.error.message };
-  }
+    return { error: why };
+  };
+  const broken = await saveCard(made.data.id);
+  if (broken) return undo(broken);
+  const link = await admin.from("worker_projects").insert({ worker_id: made.data.id, project_id: projectId });
+  if (link.error) return undo(link.error.message);
   revalidatePath("/attendance", "layout");
   return { error: null, workerId: made.data.id, note: `Saved as ${made.data.code}. Now enrol their face.` };
 }

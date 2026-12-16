@@ -1,6 +1,6 @@
 // Unit checks for lib/face-rules.ts. Run: node scripts/check-face-rules.mts
 import { averageDescriptor, bestMatch, challengeSteps, descriptorLength, livenessVerdict, matchFloor, metresBetween, nextDirection, placeVerdict, similarity, uaeClock, validDescriptor, workerVerdict } from "../lib/face-rules.ts";
-import { attendanceLabel, daysLabel, faceStatusLabel, readPhone } from "../lib/worker-rules.ts";
+import { attendanceLabel, daysLabel, faceStatusLabel, readEmiratesId, readPhone, showEmiratesId } from "../lib/worker-rules.ts";
 
 let passed = 0;
 function check(name: string, ok: boolean) {
@@ -93,6 +93,11 @@ const late = uaeClock(new Date("2026-12-14T20:30:00Z"));
 check("UAE clock crosses midnight (UTC+4)", late.date === "2026-12-15" && late.time === "00:30");
 
 // Worker register.
+check("Emirates ID with dashes is read", readEmiratesId("784-1990-1234567-1", 2026) === "784199012345671");
+check("Emirates ID prints back the same", showEmiratesId("784199012345671") === "784-1990-1234567-1");
+check("wrong country code is refused", readEmiratesId("785-1990-1234567-1", 2026) === null);
+check("14 digits is refused", readEmiratesId("78419901234567", 2026) === null);
+check("a birth year in the future is refused", readEmiratesId("784-2090-1234567-1", 2026) === null);
 check("phone with spaces is read", readPhone("+971 50 123 4567") === "+971 50 123 4567");
 check("letters are not a phone", readPhone("call Ravi") === null);
 check("labels", faceStatusLabel("failed") === "Enrolment failed" && attendanceLabel("sick_leave") === "Sick leave");
