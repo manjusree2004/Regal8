@@ -105,7 +105,7 @@ async function enrolledFaces(admin: Admin, workerIds?: string[]) {
 }
 
 // Step 1: a fresh challenge for one chosen worker. The movements and their order are random and only
-// valid for 90 seconds, so a recording of an earlier scan does not answer them.
+// valid for two minutes, so a recording of an earlier scan does not answer them.
 export async function startFaceChallenge(projectId: string, workerId: string, purpose: "check" | "enrol") {
   const access = await gate(projectId);
   if (access.error !== null) return { error: access.error };
@@ -115,7 +115,7 @@ export async function startFaceChallenge(projectId: string, workerId: string, pu
   const steps = challengeSteps((n) => randomInt(0, n));
   const { data, error } = await admin
     .from("face_challenges")
-    .insert({ project_id: projectId, issued_to: userId, worker_id: workerId, purpose: purpose === "enrol" ? "enrol" : "check", steps, expires_at: new Date(Date.now() + 90_000).toISOString() })
+    .insert({ project_id: projectId, issued_to: userId, worker_id: workerId, purpose: purpose === "enrol" ? "enrol" : "check", steps, expires_at: new Date(Date.now() + 120_000).toISOString() })
     .select("id")
     .single();
   if (error) return { error: /steps|worker_id|fingers/.test(error.message) ? needsMigration : error.message };

@@ -66,7 +66,7 @@ export default async function FaceAttendancePage({
       : Promise.resolve({ data: [], error: null }),
   ]);
   const failed = workerRows.error ?? checks.error ?? lines.error ?? requests.error;
-  if (failed) return <Notice>{/face_status|outcome|verification|attendance_exceptions/.test(failed.message) ? "Apply database migration 0026_verified_attendance.sql first." : failed.message}</Notice>;
+  if (failed) return <Notice>{/face_status|outcome|verification|attendance_exceptions/.test(failed.message) ? "Apply database migration 0026_verified_attendance.sql and 0027_attendance_columns.sql first." : failed.message}</Notice>;
   const faces = new Map((faceRows.data ?? []).map((row) => [row.worker_id as string, row.enrolled_at as string]));
   const worked = new Map(((days.data ?? []) as { worker_id: string; days_here: number; days_total: number }[]).map((row) => [row.worker_id, row]));
   // "Enrolled" without a saved face code cannot be verified; say so instead of failing at the gate.

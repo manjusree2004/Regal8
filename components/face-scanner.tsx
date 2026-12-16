@@ -89,6 +89,9 @@ const turnBy = 0.3;
 const tiltBy = 0.17;
 const straight = 0.14;
 const serverWaitMs = 25_000;
+// A phone can need this long for its first location; the camera is already off while it waits.
+const locationWaitMs = 20_000;
+const goodAccuracyM = 50;
 
 function withLimit<T>(work: Promise<T>) {
   return Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), serverWaitMs))]);
@@ -115,6 +118,7 @@ export function FaceScanner({
   const run = useRef(0);
   const watch = useRef<number | null>(null);
   const fixRef = useRef<Fix>(null);
+  const noLocation = useRef(false);
   const [fix, setFix] = useState<Fix>(null);
   const [gpsNote, setGpsNote] = useState("");
   const [stage, setStage] = useState<Stage>("idle");
@@ -135,8 +139,10 @@ export function FaceScanner({
   const startLocation = useCallback(() => {
     stopLocation();
     fixRef.current = null;
+    noLocation.current = false;
     setFix(null);
     if (!("geolocation" in navigator)) {
+      noLocation.current = true;
       setGpsNote("This browser has no location.");
       return;
     }
@@ -148,18 +154,24 @@ export function FaceScanner({
         setFix(next);
         setGpsNote(`Location ±${next.acc} m`);
       },
-      () => setGpsNote("Location is off. Allow location for this site in the browser settings."),
+      () => {
+        noLocation.current = true;
+        setGpsNote("Location is off. Allow location for this site in the browser settings.");
+      },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
     );
   }, [stopLocation]);
 
-  const stopCamera = useCallback(() => {
-    run.current += 1;
+  const stopVideo = useCallback(() => {
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (video.current) video.current.srcObject = null;
+  }, []);
+  const stopCamera = useCallback(() => {
+    run.current += 1;
+    stopVideo();
     stopLocation();
-  }, [stopLocation]);
+  }, [stopVideo, stopLocation]);
   useEffect(() => stopCamera, [stopCamera]);
 
   function fail(text: string, label?: string) {
@@ -286,6 +298,16 @@ export function FaceScanner({
       if (index >= steps.length) {
         if (descriptors.length < 3 || Date.now() - lastCapture > 200) continue;
         const mean = (list: number[]) => (list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : 0);
+        stopVideo();
+        if (purpose === "check") {
+          const waitFrom = Date.now();
+          setStage("loading");
+          setPrompt("Face captured. Finding location...");
+          while (alive() && !noLocation.current && Date.now() - waitFrom < locationWaitMs && (fixRef.current?.acc ?? Infinity) > goodAccuracyM) {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+          if (!alive()) return null;
+        }
         stopCamera();
         return { challengeId: challenge.id, proof: { steps, real: mean(reals), live: mean(lives), descriptors } };
       }
