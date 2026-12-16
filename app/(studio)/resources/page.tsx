@@ -1,6 +1,7 @@
 import Link from "@/components/intent-link";
 import { AdminDelete } from "@/components/admin-delete";
 import { EquipmentForm, ResourceUpload } from "@/components/resource-forms";
+import { PermitProcess } from "@/components/permit-process";
 import { DataTable } from "@/components/studio-table";
 import { ActionMenu, JumpSelect, ModuleBar } from "@/components/module-nav";
 import { shortDate } from "@/lib/format";
@@ -41,7 +42,7 @@ export default async function ResourcesPage({
   }
 
   const category = categories.some((item) => item[0] === filters.category) ? filters.category ?? "" : "";
-  const view = filters.view === "equipment" || filters.view === "upload" ? filters.view : "files";
+  const view = filters.view === "equipment" || filters.view === "upload" || filters.view === "permits" ? filters.view : "files";
   const supabase = await createClient();
   const documentsQuery = supabase?.from("documents").select("id, title, category, created_at, project_id, projects(name)").eq("archived", false).or("current_path.is.null,current_path.not.like.site-photos/*").order("created_at", { ascending: false }).limit(80);
   const [files, equipment, stock, projects] = supabase
@@ -70,6 +71,7 @@ export default async function ResourcesPage({
           options={[
             { value: "files", label: "Files" },
             { value: "equipment", label: "Equipment" },
+            { value: "permits", label: "Permit process" },
             { value: "upload", label: "Upload" },
           ]}
         />
@@ -90,15 +92,18 @@ export default async function ResourcesPage({
           items={[
             { href: "/resources?view=upload", label: "Upload a file" },
             { href: "/resources?view=equipment", label: "Equipment" },
+            { href: "/resources?view=permits", label: "Permit process" },
           ]}
         />
       </ModuleBar>
 
+      {view === "permits" ? <PermitProcess /> : (
       <div className="grid gap-3 sm:grid-cols-3">
         <Count label="Files" value={String(documents.length)} />
         <Count label="Equipment" value={String(equipmentRows.length)} />
         <Count label="Stock lines" value={stockCount === null ? "—" : String(stockCount)} />
       </div>
+      )}
 
       {view === "upload" ? (
         <article className="rounded-[22px] border border-[#e6e1d8] bg-white p-5">
