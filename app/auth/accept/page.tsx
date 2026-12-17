@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { markInvitationAccepted, renewInvitationCode } from "@/app/actions/members";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { useFormError } from "@/lib/use-form-error";
 
 export default function AcceptInvitePage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("Checking the invitation link...");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   // An invitation link (?token_hash=...) waits for a tap before it is used. Mail scanners
@@ -145,7 +146,7 @@ export default function AcceptInvitePage() {
           </div>
         ) : null}
         {ready && !saved ? (
-          <form
+          <form ref={formRef}
             className="mt-6 space-y-4"
             action={async (formData) => {
               const password = String(formData.get("password") ?? "");

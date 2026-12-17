@@ -42,13 +42,15 @@ export default async function FinancePage() {
   return (
     <section className="space-y-4">
       <ModuleBar title="Finance" note="The owner types the budget, spend, and selling price. Profit is selling price minus spend.">
-        <ActionMenu
-          label="Record"
-          items={[
-            { href: "/finance/expense", label: "Add expense" },
-            ...(session.role === "admin" ? [{ href: "/finance/payment", label: "Record client receipt" }] : []),
-          ]}
-        />
+        {session.role === "admin" ? (
+          <ActionMenu
+            label="Record"
+            items={[
+              { href: "/finance/expense", label: "Add expense" },
+              { href: "/finance/payment", label: "Record client receipt" },
+            ]}
+          />
+        ) : null}
         {session.role !== "client_rep" ? (
           <Link href="/finance/payments" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm shadow-sm">
             Payment requests

@@ -2,17 +2,6 @@
 
 const images = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
-export async function prepareProofImage(file: File): Promise<{ body: string; name: string } | { error: string }> {
-  if (file.type && !file.type.startsWith("image/")) return { error: "Choose a photograph or screenshot." };
-  try {
-    const body = await softenImage(file);
-    if (body.length > 1_500_000) return { error: "This proof is heavier than the studio can hold." };
-    return { body, name: file.name };
-  } catch {
-    return { error: "That photo could not be read." };
-  }
-}
-
 export async function prepareStudioFile(file: File): Promise<{ body: string; name: string } | { error: string }> {
   if (file.type === "application/pdf") {
     if (file.size > 2_800_000) return { error: "This one is heavier than the studio can hold." };

@@ -66,9 +66,11 @@ export default async function TransactionsPage() {
         <Link href="/finance" className="inline-flex h-11 items-center rounded-full border border-[#e6e1d8] bg-white px-4 text-sm shadow-sm">
           Finance
         </Link>
-        <Link href="/finance/expense" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
-          Add expense
-        </Link>
+        {canDelete ? (
+          <Link href="/finance/expense" className="inline-flex h-11 items-center rounded-full bg-[#1c1c1a] px-4 text-sm text-white">
+            Add expense
+          </Link>
+        ) : null}
       </ModuleBar>
       {expenses.error ? <p className="text-sm text-[#8a4032]">{expenses.error.message}</p> : null}
       <ProjectStacks

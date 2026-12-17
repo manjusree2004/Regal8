@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SaveButton } from "@/components/save-button";
+import { useFormError } from "@/lib/use-form-error";
 
 export function RecordForm({
   title,
@@ -14,14 +15,14 @@ export function RecordForm({
   action: (formData: FormData) => Promise<{ error: string | null } | undefined>;
   children: React.ReactNode;
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
     <section className="max-w-xl">
       <h1 className="text-[32px] font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-2 text-sm leading-6 text-[#6f6b64]">{description}</p>
-      <form
+      <form ref={formRef}
         className={`save-sheet relative mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5 ${pending ? "is-saving" : ""}`}
         // Shows "Saving" at the tap itself; a state change made inside the action only appears
         // when the whole save is over, which on a slow line looked like nothing was happening.

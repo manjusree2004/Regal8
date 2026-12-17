@@ -55,12 +55,18 @@ function SummaryPage({ data }: { data: MonthSheet }) {
       <View fixed style={styles.head}><Cells columns={columns} values={columns.map((column) => column.label)} /></View>
       {data.workers.map((worker) => (
         <View key={worker.id} wrap={false} style={styles.row}>
-          <Cells columns={columns} values={[worker.name, worker.code, worker.trade, ...totalCells(worker), worker.totals.wage === null ? "Hidden" : worker.totals.wage.toFixed(2)]} />
+          <Cells columns={columns} values={[worker.name, worker.code, worker.trade, ...totalCells(worker), wageText(worker)]} />
         </View>
       ))}
       <Footer data={data} />
     </Page>
   );
+}
+
+// Days worked but no money means no wage rate is saved yet, not that the pay is zero.
+function wageText({ totals }: WorkerMonth) {
+  if (totals.wage === null) return "Hidden";
+  return totals.wage === 0 && totals.days > 0 ? "No rate" : totals.wage.toFixed(2);
 }
 
 function totalCells(worker: WorkerMonth) {
@@ -93,7 +99,7 @@ function WorkerPage({ data, worker }: { data: MonthSheet; worker: WorkerMonth })
       ))}
       <View wrap={false}>
         <View style={styles.total}>
-          <Cells columns={columns} values={[`${worker.totals.days} days`, "", "", ...(several ? [""] : []), "", "", String(worker.totals.hours), String(worker.totals.overtime), (worker.totals.wage ?? 0).toFixed(2)]} />
+          <Cells columns={columns} values={[`${worker.totals.days} days`, "", "", ...(several ? [""] : []), "", "", String(worker.totals.hours), String(worker.totals.overtime), wageText(worker)]} />
         </View>
         <Text style={styles.note}>Absent {worker.totals.absent} · Leave {worker.totals.leave}. Hours include overtime.{worker.totals.open ? ` ${worker.totals.open} with no check-out: those hours are not counted.` : ""}</Text>
         <View style={styles.signs}><Text style={styles.sign}>Worker signature</Text><Text style={styles.sign}>Approved by</Text></View>

@@ -4,15 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addMember } from "@/app/actions/members";
 import { InviteLink } from "@/components/invite-link";
+import { useFormError } from "@/lib/use-form-error";
 
 export function AddMemberForm() {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [link, setLink] = useState<{ url: string; name: string; emailed: boolean } | null>(null);
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);

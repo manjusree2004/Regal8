@@ -132,7 +132,7 @@ function addDays(iso: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
-function actionsFor(role: string | null, canEdit: boolean, canUpload: boolean, canSeeFinance: boolean): QuickAction[] {
+function actionsFor(role: string | null, canEdit: boolean, canUpload: boolean): QuickAction[] {
   if (!role) return [];
   const actions: QuickAction[] = [];
   if (role === "admin") {
@@ -151,9 +151,6 @@ function actionsFor(role: string | null, canEdit: boolean, canUpload: boolean, c
   if (role === "supervisor") actions.push({ label: "Receive material", href: "/materials/receive" });
   if (canEdit) actions.push({ label: "Create task", href: "/tasks/new" }, { label: "Mark attendance", href: "/attendance" });
   if (canUpload) actions.push({ label: "Upload document", href: "/resources/upload" });
-  if (canSeeFinance) {
-    actions.push({ label: "Add expense", href: "/finance/expense" }, { label: "Record payment", href: "/finance/payment" });
-  }
   if (role === "client_rep") actions.push({ label: "Open reports", href: "/reports" });
   return actions;
 }
@@ -252,7 +249,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     attendance = (plain.data ?? []).map((row) => ({ ...row, headcount: 1 }));
   }
   const firstError = [projectsResult.error, taskSummary.error ? { message: taskSummary.error } : null, attendanceError].find(Boolean);
-  if (firstError) return { ...blank, error: firstError.message, canSeeFinance, actions: actionsFor(session.role, canEdit, canUpload, canSeeFinance) };
+  if (firstError) return { ...blank, error: firstError.message, canSeeFinance, actions: actionsFor(session.role, canEdit, canUpload) };
 
   const projects = projectsResult.data ?? [];
   const tasksByProject = new Map(taskSummary.projects.map((row) => [row.projectId, row]));
@@ -359,7 +356,7 @@ export async function loadCommandCentre(): Promise<CommandCentre> {
     recentlyCompleted: [],
     upcoming: [],
     notices,
-    actions: actionsFor(session.role, canEdit, canUpload, canSeeFinance),
+    actions: actionsFor(session.role, canEdit, canUpload),
     canSeeFinance,
     ...summarizeMaterials(stockSummary, ledgerResult, session.role, canSeeFinance),
   };

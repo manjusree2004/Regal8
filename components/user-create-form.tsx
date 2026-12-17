@@ -5,6 +5,7 @@ import Link from "@/components/intent-link";
 import { createManagedUser } from "@/app/actions/foundation";
 import { InviteLink } from "@/components/invite-link";
 import { SettingsChoice, SettingsField, primaryButton } from "@/components/settings-chrome";
+import { useFormError } from "@/lib/use-form-error";
 
 type Choice = { id: string; name: string };
 
@@ -17,12 +18,12 @@ export function UserCreateForm({
   departments: Choice[];
   designations: Choice[];
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<{ url: string; name: string; emailed: boolean; userId: string | null } | null>(null);
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-4 grid w-full gap-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 sm:grid-cols-2"
       action={async (formData) => {
         setPending(true);

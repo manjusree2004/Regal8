@@ -439,10 +439,12 @@ async function FinancePanel({ projectId, allowed, canEdit, showAll }: { projectI
           {budget !== null ? ` Deviation (budget minus spend) ${money(budget - spent)}.` : ""}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Link href={`/finance/expense?project=${projectId}`} className="h-8 rounded-full border border-[#e6e1d8] bg-white px-3 text-xs leading-8">Add expense</Link>
-        <Link href={`/finance/payment?project=${projectId}`} className="h-8 rounded-full border border-[#e6e1d8] bg-white px-3 text-xs leading-8">Record payment</Link>
-      </div>
+      {canEdit ? (
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/finance/expense?project=${projectId}`} className="h-8 rounded-full border border-[#e6e1d8] bg-white px-3 text-xs leading-8">Add expense</Link>
+          <Link href={`/finance/payment?project=${projectId}`} className="h-8 rounded-full border border-[#e6e1d8] bg-white px-3 text-xs leading-8">Record payment</Link>
+        </div>
+      ) : null}
       {expenses.error ? <p className="text-sm text-[#8a4032]">{expenses.error.message}</p> : null}
       {receipts.error ? <p className="text-sm text-[#8a4032]">{receipts.error.message}</p> : null}
       <DataTable
@@ -456,7 +458,7 @@ async function FinancePanel({ projectId, allowed, canEdit, showAll }: { projectI
               money(Number(row.amount_net)),
               displayDate(row.expense_date),
               row.approval_status,
-              proofIds.has(row.id) ? <a href={`/finance/proof/${row.id}`} className="underline-offset-4 hover:underline">Open</a> : "—",
+              proofIds.has(row.id) ? <FileButton key={`${row.id}-proof`} href={`/finance/proof/${row.id}`} title="Bill" className="underline-offset-4 hover:underline">Open</FileButton> : "—",
               ...(canEdit ? [<AdminDelete key={`${row.id}-delete`} id={row.id} kind="expense" name={row.description?.trim() || row.category} />] : []),
             ],
           })),

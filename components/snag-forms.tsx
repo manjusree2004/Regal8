@@ -6,6 +6,7 @@ import { addSnagComment, updateSnagStatus, uploadSnagEvidence } from "@/app/acti
 import { FileField } from "@/components/file-field";
 import { statusTone } from "@/lib/status-tone";
 import { snagStatusLabel } from "@/lib/snag-labels";
+import { useFormError } from "@/lib/use-form-error";
 
 const nextStatus: Record<string, string[]> = {
   reported: ["assigned"],
@@ -31,7 +32,7 @@ export function SnagStatusForm({
   isAssignee: boolean;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const options = (nextStatus[status] ?? []).filter((item) => {
     if (["resolved", "closed", "rework_required", "under_review"].includes(item) && item !== "rectification_submitted") return canReview;
@@ -41,14 +42,14 @@ export function SnagStatusForm({
   if (options.length === 0) return null;
 
   return (
-    <form
+    <form ref={formRef}
       className="space-y-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);
         const result = await updateSnagStatus(formData);
         setPending(false);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <h2 className="text-lg font-semibold">Update status</h2>
@@ -73,14 +74,14 @@ export function SnagStatusForm({
 
 export function SnagCommentForm({ id, projectId }: { id: string; projectId: string }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   return (
-    <form
+    <form ref={formRef}
       className="space-y-3"
       action={async (formData) => {
         const result = await addSnagComment(formData);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <input type="hidden" name="id" value={id} />
@@ -94,14 +95,14 @@ export function SnagCommentForm({ id, projectId }: { id: string; projectId: stri
 
 export function SnagUploadForm({ id, projectId, kind }: { id: string; projectId: string; kind: "reference" | "rectification" | "document" }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   return (
-    <form
+    <form ref={formRef}
       className="space-y-3"
       action={async (formData) => {
         const result = await uploadSnagEvidence(formData);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <input type="hidden" name="id" value={id} />

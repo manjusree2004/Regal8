@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { notifyAssignee, notifyTaskStatus } from "@/lib/alerts";
+import { attachBill, readBill } from "@/lib/expense-bill";
 import { encodeOwnerBooks, ownerBooksDescription } from "@/lib/finance-books";
 import { assignProjectToActiveMembers } from "@/lib/project-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -268,29 +269,29 @@ export async function updateTask(formData: FormData) {
 }
 
 export async function createExpense(formData: FormData) {
-  const { supabase, error } = await gate();
+  const { supabase, error } = await gate(true);
   if (error || !supabase) return { error };
   const projectId = String(formData.get("projectId") ?? "");
   const amount = Number(formData.get("amount"));
   if (!projectId || !Number.isFinite(amount) || amount < 0) return { error: "Choose a project and enter an amount." };
   const proof = String(formData.get("proof") ?? "");
-  let receiptPath: string | null = null;
-  if (proof) {
-    const image = proof.startsWith("data:image/jpeg") || proof.startsWith("data:image/png") || proof.startsWith("data:image/webp");
-    if (!image || proof.length > 1_600_000) return { error: "This proof is heavier than the studio can hold." };
-    receiptPath = proof;
-  }
-  const { error: expenseError } = await supabase.from("expenses").insert({
+  const bill = proof ? readBill(proof, String(formData.get("proofName") ?? "")) : null;
+  const admin = bill ? createAdminClient() : null;
+  if (proof && !bill) return { error: "This file is heavier than the studio can hold. Nothing was saved." };
+  if (bill && !admin) return { error: "File storage is not connected. Nothing was saved." };
+  const { data: saved, error: expenseError } = await supabase.from("expenses").insert({
     project_id: projectId,
     expense_date: String(formData.get("date") ?? studioToday()),
     category: String(formData.get("category") ?? "miscellaneous"),
     amount_net: amount,
     description: String(formData.get("description") ?? "").trim() || null,
-    receipt_path: receiptPath,
     vat_applicable: formData.get("vat") === "on",
     approval_status: "approved",
   }).select("id").single();
   if (expenseError) return { error: expenseError.message };
+  if (bill && admin && !(await attachBill(admin, { id: saved.id, projectId }, bill))) {
+    return { error: "The file was not uploaded, so the expense was not saved. Try again." };
+  }
   forgetReports();
   revalidatePath("/finance");
   revalidatePath("/finance/transactions");

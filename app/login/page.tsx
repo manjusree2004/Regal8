@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { signIn } from "@/app/actions/auth";
+import { useFormError } from "@/lib/use-form-error";
 
 export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
@@ -15,7 +16,7 @@ export default function LoginPage() {
         <p className="mt-2 text-sm leading-6 text-[#6f6b64]">
           Staff accounts are created by an admin. Open an invitation link to choose a password, then sign in here. There is no public registration.
         </p>
-        <form
+        <form ref={formRef}
           className="mt-6 space-y-4"
           action={async (formData) => {
             setPending(true);

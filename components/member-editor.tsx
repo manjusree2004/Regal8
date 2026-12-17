@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { assignMemberProject, updateMember } from "@/app/actions/members";
 import { SaveButton } from "@/components/save-button";
+import { useFormError } from "@/lib/use-form-error";
 
 export function MemberAccessForm({
   userId,
@@ -15,12 +16,12 @@ export function MemberAccessForm({
   active: boolean;
   self: boolean;
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
     // key: redraw from the saved role after a save (React resets a select to its first value).
-    <form
+    <form ref={formRef}
       key={`${role}-${active}`}
       className="space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
@@ -52,11 +53,11 @@ export function MemberAccessForm({
 }
 
 export function MemberProjectForm({ userId, projects }: { userId: string; projects: { id: string; name: string }[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-4 grid gap-3"
       action={async (formData) => {
         setPending(true);

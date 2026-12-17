@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPaymentRequest } from "@/app/actions/payments";
 import { FileField } from "@/components/file-field";
 import { studioToday } from "@/lib/today";
+import { useFormError } from "@/lib/use-form-error";
 
 export function PaymentRequestForm({
   projects,
@@ -16,11 +17,11 @@ export function PaymentRequestForm({
   selfApproval: boolean;
   categories: string[];
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-5 space-y-4 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { assignProjectMember, removeProjectFile, removeProjectMember, saveProjectFile, updateProjectDescription } from "@/app/actions/records";
 import { SaveButton } from "@/components/save-button";
 import { prepareStudioFile } from "@/lib/prepare-studio-file";
+import { useFormError } from "@/lib/use-form-error";
 
 export function DescriptionForm({
   projectId,
@@ -16,12 +17,12 @@ export function DescriptionForm({
   building?: string | null;
   buildings: string[];
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
     // key: redraw from the saved values after a save (React resets a select to its first value).
-    <form
+    <form ref={formRef}
       key={`${building ?? ""}|${description ?? ""}`}
       className="mt-4"
       action={async (formData) => {
@@ -61,11 +62,11 @@ export function TeamForm({
   projectId: string;
   people: { id: string; full_name: string; role: string }[];
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-4 grid gap-2 border-t border-[#f0ece6] pt-4 sm:grid-cols-[1fr_1fr_auto]"
       action={async (formData) => {
         setPending(true);
@@ -116,7 +117,7 @@ export function RemoveMember({ projectId, memberId, name }: { projectId: string;
 }
 
 export function FileForm({ projectId, categories }: { projectId: string; categories: { value: string; label: string }[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [file, setFile] = useState<string | null>(null);
@@ -136,7 +137,7 @@ export function FileForm({ projectId, categories }: { projectId: string; categor
   }
 
   return (
-    <form
+    <form ref={formRef}
       className="mt-4 grid gap-2 border-t border-[#f0ece6] pt-4"
       action={async (formData) => {
         setPending(true);
@@ -198,7 +199,7 @@ function ConfirmRemove({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   if (!open) {
@@ -210,7 +211,7 @@ function ConfirmRemove({
   }
 
   return (
-    <form
+    <form ref={formRef}
       className="flex items-center gap-2"
       action={async (formData) => {
         setPending(true);

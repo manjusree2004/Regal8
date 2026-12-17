@@ -125,6 +125,7 @@ function FileView({ href, title, onClose }: { href: string; title?: string; onCl
 
 // A document's title often has no ending, and a phone cannot open a file without one.
 function withEnding(name: string, type: string) {
-  const ending: Record<string, string> = { "text/csv": "csv", "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx" };
-  return /\.[a-z0-9]{2,5}$/i.test(name) || !ending[type] ? name : `${name}.${ending[type]}`;
+  const ending: Record<string, string> = { "text/csv": "csv", "application/pdf": "pdf", "image/jpeg": /\.jpeg$/i.test(name) ? "jpeg" : "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx" };
+  // Compared with the file's own kind, because a title such as "Plan 12.10.2026" only looks as if it has one.
+  return !ending[type] || name.toLowerCase().endsWith(`.${ending[type]}`) ? name : `${name}.${ending[type]}`;
 }

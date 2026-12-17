@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormError } from "@/lib/use-form-error";
 
 type Choice = { id: string; label: string };
 type UnitChoice = { value: string; label: string };
@@ -21,7 +22,7 @@ export function PurchaseForm({
   vatRate: number;
 }) {
   const [lines, setLines] = useState([0]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [totals, setTotals] = useState({ subtotal: 0, tax: 0 });
 
@@ -36,7 +37,7 @@ export function PurchaseForm({
   }
 
   return (
-    <form
+    <form ref={formRef}
       action={async (formData) => {
         setPending(true);
         setError(null);

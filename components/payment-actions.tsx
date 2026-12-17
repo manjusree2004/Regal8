@@ -5,22 +5,23 @@ import { useRouter } from "next/navigation";
 import { confirmPayment, decidePaymentRequest, savePaymentProof } from "@/app/actions/payments";
 import { FileField } from "@/components/file-field";
 import { todayIso } from "@/lib/format";
+import { useFormError } from "@/lib/use-form-error";
 
 export function PaymentDecision({ id, actions }: { id: string; actions: string[] }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState<string | null>(null);
 
   return (
-    <form
+    <form ref={formRef}
       className="space-y-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         const status = String(formData.get("status") ?? "");
         setPending(status);
         const result = await decidePaymentRequest(formData);
         setPending(null);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <h2 className="text-lg font-semibold">Decision</h2>
@@ -49,18 +50,18 @@ export function PaymentDecision({ id, actions }: { id: string; actions: string[]
 
 export function PaymentProofForm({ id, amount }: { id: string; amount: number }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="space-y-3 rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);
         const result = await savePaymentProof(formData);
         setPending(false);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <h2 className="text-lg font-semibold">Payment proof</h2>
@@ -100,18 +101,18 @@ export function PaymentProofForm({ id, amount }: { id: string; amount: number })
 
 export function ConfirmPaid({ id }: { id: string }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="rounded-[22px] border border-[#e6e1d8] bg-white p-5"
       action={async (formData) => {
         setPending(true);
         const result = await confirmPayment(formData);
         setPending(false);
-        if (result?.error) setError(result.error);
-        else router.refresh();
+        setError(result?.error ?? null);
+        if (!result?.error) router.refresh();
       }}
     >
       <h2 className="text-lg font-semibold">Confirm payment</h2>

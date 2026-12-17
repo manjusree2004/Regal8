@@ -24,11 +24,13 @@ export async function deleteStudioRecord(formData: FormData) {
   if (!supabase) return { error: "Supabase is not connected." };
   const admin = createAdminClient();
 
+  let bill = "";
   if (kind === "expense") {
-    const { data, error } = await supabase.from("expenses").select("description").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("expenses").select("description, receipt_path").eq("id", id).maybeSingle();
     if (error) return { error: error.message };
     if (!data) return { error: "That expense is already gone." };
     if (data.description === ownerBooksDescription) return { error: "The project books stay with the project." };
+    if (data.receipt_path && !data.receipt_path.startsWith("data:")) bill = data.receipt_path;
   }
 
   if (kind === "payment" || kind === "snag") {
@@ -68,6 +70,7 @@ export async function deleteStudioRecord(formData: FormData) {
   if (kind === "task") {
     revalidatePath("/tasks");
   }
+  if (bill) await admin?.storage.from("expense-files").remove([bill]);
   if (kind === "expense" || kind === "receipt") {
     revalidatePath("/finance");
     revalidatePath("/finance/transactions");

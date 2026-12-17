@@ -4,9 +4,10 @@ import { useState } from "react";
 import { saveEquipment, saveProjectFile } from "@/app/actions/records";
 import { SaveButton } from "@/components/save-button";
 import { prepareStudioFile } from "@/lib/prepare-studio-file";
+import { useFormError } from "@/lib/use-form-error";
 
 export function ResourceUpload({ projects, categories }: { projects: { id: string; name: string }[]; categories: { value: string; label: string }[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
   const [file, setFile] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function ResourceUpload({ projects, categories }: { projects: { id: strin
   }
 
   return (
-    <form
+    <form ref={formRef}
       className="grid gap-3"
       action={async (formData) => {
         setPending(true);
@@ -73,11 +74,11 @@ export function ResourceUpload({ projects, categories }: { projects: { id: strin
 }
 
 export function EquipmentForm({ projects }: { projects: { id: string; name: string }[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError, formRef] = useFormError();
   const [pending, setPending] = useState(false);
 
   return (
-    <form
+    <form ref={formRef}
       className="grid gap-3 sm:grid-cols-2"
       action={async (formData) => {
         setPending(true);

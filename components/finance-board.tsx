@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "@/components/intent-link";
-import { SaveFileLink } from "@/components/save-file-link";
+import { FileButton } from "@/components/file-button";
 import { saveProjectBooks } from "@/app/actions/records";
 import { AdminDelete } from "@/components/admin-delete";
 import { ledgerDeleteKind, ledgerProofHref } from "@/lib/finance-ledger";
@@ -133,8 +133,10 @@ export function FinanceBoard({
                 <p className="truncate text-sm font-medium">{row.title}</p>
                 <p className="truncate text-xs text-[#8a857c]">{shortDate(row.date)}</p>
               </div>
-              {row.proof ? (
-                <a href={ledgerProofHref(row)} className="shrink-0 text-xs text-[#6f6b64] underline-offset-4 hover:underline">Proof</a>
+              {row.proof && row.href ? (
+                <Link href={row.href} className="shrink-0 text-xs text-[#6f6b64] underline-offset-4 hover:underline">Proof</Link>
+              ) : row.proof ? (
+                <FileButton href={ledgerProofHref(row)} title={`Bill ${row.title}`} className="shrink-0 text-xs text-[#6f6b64] underline-offset-4 hover:underline">Proof</FileButton>
               ) : null}
               <span className={`shrink-0 text-sm font-semibold ${row.kind === "Receipt" ? "text-[#2f7d57]" : "text-[#8a4032]"}`}>
                 {row.kind === "Receipt" ? "+" : "−"} {money(row.amount)}
@@ -444,7 +446,7 @@ export function FinanceBoard({
               <h2 className="text-lg font-semibold">Recent transactions</h2>
               <FoldArrow open={historyOpen} label={historyOpen ? "Hide projects" : "Show projects"} onClick={() => setHistoryOpen((open) => !open)} />
             </div>
-            <Link href="/finance/expense" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Add expense</Link>
+            {canEdit ? <Link href="/finance/expense" className="text-sm text-[#6f6b64] underline-offset-4 hover:underline">Add expense</Link> : null}
           </div>
           {historyOpen ? (
             <div className="mt-2">

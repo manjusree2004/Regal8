@@ -56,6 +56,7 @@ function StepForm({ projectId, step, saved, today, canSeeCosts, files, onSaved }
 }) {
   const [state, setState] = useState<PermitState>(saved?.state ?? "not_started");
   const [upload, setUpload] = useState<{ body: string; name: string } | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [pending, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +64,9 @@ function StepForm({ projectId, step, saved, today, canSeeCosts, files, onSaved }
     setError(null);
     setUpload(null);
     if (!chosen) return;
+    setPreparing(true);
     const prepared = await prepareStudioFile(chosen);
+    setPreparing(false);
     if ("error" in prepared) setError(prepared.error);
     else setUpload(prepared);
   }
@@ -104,16 +107,18 @@ function StepForm({ projectId, step, saved, today, canSeeCosts, files, onSaved }
       <label className="col-span-2 block min-w-0">File from this project
         <select name="documentId" defaultValue={saved?.document_id ?? ""} disabled={Boolean(upload)} className={`${field} disabled:opacity-50`}>
           <option value="">No file</option>
+          {/* The saved file may be archived or older than the list: without this line, saving would take it off the step. */}
+          {saved?.document_id && !files.some((file) => file.id === saved.document_id) ? <option value={saved.document_id}>{saved.document_title ?? "Saved file"}</option> : null}
           {files.map((file) => <option key={file.id} value={file.id}>{file.title}</option>)}
         </select>
       </label>
       <label className="col-span-2 flex h-11 min-w-0 cursor-pointer items-center justify-center self-end rounded-full border border-[#e6e1d8] bg-white px-4 text-sm text-[#1c1c1a]">
-        <span className="truncate">{upload?.name ?? "Or add a new PDF or photo"}</span>
-        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} />
+        <span className="truncate">{preparing ? "Preparing the file..." : upload?.name ?? "Or add a new PDF or photo"}</span>
+        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={preparing} onChange={(event) => choose(event.target.files?.[0])} />
       </label>
       <label className="col-span-2 block lg:col-span-4">Note<textarea name="note" rows={2} maxLength={500} defaultValue={saved?.note ?? ""} className="mt-1 w-full rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1c1a]" /></label>
       {error ? <p role="alert" className="col-span-2 text-sm text-[#8a4032] lg:col-span-4">{error}</p> : null}
-      <SaveButton pending={pending} idle="Save step" className="col-span-2 lg:col-span-1" />
+      <SaveButton pending={pending} disabled={preparing} idle="Save step" className="col-span-2 lg:col-span-1" />
     </form>
   );
 }
