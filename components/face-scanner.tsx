@@ -97,6 +97,19 @@ function withLimit<T>(work: Promise<T>) {
   return Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), serverWaitMs))]);
 }
 
+// Getting the face check ready costs about 10 s on a laptop each time the app is opened (the
+// graphics chip prepares the models; measured 2026-12-18), and more on a phone. Starting it when
+// the scan screen opens hides most of that wait. It runs once per opened app; a failure is
+// forgotten so Start tries again. Nothing starts without a camera API and WebGL.
+export function preloadFace() {
+  if (typeof window === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") return;
+  const canvas = document.createElement("canvas");
+  if (!canvas.getContext("webgl2") && !canvas.getContext("webgl")) return;
+  loadHuman().catch(() => undefined);
+}
+// The scan's movements are valid for 2 minutes; ask again if getting ready took over 1 minute.
+const freshChallengeMs = 60_000;
+
 export function FaceScanner({
   projectId,
   mode,
@@ -173,6 +186,11 @@ export function FaceScanner({
     stopLocation();
   }, [stopVideo, stopLocation]);
   useEffect(() => stopCamera, [stopCamera]);
+  useEffect(() => {
+    if (mode === "site") return;
+    const timer = window.setTimeout(preloadFace, 150);
+    return () => window.clearTimeout(timer);
+  }, [mode]);
 
   function fail(text: string, label?: string) {
     stopCamera();
@@ -193,9 +211,12 @@ export function FaceScanner({
     setDoneMoves(0);
     setAsked([]);
     setStage("loading");
-    setPrompt("Opening camera (the first time can take a minute)...");
+    setPrompt("Opening camera. Getting the face check ready can take up to a minute the first time on this phone...");
     if (purpose === "check") startLocation();
     if (typeof navigator.mediaDevices?.getUserMedia !== "function") return fail("This browser cannot open a camera. Use a manual request.", "Camera unavailable");
+    // The face check keeps getting ready while the camera opens and the server picks the movements.
+    const ready = loadHuman();
+    ready.catch(() => undefined);
     let human: HumanLike;
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } });
@@ -211,7 +232,6 @@ export function FaceScanner({
         video.current.srcObject = media;
         await video.current.play();
       }
-      human = await loadHuman();
     } catch (error) {
       if (!alive()) return null;
       const name = error instanceof Error ? error.name : "";
@@ -220,9 +240,21 @@ export function FaceScanner({
       return fail("The camera or the face check could not start. Check the signal and try again.", "Camera unavailable");
     }
     if (!alive()) return null;
+    const askedAt = Date.now();
+    let asking = withLimit(startFaceChallenge(projectId, worker.id, purpose));
+    asking.catch(() => undefined);
+    try {
+      human = await ready;
+    } catch {
+      return alive() ? fail("The camera or the face check could not start. Check the signal and try again.", "Camera unavailable") : null;
+    }
+    if (!alive()) return null;
+    if (Date.now() - askedAt > freshChallengeMs) {
+      asking = withLimit(startFaceChallenge(projectId, worker.id, purpose));
+    }
     let challenge: Awaited<ReturnType<typeof startFaceChallenge>>;
     try {
-      challenge = await withLimit(startFaceChallenge(projectId, worker.id, purpose));
+      challenge = await asking;
     } catch {
       return alive() ? fail("The server did not answer. Check the signal and scan again.", "Not clear") : null;
     }

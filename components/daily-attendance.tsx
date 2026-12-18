@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { decideException, markAway, requestException } from "@/app/actions/face";
-import { FaceScanner } from "@/components/face-scanner";
+import { FaceScanner, preloadFace } from "@/components/face-scanner";
 import { attendanceLabel, faceStatusLabel } from "@/lib/worker-rules";
 
 export type DailyWorker = {
@@ -26,6 +26,13 @@ const field = "mt-1 h-11 w-full min-w-0 rounded-xl border border-[#e6e1d8] bg-wh
 const away = ["absent", "sick_leave", "leave"];
 
 export function DailyAttendance({ projectId, workers, isAdmin, site }: { projectId: string; workers: DailyWorker[]; isAdmin: boolean; site: { lat: number; lng: number; radius: number } | null }) {
+  // Someone is likely to scan from this list: get the face check ready a moment after it opens.
+  const scannable = workers.some((worker) => worker.enrolled && !(worker.timeIn && worker.timeOut));
+  useEffect(() => {
+    if (!scannable) return;
+    const timer = window.setTimeout(preloadFace, 1500);
+    return () => window.clearTimeout(timer);
+  }, [scannable]);
   const router = useRouter();
   const [open, setOpen] = useState<{ kind: "scan" | "manual"; id: string } | null>(null);
   const [query, setQuery] = useState("");
