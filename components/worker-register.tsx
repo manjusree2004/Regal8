@@ -132,7 +132,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: {
       ) : (
         <ul className="space-y-3">
           {shown.map((worker) => {
-            const ready = worker.enrolled && worker.hasId;
+            const ready = worker.enrolled || worker.hasId;
             return (
               <li key={worker.id} className="rounded-[22px] border border-[#e6e1d8] bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -140,7 +140,7 @@ export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: {
                     <p className="break-words font-medium">{worker.name}</p>
                     <p className="text-sm text-[#6f6b64]">{[worker.code, worker.trade, engagementLabel(worker.engagement) ?? "Freelance or contract not set"].filter(Boolean).join(" · ")}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${ready ? "bg-[#e7efe4] text-[#3f6b3a]" : "bg-[#f6ecd9] text-[#7a5a1e]"}`}>{ready ? "Enrolled" : "Not complete"}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${ready ? "bg-[#e7efe4] text-[#3f6b3a]" : "bg-[#f6ecd9] text-[#7a5a1e]"}`}>{ready ? "Enrolled" : "Needs ID or face"}</span>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                   <div>
@@ -161,16 +161,16 @@ export function WorkerRegister({ projectId, workers, isAdmin, today, trades }: {
                   </div>
                   <div>
                     <dt className="text-xs text-[#8a857c]">Emirates ID</dt>
-                    <dd className={worker.hasId && !worker.idExpired ? "" : "text-[#8a4032]"}>{!worker.hasId ? "Missing" : worker.idExpired ? "Expired" : worker.idExpiry ? `Until ${shortDay(worker.idExpiry)}` : "Saved"}</dd>
+                    <dd className={worker.hasId ? (worker.idExpired ? "text-[#8a4032]" : "") : worker.enrolled ? "text-[#8a857c]" : "text-[#8a4032]"}>{!worker.hasId ? (worker.enrolled ? "Not saved" : "Missing") : worker.idExpired ? "Expired" : worker.idExpiry ? `Until ${shortDay(worker.idExpiry)}` : "Saved"}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-[#8a857c]">Face</dt>
-                    <dd className={worker.enrolledOn ? "" : "text-[#8a4032]"}>{worker.enrolledOn ? `Enrolled ${shortDay(worker.enrolledOn)}` : faceStatusLabel(worker.faceStatus)}</dd>
+                    <dd className={worker.enrolledOn ? "" : worker.hasId ? "text-[#8a857c]" : "text-[#8a4032]"}>{worker.enrolledOn ? `Enrolled ${shortDay(worker.enrolledOn)}` : faceStatusLabel(worker.faceStatus)}</dd>
                   </div>
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-2 text-sm">
                   <button type="button" onClick={() => open({ kind: "form", worker })} className="h-11 rounded-full border border-[#e6e1d8] px-4">{worker.hasId ? "Details" : "Add Emirates ID"}</button>
-                  {worker.hasId && (!worker.enrolled || isAdmin) ? (
+                  {!worker.enrolled || isAdmin ? (
                     <button type="button" onClick={() => open({ kind: "face", workerId: worker.id })} className="h-11 rounded-full border border-[#e6e1d8] px-4">{worker.enrolled ? "Replace face" : "Enrol face"}</button>
                   ) : null}
                   {worker.hasCard ? (
@@ -264,8 +264,8 @@ function WorkerForm({ projectId, worker, isAdmin, today, trades, onSaved }: { pr
       ) : (
         <div className="space-y-4 border-t border-[#f0ece6] pt-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block min-w-0">Emirates ID number<input name="emiratesId" required inputMode="numeric" defaultValue={worker?.emiratesId ?? ""} placeholder="784-1990-1234567-1" autoComplete="off" className={field} /></label>
-            <label className="block min-w-0">ID expiry date<input name="idExpiry" type="date" required defaultValue={worker?.idExpiry ?? ""} className={field} /></label>
+            <label className="block min-w-0">Emirates ID number<input name="emiratesId" required={Boolean(worker?.hasId)} inputMode="numeric" defaultValue={worker?.emiratesId ?? ""} placeholder="784-1990-1234567-1" autoComplete="off" className={field} /></label>
+            <label className="block min-w-0">ID expiry date<input name="idExpiry" type="date" required={Boolean(worker?.hasId)} defaultValue={worker?.idExpiry ?? ""} className={field} /></label>
           </div>
           <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#cfc8bb] px-3 py-3 text-center text-[#1c1c1a]">
             {photo ? "Take the card photo again" : worker?.hasCard ? "Replace the card photo" : "Take a photo of the Emirates ID card"}
@@ -273,7 +273,7 @@ function WorkerForm({ projectId, worker, isAdmin, today, trades, onSaved }: { pr
           </label>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {photo ? <img src={photo.url} alt="Emirates ID card" className="max-h-56 w-full rounded-xl object-contain" /> : null}
-          <p className="leading-6">Ask the worker before you save it. Only an Owner / Admin can see the number and the photo.</p>
+          <p className="leading-6">{worker?.hasId ? "" : "Each worker needs an Emirates ID or an enrolled face, one of the two. To use the face only, leave these three empty and enrol the face next. "}Ask the worker before you save it. Only an Owner / Admin can see the number and the photo.</p>
         </div>
       )}
       {error ? <p role="alert" className="rounded-xl bg-[#f6e5e1] px-3 py-3 font-medium text-[#8a4032]">{error}</p> : null}

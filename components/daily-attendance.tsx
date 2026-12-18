@@ -97,10 +97,10 @@ export function DailyAttendance({ projectId, workers, isAdmin, site }: { project
               {worker.idExpired ? <p className="mt-2 text-sm text-[#8a4032]">Emirates ID has expired.</p> : null}
               {!closed ? (
                 <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                  {worker.enrolled && worker.hasId ? (
+                  {worker.enrolled ? (
                     <button type="button" onClick={() => show({ kind: "scan", id: worker.id })} className="h-11 rounded-full bg-[#1c1c1a] px-4 text-white">{worker.timeIn ? "Verify & mark OUT" : "Verify & mark attendance"}</button>
                   ) : (
-                    <span className="inline-flex min-h-11 items-center text-[#7a5a1e]">{[!worker.hasId ? "Emirates ID missing" : null, !worker.enrolled ? faceStatusLabel(worker.faceStatus) : null].filter(Boolean).join(". ")}. Finish it under Workers.</span>
+                    <span className="inline-flex min-h-11 items-center text-[#7a5a1e]">{worker.hasId ? `${faceStatusLabel(worker.faceStatus)}. Use Cannot scan? or enrol the face under Workers.` : "No Emirates ID and no face yet. Add one under Workers."}</span>
                   )}
                   {!worker.timeIn ? (
                     <select aria-label={`Mark ${worker.name} away`} value={isAway ? worker.status ?? "" : ""} disabled={busy === worker.id} onChange={(event) => setAway(worker, event.target.value)} className="h-11 rounded-full border border-[#e6e1d8] bg-white px-3">
@@ -108,7 +108,7 @@ export function DailyAttendance({ projectId, workers, isAdmin, site }: { project
                       {away.map((value) => <option key={value} value={value}>{attendanceLabel(value)}</option>)}
                     </select>
                   ) : null}
-                  {!worker.waiting ? <button type="button" onClick={() => show({ kind: "manual", id: worker.id })} className="h-11 px-2 text-[#6f6b64] underline-offset-4 hover:underline">Cannot scan?</button> : null}
+                  {!worker.waiting && (worker.enrolled || worker.hasId) ? <button type="button" onClick={() => show({ kind: "manual", id: worker.id })} className="h-11 px-2 text-[#6f6b64] underline-offset-4 hover:underline">Cannot scan?</button> : null}
                 </div>
               ) : null}
             </li>

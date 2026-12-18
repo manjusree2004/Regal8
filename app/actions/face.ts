@@ -30,7 +30,8 @@ import { loadStudioSession } from "@/lib/studio";
 const bucket = "face-checks";
 const needsMigration = "Apply database migration 0026_verified_attendance.sql first.";
 
-const noCard = "This worker has no Emirates ID saved. Add it under Workers first.";
+// Each worker needs at least one of the two: an Emirates ID or an enrolled face. Either is enough.
+const noIdentity = "This worker has no Emirates ID and no face yet. Add one of them under Workers first.";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -131,10 +132,6 @@ export async function startFaceChallenge(projectId: string, workerId: string, pu
   const { admin, userId } = access;
   const linked = await admin.from("worker_projects").select("worker_id").eq("project_id", projectId).eq("worker_id", workerId).maybeSingle();
   if (!linked.data) return { error: "That worker is not on this project." };
-  // Enrolment is the Emirates ID and then the face, so neither a face nor a scan starts without it.
-  const card = await admin.from("worker_ids").select("worker_id").eq("worker_id", workerId).maybeSingle();
-  if (card.error) return { error: card.error.message };
-  if (!card.data) return { error: noCard };
   const steps = challengeSteps((n) => randomInt(0, n));
   const { data, error } = await admin
     .from("face_challenges")
@@ -195,14 +192,13 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
   const fix = readFix(formData);
   const proof = readProof(formData);
   const descriptors = readDescriptors(formData);
-  const [project, linked, worker, card, day] = await Promise.all([
+  const [project, linked, worker, day] = await Promise.all([
     admin.from("projects").select("site_lat, site_lng, site_radius_m").eq("id", projectId).single(),
     admin.from("worker_projects").select("worker_id").eq("project_id", projectId),
     admin.from("workers").select("full_name").eq("id", workerId).single(),
-    admin.from("worker_ids").select("worker_id").eq("worker_id", workerId).maybeSingle(),
     dayState(admin, projectId, workerId, date, time),
   ]);
-  const broken = project.error ?? linked.error ?? worker.error ?? card.error;
+  const broken = project.error ?? linked.error ?? worker.error;
   if (broken) return { ok: false, outcome: "blocked", error: broken.message };
   const place = placeVerdict({ lat: project.data!.site_lat, lng: project.data!.site_lng, radiusM: project.data!.site_radius_m }, fix);
 
@@ -215,7 +211,6 @@ export async function submitFaceScan(formData: FormData): Promise<ScanResult> {
     outcome = kind;
     reason = why;
   };
-  refuse("blocked", card.data ? null : noCard);
   refuse("blocked", day.reason);
   refuse("location", place.reason);
   refuse("liveness_failed", livenessVerdict(steps, proof));
@@ -329,6 +324,12 @@ export async function requestException(formData: FormData) {
   const own = await admin.from("workers").select("user_id, worker_projects!inner(project_id)").eq("id", workerId).eq("worker_projects.project_id", projectId).maybeSingle();
   if (!own.data) return { error: "That worker is not on this project.", approved: false };
   if (own.data.user_id === userId && !isAdmin) return { error: "You cannot request an exception for yourself.", approved: false };
+  const [card, face] = await Promise.all([
+    admin.from("worker_ids").select("worker_id").eq("worker_id", workerId).maybeSingle(),
+    admin.from("worker_faces").select("worker_id").eq("worker_id", workerId).maybeSingle(),
+  ]);
+  if (card.error ?? face.error) return { error: (card.error ?? face.error)!.message, approved: false };
+  if (!card.data && !face.data) return { error: noIdentity, approved: false };
   const made = await admin
     .from("attendance_exceptions")
     .insert({ project_id: projectId, worker_id: workerId, work_date: now.date, status: formData.get("status") === "half_day" ? "half_day" : "present", time_in: timeIn, time_out: timeOut, reason, requested_by: userId })
@@ -421,7 +422,8 @@ export async function enrolWorkerFace(formData: FormData) {
 }
 
 // Adds a worker or updates their details. The Worker ID is made by the database. The Emirates ID
-// (number, expiry date, card photo) is required; once saved, only an Owner / Admin can change it.
+// (number, expiry date, card photo) may wait if the face is enrolled instead: each worker needs one of
+// the two. Started, it must be whole. Once saved, only an Owner / Admin can change it.
 export async function saveWorker(formData: FormData): Promise<{ error: string } | { error: null; workerId: string; note: string | null }> {
   const projectId = String(formData.get("projectId") ?? "");
   const access = await gate(projectId);
@@ -459,9 +461,11 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   const expiresOn = day("idExpiry");
   const photo = idLocked ? null : readPhoto(formData);
   if (typedId && !emiratesId) return { error: "The Emirates ID must be 15 digits, like 784-1990-1234567-1." };
-  if (!saved && !emiratesId) return { error: "Type the worker's Emirates ID number." };
-  if (!idLocked && !expiresOn) return { error: "Choose the expiry date on the Emirates ID." };
-  if (!saved?.photo_path && !idLocked && !photo) return { error: "Take a photo of the Emirates ID card." };
+  const withCard = Boolean(saved) || Boolean(typedId || expiresOn || photo);
+  const half = " Or leave all three Emirates ID boxes empty and enrol the face instead.";
+  if (withCard && !saved && !emiratesId) return { error: `Type the worker's Emirates ID number.${half}` };
+  if (withCard && !idLocked && !expiresOn) return { error: `Choose the expiry date on the Emirates ID.${saved ? "" : half}` };
+  if (withCard && !saved?.photo_path && !idLocked && !photo) return { error: `Take a photo of the Emirates ID card.${saved ? "" : half}` };
   if (emiratesId) {
     const owner = await admin.from("worker_ids").select("worker_id, workers(full_name, code, status)").eq("emirates_id", emiratesId).maybeSingle();
     if (owner.error) return { error: owner.error.message };
@@ -491,7 +495,7 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   }
   const details = { full_name: name, trade, phone, engagement, agreed_days: agreedDays, joined_on: day("joinedOn") ?? today, nationality: text("nationality", 60), emergency_contact: text("emergency") };
   const saveCard = async (id: string) => {
-    if (idLocked) return null;
+    if (idLocked || !withCard) return null;
     let path = saved?.photo_path ?? null;
     if (photo) {
       const broken = await ensureBucket(admin);
@@ -516,7 +520,7 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   }
   const made = await admin.from("workers").insert({ ...details, code: "", status: "active", created_by: userId }).select("id, code").single();
   if (made.error) return { error: made.error.message };
-  // Nothing half-saved: a new worker without an Emirates ID or project is taken out again.
+  // Nothing half-saved: a new worker whose Emirates ID or project did not save is taken out again.
   const undo = async (why: string) => {
     const card = await admin.from("worker_ids").select("photo_path").eq("worker_id", made.data.id).maybeSingle();
     if (card.data?.photo_path) await admin.storage.from(bucket).remove([card.data.photo_path]);
@@ -528,7 +532,7 @@ export async function saveWorker(formData: FormData): Promise<{ error: string } 
   const link = await admin.from("worker_projects").insert({ worker_id: made.data.id, project_id: projectId });
   if (link.error) return undo(link.error.message);
   revalidatePath("/attendance", "layout");
-  return { error: null, workerId: made.data.id, note: `Saved as ${made.data.code}. Now enrol their face.` };
+  return { error: null, workerId: made.data.id, note: withCard ? `Saved as ${made.data.code}. Now enrol their face.` : `Saved as ${made.data.code} without an Emirates ID. Enrol their face now: each worker needs one of the two.` };
 }
 
 // Same person, another project: nothing is registered or enrolled twice.
